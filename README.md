@@ -1,6 +1,7 @@
+
 # DCF-Bewertung nach Damodaran für Unternehmen des S&P 500
 
-Praxisprojekt · Technische Hochschule Köln · ✏️ *Name, Matrikelnummer, Betreuung, Semester*
+Praxisprojekt · Technische Hochschule Köln · Philipp Eichner, 11249269, Prof. Johann Schaible, 7.Semester
 
 Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit einem
 Discounted-Cashflow-Modell nach Aswath Damodaran bewertet. Sie zeigt den Rechenweg vollständig, rechnet
@@ -206,7 +207,6 @@ Bewertung reproduzierbar.
 | | `{Ticker}_eod_prices.json` | Tagesschlusskurse | Kurs am Stichtag, Beta-Regression |
 | | `{Ticker}_Profile.json` | Stammdaten | Name, Sektor, Ersatz-Beta |
 | | `^GSPC.json` | Tageskurse des S&P 500 | Marktrendite für die Beta-Regression |
-| | ✏️ *Dateiname* | Änderungen der Indexzusammensetzung | Mitglieder des S&P 500 am Stichtag |
 | FRED (Federal Reserve Bank of St. Louis) | `RiskFreeRate_1960-2026.xlsx` | DGS10, täglich | risikoloser Zins |
 | Damodaran Online | `ERP-Excel_1960-2025.xlsx` | implizite Marktrisikoprämie, jährlich | Eigenkapitalkosten |
 | | `ICR_Tabellen_1999-2026.xlsx` | Zinsdeckung → Rating → Aufschlag, jährlich | Fremdkapitalkosten |
@@ -451,7 +451,15 @@ dcf/
     │   ├── connection.py     Verbindungsaufbau
     │   ├── schema.py         Collection-Namen
     │   └── repository.py     Abfragen
-    ├── importer/             Berichte, Profile, Kurse, Marktdaten, Indexänderungen, ^GSPC
+    ├── importer/
+    │   ├── __main__.py       startet den kompletten Import
+    │   ├── files.py          findet und liest die Rohdateien
+    │   ├── statements.py     GuV, Cashflow, Bilanz je Quartal -> statements
+    │   ├── profiles.py       Stammdaten -> companies
+    │   ├── prices.py         Tagesschlusskurse -> prices
+    │   ├── index_prices.py   S&P 500 (^GSPC) -> prices
+    │   ├── market_data.py    Zins, ERP, ICR-Tabelle (Excel) -> market_data
+    │   └── index_changes.py  Aufnahmen/Entfernungen im S&P 500 -> index_changes
     ├── pipeline/
     │   ├── inputs.py         Eingaben zum Stichtag inkl. Quellenangaben
     │   ├── run.py            Bewertung ausführen und speichern
@@ -467,8 +475,6 @@ dcf/
     │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
     └── tests/test_model.py   automatische Tests
 ```
-
-✏️ *Mit deinem tatsächlichen Ordner abgleichen (z. B. Dateinamen im `importer`).*
 
 ### 4.3 Datenfluss
 

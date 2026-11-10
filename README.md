@@ -436,8 +436,10 @@ dcf/
 ├── .env.example              Vorlage für Zugangsdaten (.env wird nicht eingecheckt)
 ├── .streamlit/config.toml    Erscheinungsbild
 ├── mongo/init/               legt beim ersten Start den App-Benutzer an
-├── data/                     Rohdaten (nicht im Repository)
-├── docs/methodik.md          Annahmen, Stichtagsregeln, Abweichungen vom WI-Konzept
+├── data/                     Rohdaten (nicht im Repository, Aufbau siehe Abschnitt 8)
+├── docs/
+│   ├── methodik.md           Annahmen, Stichtagsregeln, Abweichungen vom WI-Konzept
+│   └── img/                  Screenshots für diese README
 └── app/
     ├── main.py               Einstieg, Seitennavigation
     ├── config.py             Einstellungen aus Umgebungsvariablen
@@ -446,7 +448,8 @@ dcf/
     │   ├── beta.py           Beta-Regression
     │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
     │   ├── index_membership.py   S&P-500-Mitglieder an einem Tag
-    │   └── check_valuation.py    Abgleich mit den Tabellen des WI-Projekts
+    │   ├── check_valuation.py    Abgleich mit den Tabellen des WI-Projekts
+    │   └── check_fiscal_year.py  Prüfung der Geschäftsjahresbildung
     ├── db/
     │   ├── connection.py     Verbindungsaufbau
     │   ├── schema.py         Collection-Namen
@@ -461,6 +464,7 @@ dcf/
     │   ├── market_data.py    Zins, ERP, ICR-Tabelle (Excel) -> market_data
     │   └── index_changes.py  Aufnahmen/Entfernungen im S&P 500 -> index_changes
     ├── pipeline/
+    │   ├── __main__.py       Bewertung über die Kommandozeile
     │   ├── inputs.py         Eingaben zum Stichtag inkl. Quellenangaben
     │   ├── run.py            Bewertung ausführen und speichern
     │   └── history.py        Verlauf je Quartal, Rückblick, Branchenkennzahlen
@@ -473,7 +477,6 @@ dcf/
     │   ├── overview.py       Seite Datenbestand
     │   ├── charts.py         alle Diagramme
     │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
-    └── tests/test_model.py   automatische Tests
 ```
 
 ### 4.3 Datenfluss
@@ -698,28 +701,28 @@ sieben Schritten erzählt:
 6. *Woraus besteht der Wert, und wem gehört er?*: Sankey vom Cashflow bis zum Wert je Aktie
 7. *Wie sicher ist diese Zahl?*: Tornado und Sensitivitätstabelle (Kapitalkosten × Dauerwachstum)
 
-![Seite Bewertung](docs/img/bewertung.png)
-*Abb. 5: Seite Bewertung. Quelle: eigene Anwendung.* ✏️ *Screenshot einfügen*
+![Seite Bewertung]
+*Abb. 5: Seite Bewertung. Quelle: eigene Anwendung.* 
 
 **Rechenweg.** Jede Zahl der aktuellen Bewertung als Tabelle mit Spalten *Größe · Quelle bzw. Formel · Rechnung ·
 Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl bis zur Rohdatei zurückverfolgen.
 
-![Seite Rechenweg](docs/img/rechenweg.png)
-*Abb. 6: Seite Rechenweg. Quelle: eigene Anwendung.* ✏️
+![Seite Rechenweg]
+*Abb. 6: Seite Rechenweg. Quelle: eigene Anwendung.* 
 
 **Verlauf.** Fairer Wert je Quartal gegenüber dem Tageskurs über bis zu zehn Jahre, darunter die Abweichung als
 Balken; alternativ als Ampel-Zonen nach Tab. 6.3. Fehlende Stichtage werden per Knopf nachgerechnet. Ein
 Rückblick stellt das Urteil des Modells am Stichtag der tatsächlichen Kursentwicklung im Jahr danach gegenüber.
 
-![Seite Verlauf](docs/img/verlauf.png)
-*Abb. 7: Seite Verlauf. Quelle: eigene Anwendung.* ✏️
+![Seite Verlauf]
+*Abb. 7: Seite Verlauf. Quelle: eigene Anwendung.* 
 
 **Branche.** Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren, als Punktwolke (EBIT-Marge gegen
 FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien und einer
 Vergleichstabelle. Ein Klick auf einen Punkt öffnet dessen Bewertung.
 
-![Seite Branche](docs/img/branche.png)
-*Abb. 8: Seite Branche. Quelle: eigene Anwendung.* ✏️
+![Seite Branche]
+*Abb. 8: Seite Branche. Quelle: eigene Anwendung.* 
 
 **Cashflow Statement.** Kapitalflussrechnung je Geschäftsjahr mit Diagramm und CSV-Export. Der dort gezeigte
 „Free Cashflow laut FMP“ (operativer Cashflow − Investitionen) ist ausdrücklich vom FCFF der Bewertung
@@ -729,18 +732,16 @@ unterschieden.
 
 ### 5.4 Performance
 
-✏️ *Eigene Messungen eintragen. Messung in PowerShell, z. B.:*
+*Eigene Messungen eintragen. Messung in PowerShell, 
 `Measure-Command { docker compose run --rm app python -m app.pipeline AAPL 2024-10-16 --nicht-speichern }`
 
 | Vorgang | gemessene Dauer |
 |---|---|
-| Import aller Rohdaten (einmalig) | ✏️ |
-| Einzelbewertung (inkl. Branchenmedian) | ✏️ |
-| Einzelbewertung, Branchenmedian bereits berechnet | ✏️ |
-| Verlauf: alle Quartale eines Unternehmens (ca. 40 Stichtage) | ✏️ |
-| Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ✏️ |
-
-*Tab. X: Laufzeiten. Quelle: eigene Messungen auf* ✏️ *(Prozessor, RAM).*
+| Import aller Rohdaten (einmalig) | ca. 4 min |
+| Einzelbewertung (inkl. Branchenmedian) | 5,0 s |
+| Einzelbewertung, Branchenmedian bereits berechnet | ca. 1 s |
+| Verlauf: alle Quartale eines Unternehmens (40 Stichtage) | ca. 3 min |
+| Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ca. 8 s / < 1 s |  
 
 Maßnahmen für kurze Antwortzeiten:
 
@@ -750,9 +751,6 @@ Maßnahmen für kurze Antwortzeiten:
 - Seitenübergreifende Daten (Unternehmensliste, Branchenkennzahlen) werden mit `st.cache_data`, die
   Datenbankverbindung mit `st.cache_resource` zwischengespeichert.
 - Der Verlauf rechnet nur Stichtage nach, für die mit der aktuellen Modellversion noch kein Ergebnis vorliegt.
-
-✏️ *Falls angelegt: Indizes auf `statements (ticker, statement_type, period_end)` und `prices (ticker, date)` hier
-nennen.*
 
 ---
 
@@ -822,21 +820,21 @@ cd dcf
 
 ### 2. Rohdaten ablegen
 
-✏️ *An deine tatsächliche Ordnerstruktur anpassen:*
-
 ```text
 data/
-├── total_sp_data/            Inhalt des FMP-ZIP-Exports
+├── sp_data_09-2026/                    Inhalt des FMP-ZIP-Exports
 │   ├── AAPL_IncomeStatement.json
 │   ├── AAPL_CashflowStatement.json
 │   ├── AAPL_BalanceSheet.json
 │   ├── AAPL_eod_prices.json
 │   ├── AAPL_Profile.json
 │   └── …
-├── ^GSPC.json
-├── RiskFreeRate_1960-2026.xlsx
-├── ERP-Excel_1960-2025.xlsx
-└── ICR_Tabellen_1999-2026.xlsx
+├── ^GSPC.json                          S&P 500, für die Beta-Regression
+├── ^VIX.json                           nicht verwendet
+├── SPXEW.json                          nicht verwendet
+├── RiskFreeRate (1960-2026).xlsx
+├── ERP-Excel (1960-2025).xlsx
+└── ICR_Tabellen (1999-2026).xlsx
 ```
 
 ### 3. Zugangsdaten anlegen
@@ -888,8 +886,6 @@ docker compose run --rm app python -m pytest app/tests -q           # automatisc
 
 ## 9 Hinweis zur Nutzung von KI
 
-✏️ *Bitte selbst formulieren und mit der Betreuung abstimmen. Beispiel:*
-
 > Bei der Programmierung wurde der KI-Assistent Claude (Anthropic) eingesetzt, unter anderem für
 > Codevorschläge, Fehlersuche, Diagrammentwürfe und die Durchsicht der Dokumentation. Alle Vorschläge wurden
 > von mir geprüft, angepasst, selbst eingefügt und getestet. Fachliche Entscheidungen (Bewertungsmodell,
@@ -907,31 +903,27 @@ Damodaran, A. (2024): *The Little Book of Valuation.* Updated Edition. Hoboken: 
 Damodaran, A. (2025): *Investment Valuation.* 4. Aufl. Hoboken: John Wiley & Sons.
 
 Damodaran, A. (o. J. b): *Implied Equity Risk Premiums.* NYU Stern.
-<https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implprem.html> (Abruf: ✏️).
+<https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implprem.html>.
 
 Damodaran, A. (o. J. c): *Ratings, Interest Coverage Ratios and Default Spreads.* NYU Stern.
-<https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html> (Abruf: ✏️).
+<https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html>.
 
-Docker Inc. (o. J.): *Docker Documentation.* <https://docs.docker.com/> (Abruf: ✏️).
+Docker Inc. (o. J.): *Docker Documentation.* <https://docs.docker.com/>.
 
 Federal Reserve Bank of St. Louis (o. J.): *10-Year Treasury Constant Maturity Rate (DGS10).* FRED.
-<https://fred.stlouisfed.org/series/DGS10> (Abruf: ✏️).
+<https://fred.stlouisfed.org/series/DGS10>.
 
-Financial Modeling Prep (o. J.): *Financial Data & Stock Market API.* <https://site.financialmodelingprep.com>
-(Abruf: ✏️).
+Financial Modeling Prep (o. J.): *Financial Data & Stock Market API.* <https://site.financialmodelingprep.com>.
 
 Koller, T.; Goedhart, M.; Wessels, D. (2020): *Valuation. Measuring and Managing the Value of Companies.*
 7. Aufl. Hoboken: John Wiley & Sons.
 
 Martin, R. C. (2018): *Clean Architecture. Das Praxis-Handbuch für professionelles Softwaredesign.* Frechen: mitp.
 
-MongoDB, Inc. (o. J.): *MongoDB Documentation.* <https://www.mongodb.com/docs/> (Abruf: ✏️).
+MongoDB, Inc. (o. J.): *MongoDB Documentation.* <https://www.mongodb.com/docs/>.
 
-Snowflake Inc. (o. J.): *Streamlit Documentation.* <https://docs.streamlit.io/> (Abruf: ✏️).
+Snowflake Inc. (o. J.): *Streamlit Documentation.* <https://docs.streamlit.io/>.
 
 U.S. Securities and Exchange Commission (o. J.): *Form 10-Q General Instructions* und *Form 10-K General
 Instructions* (Einreichungsfristen). <https://www.sec.gov/files/form10-q.pdf>,
-<https://www.sec.gov/files/form10-k.pdf> (Abruf: ✏️).
-
-✏️ *Eigenes WI-Projekt als Quelle ergänzen, z. B.:* Nachname, V. (2026): *DCF-Bewertung nach Damodaran.
-Konzeption eines automatisierten Bewertungsmodells.* WI-Projekt, TH Köln.
+<https://www.sec.gov/files/form10-k.pdf>.

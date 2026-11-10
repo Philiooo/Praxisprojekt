@@ -12,7 +12,7 @@ BETA_STABLE = 1.0             # Beta in der stabilen Phase, Kap. 3.4
 SIGNAL_THRESHOLD = 0.20       # Grenze der vierstufigen Indikation, Tab. 6.3
 REPORT_DELAY_DAYS = 45        # Quartalszahlen gelten erst 45 Tage nach Quartalsende als veröffentlicht
 MAX_START_GROWTH = 0.15       # Obergrenze für das Startwachstum (einzelne Ausreißerjahre dämpfen)
-MODEL_VERSION = "1.1.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MODEL_VERSION = "1.2.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 
 
 class ValuationError(ValueError):
@@ -128,6 +128,14 @@ def investment_signal(difference_percent: float) -> str:
     return "Nicht kaufen – deutlich überbewertet"
 
 
+def terminal_value_without_growth(v: "Valuation") -> float:
+    """Barwert des Terminal Value, wenn das Unternehmen nach Jahr 10 nicht mehr wächst.
+    Ohne Wachstum ist keine Reinvestition nötig: ausgeschüttet wird der volle Gewinn
+    (FCFF: EBIT nach Steuern, FCFE: Jahresüberschuss)."""
+    last, c = v.projection[-1], v.computed
+    earnings = last.base * c["ebit_margin"] * (1 - c["tax_rate"]) if v.path == "FCFF" else last.base
+    return earnings / v.terminal["discount_rate"] / last.discount_factor
+
 
 # --------------------------------------------------------------------------- Ergebnis
 
@@ -234,7 +242,7 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         g_start, g_source = g_historical, "historisches Umsatzwachstum"
     else:
         raise ValuationError("Weder fundamentales noch historisches Wachstum bestimmbar")
-        g_start, g_source = cap_start_growth(g_start, g_source, notes)
+    g_start, g_source = cap_start_growth(g_start, g_source, notes)
 
     # --- 3. Kapitalkosten (Kap. 3.3)
     cost_of_equity = x.risk_free_rate + x.beta * x.equity_risk_premium              # (3.12) CAPM
@@ -354,7 +362,7 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
         g_start, g_source = g_historical, "historisches Gewinnwachstum"
     else:
         raise ValuationError("Weder fundamentales noch historisches Wachstum bestimmbar")
-        g_start, g_source = cap_start_growth(g_start, g_source, notes)
+    g_start, g_source = cap_start_growth(g_start, g_source, notes)
 
     # --- 3. Eigenkapitalkosten und stabile Phase
     cost_of_equity = x.risk_free_rate + x.beta * x.equity_risk_premium + wacc_shift # (3.12)

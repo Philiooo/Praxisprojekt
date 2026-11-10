@@ -1,11 +1,12 @@
 """Plotly-Diagramme für die Bewertungsseite. Jede Funktion bekommt fertige Zahlen und gibt eine Figur zurück."""
 
 from datetime import date
+import statistics
 
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from app.domain.valuation import SIGNAL_THRESHOLD, Valuation
+from app.domain.valuation import SIGNAL_THRESHOLD, Valuation, terminal_value_without_growth
 
 # Farblogik: jede Größe hat überall dieselbe Farbe (passend zum Farbschema in .streamlit/config.toml)
 COLORS = {
@@ -324,7 +325,7 @@ def value_sankey(v: Valuation, x, start_year: int) -> go.Figure:
     # Stufe 1: woher genau
     for p in v.projection:
         link(node(f"{start_year + p.year}: {bn(p.present_value)}", COLORS["present"], 0), years_node, p.present_value, blue)
-    no_growth = t["cash_flow_next"] / t["discount_rate"] / v.projection[-1].discount_factor   # ewige Rente ohne Wachstum
+    no_growth = terminal_value_without_growth(v)        # ewige Rente ohne Wachstum und ohne Reinvestition
     if 0 < no_growth < t["present_value"]:
         link(node(f"Cashflow ab {start_year + 11} ohne Wachstum<br>{bn(no_growth)}", COLORS["terminal"], 0),
              tv_node, no_growth, lilac)
@@ -512,11 +513,14 @@ def peer_scatter(peers: list[dict], focus: str, highlight: list[str], labels: tu
     """Grafik H: jedes Unternehmen ein Punkt, gestrichelt der Median der Branche. focus = bewertetes Unternehmen."""
     shown = [p for p in peers if p["x"] is not None and p["y"] is not None]
     xs, ys = sorted(p["x"] for p in shown), sorted(p["y"] for p in shown)
-    med_x, med_y = xs[len(xs) // 2], ys[len(ys) // 2]
+    med_x, med_y = statistics.median(xs), statistics.median(ys)
     # Achsen auf den Bereich der mittleren 90 % begrenzen, damit einzelne Ausreißer das Bild nicht zusammenstauchen
     lo = lambda v: v[int(len(v) * 0.05)]
     hi = lambda v: v[int(len(v) * 0.95) - 1]
-    pad_x, pad_y = (hi(xs) - lo(xs)) * 0.25, (hi(ys) - lo(ys)) * 0.25
+    marked = [p for p in shown if p["ticker"] in (focus, *highlight)]
+    x_lo, x_hi = min([lo(xs)] + [p["x"] for p in marked]), max([hi(xs)] + [p["x"] for p in marked])
+    y_lo, y_hi = min([lo(ys)] + [p["y"] for p in marked]), max([hi(ys)] + [p["y"] for p in marked])
+    pad_x, pad_y = (x_hi - x_lo) * 0.25, (y_hi - y_lo) * 0.25
     fig = go.Figure()
     fig.add_scatter(x=[p["x"] * 100 for p in shown], y=[p["y"] * 100 for p in shown], mode="markers",
                     text=[p["ticker"] for p in shown], customdata=[p["ticker"] for p in shown],
@@ -539,5 +543,5 @@ def peer_scatter(peers: list[dict], focus: str, highlight: list[str], labels: tu
     fig.add_annotation(x=1, y=1, xref="paper", yref="paper", xanchor="right", yanchor="top", showarrow=False,
                        text="besser als der Median in beidem", font=dict(color=COLORS["plus"]))
     return style(fig, 480, showlegend=False,
-                 xaxis=dict(title=labels[0], ticksuffix=" %", range=[(lo(xs) - pad_x) * 100, (hi(xs) + pad_x) * 100]),
-                 yaxis=dict(title=labels[1], ticksuffix=" %", range=[(lo(ys) - pad_y) * 100, (hi(ys) + pad_y) * 100]))
+                xaxis=dict(title=labels[0], ticksuffix=" %", range=[(x_lo - pad_x) * 100, (x_hi + pad_x) * 100]),
+                yaxis=dict(title=labels[1], ticksuffix=" %", range=[(y_lo - pad_y) * 100, (y_hi + pad_y) * 100]))

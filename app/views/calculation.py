@@ -3,7 +3,7 @@
 import pandas as pd
 import streamlit as st
 
-from app.domain.valuation import BETA_STABLE, EXCESS_RETURN_CAP, MAX_START_GROWTH, ValuationError
+from app.domain.valuation import BETA_STABLE, EXCESS_RETURN_CAP, MAX_START_GROWTH, ValuationError, terminal_value_without_growth
 from app.views.charts import de, signed
 from app.views.state import compute, require_database
 
@@ -299,7 +299,7 @@ with st.container(border=True):
             f"Ohne Terminal Value würde das Modell so tun, als ob das Unternehmen nach {start_year + 10} aufhört zu "
             "existieren.")
     df10 = v.projection[-1].discount_factor
-    no_growth = t["cash_flow_next"] / t["discount_rate"] / df10
+    no_growth = terminal_value_without_growth(v)
     rows = [["Eigenkapitalkosten stabil", f"Zins + {de(BETA_STABLE, 1)} × Risikoprämie",
              f"{pct(x.risk_free_rate)} + {de(BETA_STABLE, 1)} × {pct(x.equity_risk_premium)}",
              pct(c["cost_of_equity_stable"])]]
@@ -314,8 +314,10 @@ with st.container(border=True):
          f"{mrd(t['cash_flow_next'])} ÷ ({pct(t['discount_rate'])} − {pct(t['growth'])})", mrd(t["terminal_value"])],
         ["Wert heute", "Terminal Value ÷ Abzinsfaktor Jahr 10", f"{mrd(t['terminal_value'])} ÷ {de(df10, 3)}",
          mrd(t["present_value"])],
-        ["davon: ohne Wachstum", "Cashflow ÷ Kapitalkosten stabil ÷ Abzinsfaktor",
-         f"{mrd(t['cash_flow_next'])} ÷ {pct(t['discount_rate'])} ÷ {de(df10, 3)}", mrd(no_growth)],
+        ["davon: ohne Wachstum",
+         ("EBIT nach Steuern Jahr 10" if fcff else "Jahresüberschuss Jahr 10")
+         + " ÷ Kapitalkosten stabil ÷ Abzinsfaktor (keine Reinvestition nötig)",
+         f"… ÷ {pct(t['discount_rate'])} ÷ {de(df10, 3)}", mrd(no_growth)],
         ["davon: durch Dauerwachstum", "Wert heute − ohne Wachstum",
          f"{mrd(t['present_value'])} − {mrd(no_growth)}", mrd(t["present_value"] - no_growth)],
     ]

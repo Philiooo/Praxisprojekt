@@ -66,6 +66,7 @@ def run_valuation(db: Database, ticker: str, day: datetime, beta: float | None =
     valuation = evaluate(collected)
     run_id = (save_valuation(db, day, collected, valuation, now or datetime.now(timezone.utc), series)
               if save else None)
+    return collected, valuation, run_id
 
 
 def latest_results(db: Database, ticker: str, limit: int = 10) -> list[dict]:

@@ -1,4 +1,3 @@
-
 # DCF-Bewertung nach Damodaran für Unternehmen des S&P 500
 
 Praxisprojekt · Technische Hochschule Köln · Philipp Eichner, 11249269, Prof. Johann Schaible, 7.Semester

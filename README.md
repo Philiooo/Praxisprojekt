@@ -659,12 +659,15 @@ Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
 
 ### 5.1 Validierung gegen das WI-Projekt
 
-| Unternehmen | Pfad | Wert laut WI-Projekt | Wert der Anwendung (WI-Eingaben) |
-|---|---|---|---|
-| Apple Inc. (16.10.2024) | FCFF | 92,71 \$ (Tab. 7.5) | 92,71 \$ |
-| JPMorgan Chase & Co. | FCFE | 323,08 \$ (Tab. 8.5) | 323,08 \$ |
+| Unternehmen | Pfad | Wert laut WI-Projekt | Wert der Anwendung (WI-Eingaben) | Abweichung |
+|---|---|---|---|---|
+| Apple Inc. (16.10.2024) | FCFF | 92,71 \$ (Tab. 7.5) | 92,73 \$ | +0,02 % |
+| JPMorgan Chase & Co. | FCFE | 323,08 \$ (Tab. 8.5) | 322,87 \$ | −0,07 % |
 
-Die Rechenlogik gibt das WI-Modell damit exakt wieder.
+Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
+Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
+verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet.
+
 
 ### 5.2 Fallbeispiel Apple zum 16.10.2024
 

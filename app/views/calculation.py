@@ -1,0 +1,349 @@
+"""Seite „Rechenweg“: jede Zahl der Bewertung mit Herkunft, Formel und Rechnung – zum Nachrechnen."""
+
+import pandas as pd
+import streamlit as st
+
+from app.domain.valuation import BETA_STABLE, EXCESS_RETURN_CAP, MAX_START_GROWTH, ValuationError
+from app.views.charts import de, signed
+from app.views.state import compute, require_database
+
+
+def pct(x: float | None, digits: int = 2) -> str:
+    return "–" if x is None else f"{de(x * 100, digits)} %"
+
+
+def mrd(x: float, digits: int = 1) -> str:
+    return f"{de(x / 1e9, digits)} Mrd. $"
+
+
+def esc(text: str) -> str:
+    """"$" maskieren, sonst liest Markdown den Text als Formel (LaTeX)."""
+    return text.replace("$", "\\$")
+
+
+def table(rows: list[list], columns=("Schritt", "Formel", "Rechnung", "Ergebnis")) -> None:
+    st.dataframe(pd.DataFrame(rows, columns=list(columns)), hide_index=True, width="stretch",
+                 height=(len(rows) + 1) * 35 + 3)       # alle Zeilen zeigen, ohne Scrollbalken in der Tabelle
+
+
+def section(number: int, title: str, what: str, why: str) -> None:
+    """Überschrift mit Sprungmarke (#s1 …) und die zwei Erklärtexte."""
+    st.subheader(f"{number} · {title}", anchor=f"s{number}")
+    left, right = st.columns(2)
+    left.markdown(f"**Was passiert hier?**  \n{esc(what)}")
+    right.markdown(f"**Warum?**  \n{esc(why)}")
+
+
+def remember(text: str) -> None:
+    st.info(esc(f"**Merke:** {text}"))
+
+
+def chain(steps: list[tuple[str, str]]) -> None:
+    """Rechenkette oben: eine Kachel je Schritt, Klick springt zum Abschnitt."""
+    tiles = "".join(
+        f'<a href="#s{i}" style="flex:1;min-width:120px;text-decoration:none;color:inherit;border:1px solid #1B3354;'
+        f'border-radius:10px;padding:8px 12px;background:#11223A">'
+        f'<div style="font-size:13px;color:#8FA8C8">{i} · {name}</div>'
+        f'<div style="font-size:18px;font-weight:600">{number.replace("$", "&#36;")}</div></a>'
+        for i, (name, number) in enumerate(steps, 1))
+    st.markdown(f'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">{tiles}</div>',
+                unsafe_allow_html=True)
+
+
+# --------------------------------------------------------------------------- Bewertung holen
+
+st.title("Rechenweg")
+require_database()
+request = st.session_state.get("request")
+if request is None:
+    st.info("Zuerst auf der Seite **Bewertung** ein Unternehmen und einen Stichtag wählen und **Bewerten** klicken.")
+    st.stop()
+try:
+    collected, v = compute(request["ticker"], request["day"], request["beta"], request["ratio"])
+except ValuationError as exc:
+    st.error(f"Bewertung nicht möglich: {exc}")
+    st.stop()
+
+x, c, t, b, src = collected.inputs, v.computed, v.terminal, v.bridge, collected.sources
+tk, fcff = v.ticker, v.path == "FCFF"
+start_year = request["day"].year
+files = {"IS": f"{tk}_IncomeStatement.json", "CF": f"{tk}_CashflowStatement.json", "BS": f"{tk}_BalanceSheet.json",
+         "PR": f"{tk}_eod_prices.json", "RF": "RiskFreeRate_1960-2026.xlsx", "ERP": "ERP-Excel_1960-2025.xlsx",
+         "ICR": "ICR_Tabellen_1999-2026.xlsx"}
+period = f"Summe 4 Quartale ({src.get('base_period')})"
+discount_name = "WACC" if fcff else "Eigenkapitalkosten"
+discount = c["wacc"] if fcff else c["cost_of_equity"]
+st.caption(f"{tk} zum {request['day']:%d.%m.%Y} · {v.path}-Pfad · jede Zahl mit Herkunft, Formel und Rechnung. "
+           "Ein Klick auf eine Kachel springt zum Abschnitt.")
+
+chain([("Rohdaten", mrd(x.revenue if fcff else x.net_income)), (discount_name, pct(discount)),
+       ("Cashflow heute", mrd(c["fcff"] if fcff else c["fcfe"])), ("Wachstum", pct(c["g_start"])),
+       ("10 Jahre", mrd(b["pv_cash_flows"], 0)), ("Terminal Value", mrd(b["pv_terminal"], 0)),
+       ("Wert je Aktie", f"{de(v.intrinsic_value, 2)} $")])
+
+# --------------------------------------------------------------------------- 1 Rohdaten
+
+with st.container(border=True):
+    section(1, "Rohdaten: Was wir aus den Dateien lesen",
+            "Das Programm liest alle Zahlen, die die Bewertung braucht, und nimmt jeweils den letzten Stand, der am "
+            "Stichtag schon veröffentlicht war (Quartalsende mindestens 45 Tage vor dem Stichtag). Bei Gewinn- und "
+            "Cashflow-Größen sind das die letzten 4 Quartale zusammen, bei der Bilanz das letzte Quartal.",
+            "Alles danach wird nur noch aus diesen Zahlen berechnet. Stimmt hier etwas nicht, ist das ganze "
+            "Ergebnis falsch.")
+    beta_text = src.get("beta", "")
+    beta_file = (f"{files['PR']} + ^GSPC.json" if beta_text.startswith("Regression") else
+                 files["PR"].replace("eod_prices", "Profile") if "Profil" in beta_text else "–")
+    market = [["Aktienkurs", f"{de(x.share_price, 2)} $", files["PR"], src.get("price")],
+              ["Aktien (verwässert)", f"{de(x.diluted_shares / 1e9, 2)} Mrd.", files["IS"], "letztes Quartal"],
+              ["Beta", de(x.beta, 3), beta_file, src.get("beta")],
+              ["Risikoloser Zins", pct(x.risk_free_rate), files["RF"], src.get("risk_free_rate")],
+              ["Marktrisikoprämie", pct(x.equity_risk_premium), files["ERP"], src.get("equity_risk_premium")]]
+    if fcff:
+        rows = [["Umsatz", mrd(x.revenue), files["IS"], period],
+                ["Umsatz Vorjahr", mrd(x.revenue_prev), files["IS"], "die 4 Quartale davor"],
+                ["EBIT (operatives Ergebnis)", mrd(x.ebit), files["IS"], period],
+                ["Zinsaufwand", mrd(x.interest_expense), files["IS"], period],
+                ["Steueraufwand", mrd(x.income_tax_expense), files["IS"], period],
+                ["Gewinn vor Steuern", mrd(x.income_before_tax), files["IS"], period],
+                ["Abschreibungen", mrd(x.depreciation_amortization), files["IS"], period],
+                ["Investitionen (CapEx)", mrd(x.capex), files["CF"], period],
+                ["Veränderung Working Capital", mrd(x.delta_working_capital), files["CF"], period],
+                ["Eigenkapital (Vorjahr)", mrd(x.equity_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
+                ["Schulden (Vorjahr)", mrd(x.debt_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
+                ["Kasse (Vorjahr)", mrd(x.cash_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
+                ["Schulden", mrd(x.debt), files["BS"], "letztes Quartal"],
+                ["Bargeld", mrd(x.cash), files["BS"], "letztes Quartal"],
+                ["Kurzfristige Wertpapiere", mrd(x.short_term_investments), files["BS"], "letztes Quartal"],
+                ["Langfristige Wertpapiere", mrd(x.long_term_investments), files["BS"], "letztes Quartal"],
+                *market,
+                ["Bonitätstabelle", "Zinsdeckung → Rating", files["ICR"], src.get("icr_table")],
+                ["FK-Quote stabile Phase", pct(x.debt_ratio_stable), "Datenbank", src.get("debt_ratio_stable")]]
+    else:
+        rows = [["Jahresüberschuss", mrd(x.net_income), files["IS"], period],
+                ["Jahresüberschuss Vorjahr", mrd(x.net_income_prev), files["IS"], "die 4 Quartale davor"],
+                ["Eigenkapital (Vorjahr)", mrd(x.equity_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
+                ["Dividenden", mrd(x.dividends_paid), files["CF"], period],
+                ["Netto-Aktienrückkäufe", mrd(x.net_share_repurchases), files["CF"], "Rückkäufe − Neuemissionen"],
+                *market]
+    table(rows, ("Größe", "Wert", "Datei", "Zeitraum / Hinweis"))
+    remember("Die ZIP-Dateien liefern die Unternehmenszahlen, die Excel-Dateien die Marktzahlen "
+             "(Zins, Risikoprämie, Bonität).")
+
+# --------------------------------------------------------------------------- 2 Kapitalkosten
+
+with st.container(border=True):
+    if fcff:
+        section(2, "Kapitalkosten: Welche Rendite erwarten die Geldgeber?",
+                "Aus Zins, Beta und Risikoprämie wird berechnet, welche Rendite Aktionäre und Gläubiger erwarten. "
+                "Gewichtet nach ihrem Anteil ergibt das den WACC – den Zinssatz, mit dem später alle Cashflows "
+                "abgezinst werden.",
+                "Geld in der Zukunft ist weniger wert als Geld heute. Wie viel weniger, bestimmt der WACC – er ist die "
+                "wichtigste Stellschraube des Modells.")
+        icr_text = (f"{mrd(x.ebit)} ÷ {mrd(x.interest_expense)}" if c["icr"] is not None and x.interest_expense
+                    else "kein Zinsaufwand ausgewiesen")
+        table([
+            ["Eigenkapitalkosten", "Zins + Beta × Risikoprämie",
+             f"{pct(x.risk_free_rate)} + {de(x.beta, 3)} × {pct(x.equity_risk_premium)}", pct(c["cost_of_equity"])],
+            ["Zinsdeckung", "EBIT ÷ Zinsaufwand", icr_text, "–" if c["icr"] is None else de(c["icr"], 1)],
+            ["Rating und Aufschlag", "aus der Bonitätstabelle",
+             "höchste Stufe (Ersatzregel)" if c["icr"] is None else f"Zinsdeckung {de(c['icr'], 1)}",
+             f"{c['rating']} · {pct(c['default_spread'])}"],
+            ["Fremdkapitalkosten nach Steuern", "(Zins + Aufschlag) × (1 − Steuersatz)",
+             f"({pct(x.risk_free_rate)} + {pct(c['default_spread'])}) × (1 − {pct(c['tax_rate'])})",
+             pct(c["cost_of_debt"])],
+            ["Anteil Eigenkapital", "Börsenwert ÷ (Börsenwert + Schulden)",
+             f"{mrd(x.market_cap, 0)} ÷ ({mrd(x.market_cap, 0)} + {mrd(x.debt)})", pct(c["equity_weight"], 1)],
+            ["Anteil Fremdkapital", "1 − Anteil Eigenkapital", f"1 − {pct(c['equity_weight'], 1)}",
+             pct(c["debt_weight"], 1)],
+            ["WACC", "Anteil EK × EK-Kosten + Anteil FK × FK-Kosten",
+             f"{pct(c['equity_weight'], 1)} × {pct(c['cost_of_equity'])} + {pct(c['debt_weight'], 1)} × "
+             f"{pct(c['cost_of_debt'])}", pct(c["wacc"])],
+        ])
+        remember(f"Der Börsenwert ist Kurs × Aktien = {de(x.share_price, 2)} $ × {de(x.diluted_shares / 1e9, 2)} Mrd. "
+                 f"= {mrd(x.market_cap, 0)}. Je weniger Schulden, desto näher liegt der WACC an den "
+                 "Eigenkapitalkosten.")
+    else:
+        section(2, "Eigenkapitalkosten: Welche Rendite erwarten die Aktionäre?",
+                "Bei Banken und Versicherungen wird nur mit den Eigenkapitalkosten gerechnet: Zins plus Beta mal "
+                "Risikoprämie (CAPM).",
+                "Bei Finanzunternehmen sind Schulden Teil des Geschäfts (Einlagen, Kredite). Darum wird direkt der "
+                "Cashflow an die Aktionäre bewertet und mit deren Renditeerwartung abgezinst.")
+        table([["Eigenkapitalkosten", "Zins + Beta × Risikoprämie",
+                f"{pct(x.risk_free_rate)} + {de(x.beta, 3)} × {pct(x.equity_risk_premium)}",
+                pct(c["cost_of_equity"])]])
+        remember("Die Eigenkapitalkosten sind hier der Zinssatz, mit dem alle Cashflows abgezinst werden.")
+
+# --------------------------------------------------------------------------- 3 Cashflow heute
+
+with st.container(border=True):
+    if fcff:
+        section(3, "Free Cashflow heute: Wie viel Geld bleibt frei?",
+                "Vom operativen Ergebnis werden die Steuern abgezogen, dann das, was wieder investiert werden muss. "
+                "Übrig bleibt der Free Cashflow to Firm (FCFF).",
+                "Der FCFF ist der Ausgangspunkt der Bewertung: Ein Unternehmen ist so viel wert, wie es in Zukunft an "
+                "freiem Geld erwirtschaftet.")
+        table([
+            ["Steuersatz", "Steueraufwand ÷ Gewinn vor Steuern",
+             f"{mrd(x.income_tax_expense)} ÷ {mrd(x.income_before_tax)}", pct(c["tax_rate"])],
+            ["EBIT nach Steuern", "EBIT × (1 − Steuersatz)", f"{mrd(x.ebit)} × (1 − {pct(c['tax_rate'])})",
+             mrd(c["after_tax_ebit"])],
+            ["Netto-Reinvestition", "CapEx − Abschreibungen + ΔWorking Capital",
+             f"{mrd(x.capex)} − {mrd(x.depreciation_amortization)} + ({mrd(x.delta_working_capital)})",
+             mrd(c["reinvestment"])],
+            ["FCFF", "EBIT nach Steuern − Netto-Reinvestition",
+             f"{mrd(c['after_tax_ebit'])} − ({mrd(c['reinvestment'])})", mrd(c["fcff"])],
+        ])
+        remember("Ist die Netto-Reinvestition negativ, wurde weniger investiert als abgeschrieben – das erhöht den FCFF."
+                 if c["reinvestment"] < 0 else
+                 "Je mehr reinvestiert wird, desto weniger bleibt heute frei – dafür wächst das Unternehmen.")
+    else:
+        section(3, "Free Cashflow heute: Was fließt an die Aktionäre?",
+                "Der Free Cashflow to Equity (FCFE) ist das, was tatsächlich an die Aktionäre fließt: Dividenden plus "
+                "Netto-Aktienrückkäufe. Der Rest des Gewinns bleibt im Unternehmen.",
+                "Der FCFE ist der Ausgangspunkt der Bewertung – der Wert einer Aktie ergibt sich aus dem Geld, das "
+                "künftig an die Aktionäre fließt.")
+        table([
+            ["Ausschüttung", "Dividenden + Netto-Rückkäufe",
+             f"{mrd(x.dividends_paid)} + {mrd(x.net_share_repurchases)}", mrd(c["shareholder_payout"])],
+            ["Eigenkapital-Reinvestition", "Jahresüberschuss − Ausschüttung",
+             f"{mrd(x.net_income)} − {mrd(c['shareholder_payout'])}", mrd(c["equity_reinvestment"])],
+            ["FCFE", "Jahresüberschuss − Eigenkapital-Reinvestition",
+             f"{mrd(x.net_income)} − {mrd(c['equity_reinvestment'])}", mrd(c["fcfe"])],
+        ])
+        remember("Der FCFE ist hier gleich der Ausschüttung an die Aktionäre.")
+
+# --------------------------------------------------------------------------- 4 Wachstum
+
+with st.container(border=True):
+    section(4, "Wachstum: Wie schnell wächst das Unternehmen?",
+            "Das Modell schätzt das Wachstum zuerst aus den Fundamentaldaten: Wer viel und rentabel reinvestiert, "
+            "wächst. Ist dieser Wert nicht positiv, nimmt es das Wachstum des letzten Jahres.",
+            "Das Wachstum bestimmt, wie sich der Cashflow in den nächsten 10 Jahren entwickelt. Langfristig darf es "
+            "nicht über dem risikolosen Zins liegen.")
+    used_fundamental = c["g_source"].startswith("fundamental")
+    mark = lambda used: "✓ verwendet" if used else "nicht verwendet"
+    if fcff:
+        rows = [
+            ["Investiertes Kapital", "Eigenkapital + Schulden − Kasse (Vorjahr)",
+             f"{mrd(x.equity_prev)} + {mrd(x.debt_prev)} − {mrd(x.cash_prev)}", mrd(c["invested_capital"])],
+            ["Kapitalrendite (ROC)", "EBIT nach Steuern ÷ investiertes Kapital",
+             f"{mrd(c['after_tax_ebit'])} ÷ {mrd(c['invested_capital'])}", pct(c["roc"], 1)],
+            ["Reinvestitionsquote", "Netto-Reinvestition ÷ EBIT nach Steuern",
+             f"{mrd(c['reinvestment'])} ÷ {mrd(c['after_tax_ebit'])}", pct(c["reinvestment_rate"], 1)],
+            ["Fundamentales Wachstum", "ROC × Reinvestitionsquote",
+             f"{pct(c['roc'], 1)} × {pct(c['reinvestment_rate'], 1)}",
+             f"{pct(c['g_fundamental'])} · {mark(used_fundamental)}"],
+            ["Historisches Wachstum", "Umsatz ÷ Umsatz Vorjahr − 1", f"{mrd(x.revenue)} ÷ {mrd(x.revenue_prev)} − 1",
+             f"{pct(c['g_historical'])} · {mark(not used_fundamental)}"],
+            ["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Ausreißer dämpfen)",
+             f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])],
+            ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum",
+             f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
+            ["Kapitalrendite stabil", f"höchstens WACC + {de(EXCESS_RETURN_CAP * 100)} %-Punkte",
+             f"min({pct(c['roc'], 1)}; {pct(c['wacc'])} + {de(EXCESS_RETURN_CAP * 100)} %)", pct(c["roc_stable"], 1)],
+            ["Reinvestitionsquote stabil", "Dauerwachstum ÷ Kapitalrendite stabil",
+             f"{pct(c['g_stable'])} ÷ {pct(c['roc_stable'], 1)}", pct(c["reinvestment_rate_stable"], 1)],
+        ]
+    else:
+        rows = [
+            ["Eigenkapitalrendite (ROE)", "Jahresüberschuss ÷ Eigenkapital Vorjahr",
+             f"{mrd(x.net_income)} ÷ {mrd(x.equity_prev)}", pct(c["roe"], 1)],
+            ["Reinvestitionsquote", "EK-Reinvestition ÷ Jahresüberschuss",
+             f"{mrd(c['equity_reinvestment'])} ÷ {mrd(x.net_income)}", pct(c["equity_reinvestment_rate"], 1)],
+            ["Fundamentales Wachstum", "ROE × Reinvestitionsquote",
+             f"{pct(c['roe'], 1)} × {pct(c['equity_reinvestment_rate'], 1)}",
+             f"{pct(c['g_fundamental'])} · {mark(used_fundamental)}"],
+            ["Historisches Wachstum", "Jahresüberschuss ÷ Vorjahr − 1",
+             f"{mrd(x.net_income)} ÷ {mrd(x.net_income_prev)} − 1",
+             f"{pct(c['g_historical'])} · {mark(not used_fundamental)}"],
+            ["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Ausreißer dämpfen)",
+             f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])],
+            ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum",
+             f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
+            ["Eigenkapitalrendite stabil", f"höchstens EK-Kosten stabil + {de(EXCESS_RETURN_CAP * 100)} %-Punkte",
+             f"min({pct(c['roe'], 1)}; {pct(c['cost_of_equity_stable'])} + {de(EXCESS_RETURN_CAP * 100)} %)",
+             pct(c["roe_stable"], 1)],
+            ["Reinvestitionsquote stabil", "Dauerwachstum ÷ Eigenkapitalrendite stabil",
+             f"{pct(c['g_stable'])} ÷ {pct(c['roe_stable'], 1)}", pct(c["equity_reinvestment_rate_stable"], 1)],
+        ]
+    table(rows)
+    remember(f"Startwachstum {pct(c['g_start'])} ({c['g_source']}), langfristig {pct(c['g_stable'])}. "
+             "Dazwischen läuft das Wachstum in 10 gleich großen Schritten.")
+
+# --------------------------------------------------------------------------- 5 Projektion
+
+with st.container(border=True):
+    base_name = "Umsatz" if fcff else "Jahresüberschuss"
+    section(5, "Die nächsten 10 Jahre: Projektion und Abzinsung",
+            f"Für jedes Jahr wird der {base_name} mit dem Wachstum fortgeschrieben und daraus der Free Cashflow "
+            f"berechnet" + (f" (Umsatz × EBIT-Marge {pct(c['ebit_margin'], 1)} × (1 − Steuersatz) × "
+                            "(1 − Reinvestitionsquote))" if fcff else " (Jahresüberschuss × (1 − Reinvestitionsquote))")
+            + f". Dann wird er mit dem {discount_name} auf heute abgezinst.",
+            "Es gibt keine Prognosedaten – jedes Jahr ist eine Fortschreibung aus dem Basisjahr. Der Abzinsfaktor "
+            "zeigt, wie stark ein Dollar aus diesem Jahr heute „schrumpft“.")
+    rows = [[str(start_year + p.year), pct(p.growth), mrd(p.base), pct(p.reinvestment_rate, 1), mrd(p.cash_flow),
+             de(p.discount_factor, 3), mrd(p.present_value)] for p in v.projection]
+    rows.append(["Summe", "", "", "", mrd(sum(p.cash_flow for p in v.projection)), "", mrd(b["pv_cash_flows"])])
+    table(rows, ("Jahr", "Wachstum", base_name, "Reinv.-Quote", "Free Cashflow", f"Abzinsfaktor (1 + {discount_name})ⁿ",
+                 "Wert heute"))
+    p1 = v.projection[0]
+    remember(f"Wert heute = Free Cashflow ÷ Abzinsfaktor. Beispiel {start_year + 1}: {mrd(p1.cash_flow)} ÷ "
+             f"{de(p1.discount_factor, 3)} = {mrd(p1.present_value)}.")
+
+# --------------------------------------------------------------------------- 6 Terminal Value
+
+with st.container(border=True):
+    section(6, f"Terminal Value: Der Wert ab {start_year + 11}",
+            "Nach 10 Jahren nimmt das Modell an, dass das Unternehmen für immer gleichmäßig wächst. Alle Cashflows "
+            "ab dann werden mit einer Formel zu einem Wert zusammengefasst und auf heute abgezinst.",
+            f"Ohne Terminal Value würde das Modell so tun, als ob das Unternehmen nach {start_year + 10} aufhört zu "
+            "existieren.")
+    df10 = v.projection[-1].discount_factor
+    no_growth = t["cash_flow_next"] / t["discount_rate"] / df10
+    rows = [["Eigenkapitalkosten stabil", f"Zins + {de(BETA_STABLE, 1)} × Risikoprämie",
+             f"{pct(x.risk_free_rate)} + {de(BETA_STABLE, 1)} × {pct(x.equity_risk_premium)}",
+             pct(c["cost_of_equity_stable"])]]
+    if fcff:
+        rows.append(["WACC stabil", "mit der FK-Quote der Branche",
+                     f"{pct(1 - x.debt_ratio_stable, 1)} × {pct(c['cost_of_equity_stable'])} + "
+                     f"{pct(x.debt_ratio_stable, 1)} × {pct(c['cost_of_debt'])}", pct(c["wacc_stable"])])
+    rows += [
+        [f"Cashflow {start_year + 11}", "Jahr 10 fortgeschrieben, mit stabiler Reinvestitionsquote", "",
+         mrd(t["cash_flow_next"])],
+        ["Terminal Value", "Cashflow ÷ (Kapitalkosten stabil − Dauerwachstum)",
+         f"{mrd(t['cash_flow_next'])} ÷ ({pct(t['discount_rate'])} − {pct(t['growth'])})", mrd(t["terminal_value"])],
+        ["Wert heute", "Terminal Value ÷ Abzinsfaktor Jahr 10", f"{mrd(t['terminal_value'])} ÷ {de(df10, 3)}",
+         mrd(t["present_value"])],
+        ["davon: ohne Wachstum", "Cashflow ÷ Kapitalkosten stabil ÷ Abzinsfaktor",
+         f"{mrd(t['cash_flow_next'])} ÷ {pct(t['discount_rate'])} ÷ {de(df10, 3)}", mrd(no_growth)],
+        ["davon: durch Dauerwachstum", "Wert heute − ohne Wachstum",
+         f"{mrd(t['present_value'])} − {mrd(no_growth)}", mrd(t["present_value"] - no_growth)],
+    ]
+    table(rows)
+    remember(f"{pct(t['share_of_value'], 0)} des Werts kommen aus dem Terminal Value – deshalb sind Dauerwachstum "
+             "und Kapitalkosten der stabilen Phase so wichtig.")
+
+# --------------------------------------------------------------------------- 7 Wert je Aktie
+
+with st.container(border=True):
+    section(7, "Vom Unternehmenswert zum Wert je Aktie",
+            ("Die Werte aus Schritt 5 und 6 ergeben den Wert des operativen Geschäfts. Kasse und Wertpapiere kommen "
+             "dazu, Schulden werden abgezogen. Der Rest gehört den Aktionären und wird durch die Anzahl der Aktien "
+             "geteilt.") if fcff else
+            ("Beim FCFE-Pfad ergeben die Werte aus Schritt 5 und 6 direkt den Wert für die Aktionäre. Er wird durch "
+             "die Anzahl der Aktien geteilt."),
+            "So wird aus einer Milliardensumme eine Zahl, die man direkt mit dem Börsenkurs vergleichen kann.")
+    rows = [["Wert der 10 Jahre", "aus Schritt 5", mrd(b["pv_cash_flows"])],
+            ["+ Terminal Value", "aus Schritt 6", mrd(b["pv_terminal"])]]
+    if fcff:
+        rows += [["= Unternehmenswert", "", mrd(b["enterprise_value"])],
+                 ["+ Kasse & Wertpapiere", f"{mrd(x.cash)} + {mrd(x.short_term_investments)} + "
+                                           f"{mrd(x.long_term_investments)}", mrd(b["non_operating_assets"])],
+                 ["− Schulden", "aus der Bilanz", mrd(-b["debt"])]]
+    rows += [["= Eigenkapitalwert", "", mrd(b["equity_value"])],
+             ["÷ Aktien", f"{de(b['diluted_shares'] / 1e9, 2)} Mrd. Aktien", f"{de(v.intrinsic_value, 2)} $ je Aktie"],
+             ["Abweichung vom Kurs", f"({de(v.intrinsic_value, 2)} − {de(v.market_price, 2)}) ÷ {de(v.market_price, 2)} "
+                                     f"({src.get('price')})", signed(v.difference_percent)]]
+    table(rows, ("Schritt", "Rechnung", "Ergebnis"))
+    remember(f"Fairer Wert {de(v.intrinsic_value, 2)} $ gegenüber Kurs {de(v.market_price, 2)} $ – "
+             f"Einstufung: {v.investment_signal}.")

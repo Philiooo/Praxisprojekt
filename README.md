@@ -1,0 +1,931 @@
+# DCF-Bewertung nach Damodaran für Unternehmen des S&P 500
+
+Praxisprojekt · Technische Hochschule Köln · Philipp Eichner, 11249269, Prof. Johann Schaible, 7.Semester
+
+Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit einem
+Discounted-Cashflow-Modell nach Aswath Damodaran bewertet. Sie zeigt den Rechenweg vollständig, rechnet
+dieselbe Bewertung für jedes Quartal der letzten zehn Jahre nach und vergleicht das Unternehmen mit seiner
+Branche. Das Bewertungsmodell selbst wurde im vorangegangenen WI-Projekt konzipiert. Diese Arbeit setzt es
+um und legt dabei besonderes Gewicht auf **stichtagsgenaue Daten**: Eine Bewertung zum 16.10.2024 verwendet nur
+Informationen, die an diesem Tag öffentlich bekannt waren.
+
+---
+
+## Inhaltsverzeichnis
+
+1. [Einleitung](#1-einleitung)
+   1. [Problemstellung](#11-problemstellung)
+   2. [Zielsetzung und Abgrenzung](#12-zielsetzung-und-abgrenzung)
+2. [Grundlagen](#2-grundlagen)
+   1. [Finanzwirtschaftliche Grundlagen](#21-finanzwirtschaftliche-grundlagen)
+   2. [Statistische Grundlagen](#22-statistische-grundlagen)
+   3. [Technologische Grundlagen](#23-technologische-grundlagen)
+   4. [Datengrundlage](#24-datengrundlage)
+3. [Konzeption](#3-konzeption)
+   1. [Vorgehen](#31-vorgehen)
+   2. [Stichtagsprinzip](#32-stichtagsprinzip)
+   3. [Bewertungsablauf](#33-bewertungsablauf)
+   4. [Kapitalkosten und Beta](#34-kapitalkosten-und-beta)
+   5. [Wachstum, Konvergenz und Terminal Value](#35-wachstum-konvergenz-und-terminal-value)
+   6. [Modellindikation](#36-modellindikation)
+4. [Entwurf und Implementierung](#4-entwurf-und-implementierung)
+   1. [Architektur](#41-architektur)
+   2. [Verzeichnisstruktur](#42-verzeichnisstruktur)
+   3. [Datenfluss](#43-datenfluss)
+   4. [Datenmodell](#44-datenmodell)
+   5. [Module im Einzelnen](#45-module-im-einzelnen)
+   6. [Containerisierung und Sicherheit](#46-containerisierung-und-sicherheit)
+   7. [Tests](#47-tests)
+5. [Resultate](#5-resultate)
+   1. [Validierung gegen das WI-Projekt](#51-validierung-gegen-das-wi-projekt)
+   2. [Fallbeispiel Apple zum 16.10.2024](#52-fallbeispiel-apple-zum-16102024)
+   3. [Dashboard](#53-dashboard)
+   4. [Performance](#54-performance)
+6. [Grenzen des Modells](#6-grenzen-des-modells)
+7. [Fazit und Ausblick](#7-fazit-und-ausblick)
+8. [Installation und Bedienung](#8-installation-und-bedienung)
+9. [Hinweis zur Nutzung von KI](#9-hinweis-zur-nutzung-von-ki)
+10. [Literaturverzeichnis](#10-literaturverzeichnis)
+
+Ergänzend beschreibt [docs/methodik.md](docs/methodik.md) jede Annahme und jede Abweichung vom WI-Konzept im
+Detail.
+
+---
+
+## 1 Einleitung
+
+### 1.1 Problemstellung
+
+Der faire Wert einer Aktie lässt sich nach dem Discounted-Cashflow-Verfahren als Barwert der künftigen freien
+Zahlungsüberschüsse bestimmen. Das Verfahren ist in der Theorie gut beschrieben, in der Praxis aber aufwendig:
+Für eine einzige Bewertung werden Gewinn- und Verlustrechnung, Kapitalflussrechnung und Bilanz der letzten
+Quartale, ein Aktienkurs, ein risikoloser Zins, eine Marktrisikoprämie, ein Beta, eine Bonitätstabelle und
+Vergleichswerte der Branche benötigt. Jede dieser Größen hat ein eigenes Veröffentlichungsdatum.
+
+Daraus ergeben sich drei Probleme:
+
+- **Aufwand und Nachvollziehbarkeit.** Tabellenkalkulationen werden schnell unübersichtlich; welche Zahl aus
+  welcher Quelle stammt, ist im Nachhinein oft nicht mehr erkennbar.
+- **Zukunftswissen in historischen Bewertungen (Look-ahead-Bias).** Wer heute eine Bewertung „zum 16.10.2024“
+  rechnet, greift leicht auf Zahlen zurück, die damals noch nicht veröffentlicht waren: das nächste
+  Quartal, die Marktrisikoprämie des laufenden Jahres oder das heutige Beta. Die Bewertung wirkt dann
+  treffsicherer, als sie es zum Stichtag hätte sein können.
+- **Einzelwerte statt Entwicklung.** Ein einzelner fairer Wert sagt wenig. Aussagekräftig wird er erst im
+  zeitlichen Verlauf und im Vergleich mit der Branche.
+
+### 1.2 Zielsetzung und Abgrenzung
+
+Ziel ist eine Anwendung, die
+
+1. das im WI-Projekt entworfene Bewertungsmodell (FCFF-Pfad für Industrieunternehmen, FCFE-Pfad für
+   Finanzunternehmen) **exakt** umsetzt und gegen die Rechenbeispiele des WI-Projekts prüfbar ist,
+2. jede Bewertung **stichtagsgenau** durchführt, also ausschließlich mit Informationen, die am Stichtag
+   öffentlich waren,
+3. den Rechenweg **lückenlos offenlegt**: jede Zahl mit Quelle, Formel und Rechnung,
+4. jede Bewertung mit ihren Eingaben **unveränderlich speichert**, sodass sie später reproduzierbar ist,
+5. den fairen Wert **im Zeitverlauf** und **im Branchenvergleich** darstellt.
+
+**Nicht Teil der Arbeit** sind Echtzeitdaten, eine Kursprognose, eine Anlageempfehlung und eine statistische
+Prüfung der Prognosegüte des Modells. Die angezeigte Einstufung („Kaufen“ … „Nicht kaufen“) ist eine
+Modellindikation nach Tab. 6.3 des WI-Projekts, keine Empfehlung. Die Anwendung ist ein Prototyp für den
+lokalen Betrieb.
+
+---
+
+## 2 Grundlagen
+
+### 2.1 Finanzwirtschaftliche Grundlagen
+
+**Discounted-Cashflow-Verfahren (DCF).** Der Wert eines Vermögensgegenstands entspricht dem Barwert der
+Zahlungen, die er künftig erwirtschaftet, abgezinst mit einem Satz, der ihr Risiko widerspiegelt
+(vgl. Damodaran 2025). Das Modell schreibt die Zahlungen über einen expliziten Zeitraum von zehn Jahren
+fort und fasst alle späteren Jahre in einem Restwert (Terminal Value) zusammen.
+
+**Free Cashflow to the Firm (FCFF).** Zahlungsüberschuss, der allen Kapitalgebern zusteht, also nach Steuern
+und nach den Investitionen, die für das Wachstum nötig sind:
+
+$$
+\text{FCFF} = \text{EBIT}\,(1-t) - (\text{CapEx} - \text{Abschreibungen} + \Delta\text{Working Capital})
+$$
+
+Der FCFF wird mit dem gewichteten Kapitalkostensatz (WACC) abgezinst. Das Ergebnis ist der Unternehmenswert;
+nach Abzug der Schulden und Zuzug der liquiden Mittel ergibt sich der Wert des Eigenkapitals.
+
+**Free Cashflow to Equity (FCFE).** Bei Banken und Versicherungen sind Fremdkapital und Reinvestition nicht
+sinnvoll vom operativen Geschäft zu trennen. Hier wird direkt der Zahlungsstrom an die Eigentümer bewertet,
+näherungsweise als Dividenden plus Netto-Aktienrückkäufe, abgezinst mit den Eigenkapitalkosten
+(vgl. Damodaran 2025).
+
+**Trailing Twelve Months (TTM).** Summe der letzten vier veröffentlichten Quartale. Da Unternehmen ihr
+Geschäftsjahr unterschiedlich legen (Apple endet Ende September, JPMorgan Ende Dezember), macht erst die
+TTM-Summe Werte verschiedener Unternehmen zum selben Stichtag vergleichbar. Bestandsgrößen der Bilanz werden
+nicht summiert, sondern zum letzten Quartalsende gelesen.
+
+**Capital Asset Pricing Model (CAPM).** Die Eigenkapitalkosten setzen sich aus dem risikolosen Zins und einer
+Risikoprämie zusammen, die mit dem Beta der Aktie skaliert wird:
+
+$$
+k_E = r_f + \beta \cdot \text{ERP}
+$$
+
+- **Risikoloser Zins $r_f$:** Rendite zehnjähriger US-Staatsanleihen (FRED-Reihe DGS10).
+- **Marktrisikoprämie (ERP):** Mehrrendite, die Anleger für Aktien gegenüber Staatsanleihen verlangen; hier
+  die implizite Prämie nach Damodaran (o. J. b), jährlich zum Jahresende veröffentlicht.
+- **Beta $\beta$:** Maß dafür, wie stark eine Aktie mit dem Gesamtmarkt schwankt. Ein Beta von 1,24 bedeutet,
+  dass die Aktie im Mittel um 1,24 % steigt oder fällt, wenn der Markt um 1 % steigt oder fällt.
+
+**Synthetisches Rating.** Für die Fremdkapitalkosten wird das Verhältnis von EBIT zu Zinsaufwand
+(Zinsdeckungsgrad, ICR) einer Ratingklasse zugeordnet. Zu jeder Klasse veröffentlicht Damodaran (o. J. c) einen
+Risikoaufschlag (Default Spread) auf den risikolosen Zins.
+
+**Terminal Value.** Restwert aller Cashflows nach dem Prognosezeitraum als ewige Rente mit konstantem
+Wachstum (Gordon-Growth-Modell). Er macht bei reifen Unternehmen typischerweise den größten Teil des
+Gesamtwerts aus, weshalb seine Annahmen (Dauerwachstum, Kapitalkosten der stabilen Phase) besonders kritisch
+sind.
+
+**Unternehmenstypen.** Damodaran unterscheidet Unternehmen nach ihrer Lebenszyklusphase. Das WI-Projekt
+ordnet jedes Unternehmen anhand von Branche, Umsatzwachstum, EBIT und FCFF einem Typ zu (Financial, Young
+Growth, Growth, Mature, Declining, Unclassified; Abb. 4.1). Der Typ bestimmt den Bewertungspfad.
+
+**Look-ahead-Bias.** Verzerrung, die entsteht, wenn in eine historische Analyse Informationen einfließen, die
+zum betrachteten Zeitpunkt noch nicht verfügbar waren. Börsennotierte US-Unternehmen müssen ihren
+Quartalsbericht (Form 10-Q) spätestens 40 Tage und ihren Jahresbericht (Form 10-K) spätestens 60 Tage nach
+Periodenende bei der SEC einreichen (große, beschleunigt berichtende Unternehmen; vgl. SEC o. J.). Bis dahin
+sind die Zahlen dem Markt unbekannt.
+
+### 2.2 Statistische Grundlagen
+
+**Lineare Regression nach der Methode der kleinsten Quadrate.** Das Beta wird als Steigung der
+Regressionsgeraden der Aktienrenditen $y_t$ auf die Marktrenditen $x_t$ geschätzt:
+
+$$
+y_t = \alpha + \beta\,x_t + \varepsilon_t,
+\qquad
+\hat\beta = \frac{\sum_t (x_t-\bar x)(y_t-\bar y)}{\sum_t (x_t-\bar x)^2}
+$$
+
+**Standardfehler der Steigung.** Gibt an, wie genau das Beta geschätzt ist. Mit $n$ Beobachtungen und den
+Residuen $e_t$:
+
+$$
+\text{SE}(\hat\beta) = \sqrt{\frac{\sum_t e_t^2 / (n-2)}{\sum_t (x_t-\bar x)^2}}
+$$
+
+Ein Beta von 1,24 mit einem Standardfehler von 0,14 bedeutet grob, dass der wahre Wert mit etwa 95 %
+Wahrscheinlichkeit zwischen 0,96 und 1,52 liegt. Diese Unsicherheit ist ein Grund für die
+Sensitivitätsanalyse in der Anwendung.
+
+**Bestimmtheitsmaß $R^2$.** Anteil der Schwankung der Aktienrendite, der durch den Markt erklärt wird
+(0 = gar nicht, 1 = vollständig).
+
+**Median.** Mittlerer Wert einer sortierten Reihe. Er reagiert, anders als das arithmetische Mittel, kaum auf
+einzelne Ausreißer und wird deshalb für die Fremdkapitalquote der Branche verwendet: Ein einzelnes extrem
+verschuldetes Unternehmen soll die Zielkapitalstruktur nicht verschieben.
+
+### 2.3 Technologische Grundlagen
+
+| Technologie | Einsatz | Begründung |
+|---|---|---|
+| **Python** | gesamte Anwendung | verbreitet im Finanz- und Datenbereich; mit `pymongo`, `pandas` und `pytest` stehen alle benötigten Bibliotheken bereit |
+| **MongoDB** | Datenhaltung | Die Rohdaten liegen als JSON vor; ein dokumentorientiertes Schema übernimmt sie ohne Umbau. Bewertungen mit verschachtelten Ergebnissen (Projektion, Terminal Value) lassen sich als ein Dokument speichern |
+| **Streamlit** | Oberfläche | Webanwendung direkt aus Python, ohne eigenes Frontend; geeignet für einen Prototyp, bei dem Rechenlogik und Erklärung im Vordergrund stehen |
+| **Plotly** | Diagramme | interaktiv (Zoom, Tooltip, Klick auf Punkte), Wasserfall-, Sankey- und Tachodiagramme ohne Zusatzbibliotheken |
+| **Docker / Docker Compose** | Betrieb | Anwendung und Datenbank laufen in Containern mit festen Versionen; ein Befehl startet beides auf jedem Rechner gleich |
+| **pytest** | Tests | Standardwerkzeug für automatisierte Tests in Python |
+
+### 2.4 Datengrundlage
+
+Alle Daten liegen als Dateien vor. Die Anwendung ruft keine API auf; der Datenstand ist damit fest und jede
+Bewertung reproduzierbar.
+
+| Quelle | Datei(en) | Inhalt | Verwendung |
+|---|---|---|---|
+| Financial Modeling Prep (FMP), ZIP-Export | `{Ticker}_IncomeStatement.json` | Gewinn- und Verlustrechnung je Quartal | Umsatz, EBIT, Steuern, Zinsen, Abschreibungen, Aktienanzahl |
+| | `{Ticker}_CashflowStatement.json` | Kapitalflussrechnung je Quartal | CapEx, Working Capital, Dividenden, Aktienrückkäufe |
+| | `{Ticker}_BalanceSheet.json` | Bilanz je Quartal | Eigenkapital, Schulden, liquide Mittel, Wertpapiere |
+| | `{Ticker}_eod_prices.json` | Tagesschlusskurse | Kurs am Stichtag, Beta-Regression |
+| | `{Ticker}_Profile.json` | Stammdaten | Name, Sektor, Ersatz-Beta |
+| | `^GSPC.json` | Tageskurse des S&P 500 | Marktrendite für die Beta-Regression |
+| FRED (Federal Reserve Bank of St. Louis) | `RiskFreeRate_1960-2026.xlsx` | DGS10, täglich | risikoloser Zins |
+| Damodaran Online | `ERP-Excel_1960-2025.xlsx` | implizite Marktrisikoprämie, jährlich | Eigenkapitalkosten |
+| | `ICR_Tabellen_1999-2026.xlsx` | Zinsdeckung → Rating → Aufschlag, jährlich | Fremdkapitalkosten |
+
+Auszug aus einem Quartalsdokument der GuV (Apple, Quartal bis 29.06.2024, gekürzt; nur die verwendeten Felder):
+
+```json
+{
+  "date": "2024-06-29", "symbol": "AAPL", "period": "Q3", "calendarYear": "2024",
+  "fillingDate": "2024-08-02",
+  "revenue": 85777000000, "operatingIncome": 25352000000,
+  "incomeBeforeTax": 25494000000, "incomeTaxExpense": 4046000000,
+  "interestExpense": 0, "depreciationAndAmortization": 2850000000,
+  "weightedAverageShsOutDil": 15348175000
+}
+```
+
+FMP liefert Kapitalflüsse mit Vorzeichen aus Sicht des Unternehmens (Investitionen negativ, Zunahme des
+Working Capital als negativer Zahlungseffekt). Die Anwendung dreht diese Vorzeichen an genau einer Stelle um
+(siehe [4.5](#45-module-im-einzelnen)).
+
+---
+
+## 3 Konzeption
+
+### 3.1 Vorgehen
+
+Die Entwicklung erfolgte iterativ. Zuerst entstand die reine Rechenlogik als Python-Modul ohne Datenbank und
+wurde mit den Rechenbeispielen des WI-Projekts (Apple, JPMorgan Chase) auf den Cent abgeglichen. Darauf
+aufbauend folgten Datenimport, Stichtagsabfragen, Speicherung und schließlich die Oberfläche. Nach jeder
+Iteration wurden die WI-Werte erneut geprüft. Ein abschließendes Review deckte auf, dass die erste Fassung
+Informationen nach dem Stichtag verwendete; die daraus abgeleiteten Korrekturen sind in
+[3.2](#32-stichtagsprinzip) beschrieben und erhöhten die Modellversion auf 1.1.0.
+
+### 3.2 Stichtagsprinzip
+
+Leitregel der Umsetzung: **Eine Bewertung zum Stichtag verwendet für jede Größe den neuesten Stand, der an
+diesem Tag öffentlich bekannt war.** Spätere Werte werden nicht weggelassen, sondern durch den zuletzt
+bekannten Stand ersetzt.
+
+| Größe | Regel | Begründung |
+|---|---|---|
+| Quartalszahlen | Ein Quartal zählt erst **45 Tage nach Quartalsende** | SEC-Fristen 40 Tage (10-Q) bzw. 60 Tage (10-K); die meisten S&P-500-Unternehmen berichten deutlich früher |
+| Aktienkurs | letzter Schlusskurs am oder vor dem Stichtag, höchstens 10 Tage alt | Wochenenden und Feiertage; ältere Kurse deuten auf eine nicht mehr gehandelte Aktie |
+| Risikoloser Zins | DGS10 am oder vor dem Stichtag | täglich veröffentlicht |
+| Marktrisikoprämie | Wert des **Vorjahres** | Der Wert „Jahr X“ beschreibt den Stand 31.12.X und erscheint erst im Januar X+1 |
+| Bonitätstabelle | Fassung des Stichtagsjahres | wird zu Jahresbeginn veröffentlicht |
+| Beta | Regression über die 60 Monate **vor** dem Stichtag | Das Beta im FMP-Profil ist ein heutiger Wert |
+| Vergleichsunternehmen | Mitglieder des S&P 500 **am Stichtag** | vermeidet Survivorship-Bias im Branchenmedian |
+
+Beispiel Apple zum 16.10.2024: Das Quartal bis 28.09.2024 wurde am 31.10.2024 veröffentlicht und bleibt
+deshalb außen vor. Das Basisjahr umfasst die vier Quartale 30.09.2023 bis 29.06.2024. Bei einer Bewertung zum
+15.11.2024 wäre das Quartal enthalten (28.09. + 45 Tage = 12.11.).
+
+### 3.3 Bewertungsablauf
+
+```mermaid
+flowchart TD
+    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden<br/>4 Quartale, Bilanz, Kurs, Zins, ERP, Kurse für Beta"]
+    B --> C{"Sektor = Finanzen?"}
+    C -- nein --> D["FCFF-Pfad"]
+    C -- ja --> E["FCFE-Pfad"]
+    D --> D1["Basisjahr: EBIT nach Steuern, Reinvestition,<br/>Kapitalrendite, FCFF"]
+    D1 --> D2["Kapitalkosten: CAPM, synthetisches Rating, WACC"]
+    E --> E1["Basisjahr: Jahresüberschuss, Ausschüttung,<br/>Eigenkapitalrendite, FCFE"]
+    E1 --> E2["Eigenkapitalkosten: CAPM"]
+    D2 --> F["Startwachstum (max. 15 %)<br/>und stabile Phase"]
+    E2 --> F
+    F --> G["10 Jahre Projektion<br/>lineare Konvergenz"]
+    G --> H["Terminal Value"]
+    H --> I["Abzinsen, Brücke zum Eigenkapital,<br/>Wert je Aktie"]
+    I --> J["Abweichung vom Kurs, Indikation"]
+    J --> K[("Speichern: raw_data,<br/>computed_inputs, dcf_results")]
+```
+
+*Abb. 1: Ablauf einer Bewertung. Quelle: eigene Darstellung.*
+
+Der Unternehmenstyp wird nach Abb. 4.1 des WI-Projekts bestimmt. Finanzunternehmen werden im FCFE-Pfad
+bewertet, alle anderen im FCFF-Pfad. Für die Typen Growth, Young Growth, Declining und Unclassified verwendet
+die Anwendung die Standardparameter und weist darauf hin (siehe [Grenzen](#6-grenzen-des-modells)).
+
+Die Rechenschritte des FCFF-Pfads (Formelnummern aus dem WI-Projekt):
+
+| Schritt | Formel | Nr. |
+|---|---|---|
+| Steuersatz | Steueraufwand ÷ Ergebnis vor Steuern, begrenzt auf 0–99 % | 3.3 |
+| Investiertes Kapital | Eigenkapital + Schulden − liquide Mittel (Vorjahr) | 3.5 |
+| Kapitalrendite (ROC) | EBIT (1 − t) ÷ investiertes Kapital | 3.1 |
+| Reinvestitionsquote | (CapEx − Abschreibungen + ΔWC) ÷ EBIT (1 − t) | 3.4 |
+| FCFF | EBIT (1 − t) × (1 − Reinvestitionsquote) | 3.6 |
+| Fundamentales Wachstum | Reinvestitionsquote × ROC | 3.2 |
+| WACC | $w_E k_E + w_D k_D (1-t)$ mit Eigenkapital zum Börsenwert | 2.4, 3.15 |
+| Unternehmenswert | Σ Barwerte der FCFF + Barwert des Terminal Value | 3.25 |
+| Eigenkapitalwert | Unternehmenswert + liquide Mittel und Wertpapiere − Schulden | 3.26 |
+| Wert je Aktie | Eigenkapitalwert ÷ verwässerte Aktien | 3.27 |
+
+### 3.4 Kapitalkosten und Beta
+
+**Beta.** Im WI-Projekt stammte das Beta aus dem FMP-Profil. Dieser Wert ist jedoch der heutige und wäre an
+einem historischen Stichtag unbekannt gewesen. Die Anwendung schätzt das Beta deshalb für jeden Stichtag neu:
+
+1. Schlusskurs am letzten Handelstag jedes Monats, für die Aktie und für den S&P 500 (^GSPC).
+2. Monatsrenditen, nur wenn auch der Vormonat vorliegt (keine Rendite über Datenlücken hinweg).
+3. Die letzten **60 vollständigen Monate vor dem Monat des Stichtags**. Damodaran empfiehlt zwei bis fünf
+   Jahre (vgl. Damodaran 2025); fünf Jahre Monatsdaten sind die übliche Wahl von Datenanbietern.
+4. Regression nach [2.2](#22-statistische-grundlagen); ausgewiesen werden Beta, Standardfehler und $R^2$.
+
+Liegen weniger als 36 Monate vor (junge Börsennotierung), weicht die Anwendung auf das Profil-Beta aus und
+kennzeichnet dies im Rechenweg ausdrücklich. Beide Kursreihen sind Kursreihen ohne Dividenden, damit
+Aktien- und Marktrendite gleich gemessen werden.
+
+**Fremdkapitalkosten.** $(r_f + \text{Default Spread}) \cdot (1-t)$. Weist ein Unternehmen keinen Zinsaufwand aus
+(z. B. Apple), wird die beste Ratingklasse angenommen (Ersatzregel aus Kap. 7.2 des WI-Projekts).
+
+**Kapitalstruktur der stabilen Phase.** Median der Fremdkapitalquote aller Unternehmen desselben Sektors, die
+am Stichtag im S&P 500 waren:
+
+$$
+\text{FK-Quote} = \frac{\text{Schulden}}{\text{Börsenwert} + \text{Schulden}}
+$$
+
+Sind weniger als fünf Vergleichsunternehmen mit vollständigen Daten vorhanden, wird die eigene FK-Quote
+verwendet.
+
+### 3.5 Wachstum, Konvergenz und Terminal Value
+
+**Startwachstum.** Fundamentales Wachstum (Reinvestitionsquote × Kapitalrendite); ist es nicht positiv, das
+historische Umsatzwachstum (FCFE: Gewinnwachstum) des letzten Jahres. Beide Größen stammen aus einem einzigen
+Basisjahr. Im Verlauf zeigte sich, dass ein Jahr mit ungewöhnlich hoher Reinvestition zu Sprüngen im fairen
+Wert führt (Apple 2021: Startwachstum 26,8 %). Das Startwachstum ist deshalb auf **15 %** begrenzt. Diese
+Grenze ist eine Annahme dieser Arbeit und wird bei Anwendung als Hinweis ausgegeben.
+
+**Stabile Phase.** Nach zehn Jahren wächst das Unternehmen mit der Gesamtwirtschaft:
+
+$$
+g_{\text{stabil}} = \min(r_f,\ g_{\text{start}}),
+\qquad
+\text{ROC}_{\text{stabil}} = \min(\text{ROC},\ \text{WACC} + 5\,\%),
+\qquad
+\beta_{\text{stabil}} = 1
+$$
+
+**Lineare Konvergenz.** Wachstum und Reinvestitionsquote bewegen sich in zehn gleichen Schritten vom Start-
+auf den Zielwert (5.1). So entsteht kein Sprung zwischen Prognosezeitraum und Terminal Value.
+
+**Terminal Value.**
+
+$$
+TV_{10} = \frac{\text{FCFF}_{11}}{\text{WACC}_{\text{stabil}} - g_{\text{stabil}}}
+$$
+
+Ist $\text{WACC}_{\text{stabil}} \le g_{\text{stabil}}$, ist der Terminal Value nicht definiert und die
+Bewertung bricht mit einer Meldung ab, statt eine sinnlose Zahl auszugeben.
+
+### 3.6 Modellindikation
+
+Die Abweichung des fairen Werts vom Kurs wird überall in der Anwendung gleich berechnet:
+
+$$
+\text{Abweichung} = \frac{\text{fairer Wert} - \text{Kurs}}{\text{Kurs}}
+$$
+
+| Abweichung | Indikation (Tab. 6.3) |
+|---|---|
+| ≥ +20 % | Kaufen – Sicherheitsmarge > 20 % |
+| 0 bis +20 % | Beobachten/Halten – leicht unterbewertet |
+| −20 bis 0 % | Beobachten/Halten – leicht überbewertet |
+| < −20 % | Nicht kaufen – deutlich überbewertet |
+
+Tacho, Kennzahlenkacheln, Ampel-Zonen im Verlauf und gespeichertes Ergebnis verwenden dieselbe Formel und
+dieselbe Grenze (`SIGNAL_THRESHOLD = 0.20`).
+
+---
+
+## 4 Entwurf und Implementierung
+
+### 4.1 Architektur
+
+Die Anwendung ist in Schichten gegliedert. Abhängigkeiten zeigen nur nach innen: Die Rechenlogik (`domain`)
+kennt weder Datenbank noch Oberfläche und kann deshalb ohne beide getestet werden.
+
+```mermaid
+flowchart TB
+    subgraph Oberfläche
+        V["views<br/>Streamlit-Seiten, Diagramme"]
+    end
+    subgraph Ablaufsteuerung
+        P["pipeline<br/>Daten zum Stichtag sammeln,<br/>bewerten, speichern, Verlauf, Branche"]
+        I["importer<br/>Dateien → MongoDB"]
+    end
+    subgraph Datenzugriff
+        R["db<br/>Verbindung, Collection-Namen,<br/>Abfragen"]
+    end
+    subgraph Rechenlogik
+        D["domain<br/>Bewertung, Beta, Geschäftsjahre,<br/>Indexmitgliedschaft"]
+    end
+    V --> P
+    V --> D
+    V -.-> R
+    P --> R
+    P --> D
+    I --> R
+    R --> M[("MongoDB")]
+```
+
+*Abb. 2: Schichten und Abhängigkeiten. Gestrichelt: einfache Leseabfragen der Seiten Datenbestand, Cashflow Statement und Verlauf. Quelle: eigene Darstellung.*
+
+| Schicht | Aufgabe | darf nicht |
+|---|---|---|
+| `domain` | reine Funktionen: Eingaben rein, Ergebnis raus | auf Datenbank oder Streamlit zugreifen |
+| `db` | Abfragen formulieren, Dokumente zurückgeben | rechnen |
+| `pipeline` | Stichtagsregeln anwenden, Eingaben zusammenstellen, `domain` aufrufen, speichern | Formeln enthalten |
+| `importer` | Dateien lesen, Dokumente schreiben (wiederholbar) | bewerten |
+| `views` | darstellen, Benutzereingaben entgegennehmen | Formeln enthalten |
+
+Eine vollständige Clean Architecture mit abstrakten Repository-Schnittstellen und Dependency Injection
+(vgl. Martin 2018) wurde bewusst nicht umgesetzt: Die Datenbank wird in der Anwendung nicht ausgetauscht, und
+die eigentliche Fachlogik ist bereits ohne Datenbank testbar. Das hält den Code für einen Prototyp schlank.
+
+### 4.2 Verzeichnisstruktur
+
+```text
+dcf/
+├── compose.yaml              Dienste mongo und app
+├── Dockerfile                Image der App
+├── requirements.txt          Python-Pakete mit festen Versionen
+├── .env.example              Vorlage für Zugangsdaten (.env wird nicht eingecheckt)
+├── .streamlit/config.toml    Erscheinungsbild
+├── mongo/init/               legt beim ersten Start den App-Benutzer an
+├── data/                     Rohdaten (nicht im Repository, Aufbau siehe Abschnitt 8)
+├── docs/
+│   ├── methodik.md           Annahmen, Stichtagsregeln, Abweichungen vom WI-Konzept
+│   └── img/                  Screenshots für diese README
+└── app/
+    ├── main.py               Einstieg, Seitennavigation
+    ├── config.py             Einstellungen aus Umgebungsvariablen
+    ├── domain/
+    │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation
+    │   ├── beta.py           Beta-Regression
+    │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
+    │   ├── index_membership.py   S&P-500-Mitglieder an einem Tag
+    │   ├── check_valuation.py    Abgleich mit den Tabellen des WI-Projekts
+    │   └── check_fiscal_year.py  Prüfung der Geschäftsjahresbildung
+    ├── db/
+    │   ├── connection.py     Verbindungsaufbau
+    │   ├── schema.py         Collection-Namen
+    │   └── repository.py     Abfragen
+    ├── importer/
+    │   ├── __main__.py       startet den kompletten Import
+    │   ├── files.py          findet und liest die Rohdateien
+    │   ├── statements.py     GuV, Cashflow, Bilanz je Quartal -> statements
+    │   ├── profiles.py       Stammdaten -> companies
+    │   ├── prices.py         Tagesschlusskurse -> prices
+    │   ├── index_prices.py   S&P 500 (^GSPC) -> prices
+    │   ├── market_data.py    Zins, ERP, ICR-Tabelle (Excel) -> market_data
+    │   └── index_changes.py  Aufnahmen/Entfernungen im S&P 500 -> index_changes
+    ├── pipeline/
+    │   ├── __main__.py       Bewertung über die Kommandozeile
+    │   ├── inputs.py         Eingaben zum Stichtag inkl. Quellenangaben
+    │   ├── run.py            Bewertung ausführen und speichern
+    │   └── history.py        Verlauf je Quartal, Rückblick, Branchenkennzahlen
+    ├── views/
+    │   ├── valuation.py      Seite Bewertung
+    │   ├── calculation.py    Seite Rechenweg
+    │   ├── history.py        Seite Verlauf
+    │   ├── sector.py         Seite Branche
+    │   ├── cashflow.py       Seite Cashflow Statement
+    │   ├── overview.py       Seite Datenbestand
+    │   ├── charts.py         alle Diagramme
+    │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
+```
+
+### 4.3 Datenfluss
+
+```mermaid
+flowchart LR
+    subgraph Dateien
+        F1["FMP-JSON<br/>Berichte, Kurse, Profile"]
+        F2["Excel<br/>DGS10, ERP, ICR"]
+        F3["^GSPC.json"]
+        F4["Indexänderungen"]
+    end
+    subgraph "MongoDB (Stammdaten)"
+        S1[(statements)]
+        S2[(prices)]
+        S3[(companies)]
+        S4[(market_data)]
+        S5[(index_changes)]
+    end
+    subgraph "MongoDB (Bewertungen)"
+        B1[(raw_data)]
+        B2[(computed_inputs)]
+        B3[(dcf_results)]
+    end
+    F1 -- Import --> S1 & S2 & S3
+    F2 -- Import --> S4
+    F3 -- Import --> S2
+    F4 -- Import --> S5
+    S1 & S2 & S3 & S4 & S5 -- "Abfrage zum Stichtag" --> P["pipeline"]
+    P -- "Phase 1" --> B1
+    P -- "Phase 2" --> B2
+    P -- "Phase 3" --> B3
+    B3 --> UI["Dashboard"]
+    P --> UI
+```
+
+*Abb. 3: Datenfluss vom Import bis zur Anzeige. Quelle: eigene Darstellung.*
+
+**Import.** Die Rohdateien werden einmalig in MongoDB übernommen. Quartalsberichte werden dabei vereinheitlicht
+(Ticker, Berichtsart, Quartalsende als Datum, Geschäftsjahr, Werte). Der Import ist wiederholbar: Bestehende
+Dokumente werden ersetzt (Upsert), nicht verdoppelt.
+
+**Bewertung.** Für einen Stichtag fragt `pipeline/inputs.py` gezielt die benötigten Dokumente ab, jeweils mit den
+Stichtagsregeln aus [3.2](#32-stichtagsprinzip). Zu jeder Eingabe wird ihre Herkunft festgehalten (z. B.
+„Schlusskurs vom 16.10.2024“, „Damodaran 2023“, „Regression 60 Monatsrenditen gegen S&P 500 (Standardfehler
+0,14, R² …)“). Diese Quellenangaben erscheinen auf der Seite Rechenweg.
+
+**Speicherung in drei Phasen** (Kap. 6.2 des WI-Projekts): Rohdaten mit Quellen, berechnete Kennzahlen und
+Ergebnis werden getrennt gespeichert und über eine gemeinsame `run_id` verknüpft.
+
+### 4.4 Datenmodell
+
+| Collection | Inhalt | Schlüssel | Schreibweise |
+|---|---|---|---|
+| `statements` | ein Dokument je Unternehmen, Berichtsart und Quartal | `ticker`, `statement_type`, `period_end` | Upsert beim Import |
+| `prices` | ein Dokument je Ticker und Handelstag (inkl. ^GSPC) | `ticker`, `date` | Upsert beim Import |
+| `companies` | Stammdaten aus dem Profil | `ticker` | Upsert beim Import |
+| `market_data` | Zinsreihe (täglich), ERP und ICR-Tabelle (jährlich) | `series`, `date` bzw. `year` | Upsert beim Import |
+| `index_changes` | Aufnahmen und Entfernungen im S&P 500 | `date` | Upsert beim Import |
+| `raw_data` | Phase 1: alle Eingaben einer Bewertung mit Quellen | `run_id` | nur anfügen |
+| `computed_inputs` | Phase 2: Zwischenergebnisse und Unternehmenstyp | `run_id` | nur anfügen |
+| `dcf_results` | Phase 3: Projektion, Terminal Value, fairer Wert, Indikation | `run_id` | nur anfügen |
+
+```mermaid
+erDiagram
+    companies ||--o{ statements : "ticker"
+    companies ||--o{ prices : "ticker"
+    raw_data ||--|| computed_inputs : "run_id"
+    raw_data ||--|| dcf_results : "run_id"
+    companies ||--o{ dcf_results : "ticker"
+
+    dcf_results {
+        string run_id
+        string ticker
+        date valuation_date
+        date created_at
+        string model_version
+        string series
+        string path
+        string company_type
+        float intrinsic_value
+        float market_price
+        float difference_percent
+        string investment_signal
+        array projection
+        object terminal
+        object bridge
+        array notes
+    }
+    statements {
+        string ticker
+        string statement_type
+        date period_end
+        int fiscal_year
+        object data
+    }
+```
+
+*Abb. 4: Datenmodell (Auszug). Quelle: eigene Darstellung.*
+
+**Append-only.** Bewertungen werden nie überschrieben. Jede trägt Zeitstempel und Modellversion
+(`MODEL_VERSION`). Ändert sich eine Formel, wird die Version erhöht; alte Ergebnisse bleiben mit ihren
+damaligen Eingaben erhalten und nachvollziehbar. Bewertungen der Seite Verlauf tragen zusätzlich
+`series = "verlauf"`, damit sie sich von Einzelbewertungen unterscheiden lassen.
+
+### 4.5 Module im Einzelnen
+
+**`domain/valuation.py`** enthält beide Bewertungspfade als reine Funktionen (`value_fcff`, `value_fcfe`). Jeder
+Rechenschritt ist mit der Formelnummer des WI-Projekts kommentiert. Die FCFF-Formel steht an genau einer
+Stelle (`free_cash_flow_to_firm`) und wird von Bewertung, Verlauf und Branchenvergleich gemeinsam genutzt;
+dasselbe gilt für die Ausschüttung im FCFE-Pfad (`shareholder_payout`). Unplausible Eingaben (negatives
+Ergebnis vor Steuern, negatives investiertes Kapital, Kapitalkosten ≤ Dauerwachstum) führen zu einem
+`ValuationError` mit verständlicher Meldung, nicht zu einer falschen Zahl.
+
+**`domain/beta.py`** bildet Monatsschlusskurse, Monatsrenditen und die Regression ([3.4](#34-kapitalkosten-und-beta)).
+
+**`domain/fiscal_year.py`** fasst Quartale zu Geschäftsjahren zusammen: Stromgrößen werden summiert,
+Bestandsgrößen zum letzten Quartal gelesen. Felder wie Aktienanzahl oder Ergebnis je Aktie werden nicht
+summiert.
+
+**`domain/index_membership.py`** rekonstruiert aus dem Änderungsprotokoll, welche Unternehmen an einem Tag im
+S&P 500 waren.
+
+**`pipeline/inputs.py`** ist die einzige Stelle mit Stichtagslogik (`reported_until`). Hier werden auch die
+FMP-Vorzeichen umgedreht (`fcff_from_statements`, `net_share_repurchases`). Der Branchenmedian der FK-Quote
+wird je Sektor und Stichtag nur einmal berechnet und zwischengespeichert.
+
+**`pipeline/history.py`** erzeugt für jedes Quartal der letzten zehn Jahre einen Stichtag (Quartalsende +
+45 Tage), bewertet nur die noch fehlenden und liefert die Daten für Verlauf, Rückblick und Branchenvergleich.
+
+**`views/`** enthält je Seite eine Datei. Alle Diagramme liegen in `charts.py`, damit Farben und Beschriftungen
+einheitlich sind. Aufwendige Abfragen (Branche: rund 80 Unternehmen je Sektor) werden mit `st.cache_data`
+zwischengespeichert.
+
+### 4.6 Containerisierung und Sicherheit
+
+`compose.yaml` definiert zwei Dienste:
+
+- **`mongo`**: offizielles Image `mongo:7.0`, Daten in einem Docker-Volume, Healthcheck per `mongosh`. Ein
+  Skript in `mongo/init/` legt beim ersten Start einen eigenen App-Benutzer an, der nur auf die Datenbank
+  `dcf_valuation_db` lesen und schreiben darf. Das Administratorkonto wird von der Anwendung nicht verwendet.
+- **`app`**: eigenes Image auf Basis von `python:3.14-slim`. Startet erst, wenn die Datenbank als „healthy“
+  gemeldet ist. Läuft als nicht privilegierter Benutzer, mit eigenem Healthcheck über den Streamlit-Endpunkt.
+
+Weitere Maßnahmen:
+
+- Zugangsdaten stehen ausschließlich in der `.env`-Datei. Sie ist per `.gitignore` vom Repository und per
+  `.dockerignore` vom Image ausgeschlossen; eingecheckt wird nur die Vorlage `.env.example` ohne Werte.
+- Beide Ports sind nur an `127.0.0.1` gebunden, also von anderen Rechnern im Netz nicht erreichbar.
+- Die Rohdaten werden schreibgeschützt in den Container eingebunden und nicht ins Image kopiert.
+- Das Image installiert zuerst nur `requirements.txt`; bei Codeänderungen wird diese Schicht aus dem Cache
+  wiederverwendet, was den Neubau beschleunigt.
+
+### 4.7 Tests
+
+Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt zu falschen Werten führt.
+
+**Abgleich mit dem WI-Projekt** (`python -m app.domain.check_valuation`): Mit den Eingaben aus den Tabellen des
+WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
+dem dort dokumentierten Wert verglichen.
+
+**Automatische Tests** (`pytest`, 14 Tests in `app/tests/test_model.py`):
+
+| Bereich | Geprüft wird |
+|---|---|
+| WI-Abgleich | Apple 92,71 \$ (Tab. 7.5), JPMorgan 323,08 \$ (Tab. 8.5) |
+| Gemeinsame Formeln | FCFF-Hilfsfunktion liefert denselben Wert wie die Bewertung |
+| Grenzfälle | Steuersatz > 100 % und < 0 % wird begrenzt; Ergebnis vor Steuern ≤ 0 bricht ab |
+| Wachstum | Startwachstum von 50 % wird auf 15 % begrenzt und als Hinweis ausgegeben |
+| Indikation | alle vier Stufen nach Tab. 6.3 |
+| Stichtagsregel | das Apple-Quartal bis 28.09.2024 gilt am 16.10.2024 als unbekannt |
+| Beta-Regression | bekanntes Beta 1,5 aus konstruierten Kursen exakt wiedergefunden; zu wenige Monate → kein Beta; keine Rendite über eine Monatslücke |
+| Rückblick | Kurs ein Jahr nach dem Stichtag wird korrekt zugeordnet |
+
+Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
+
+---
+
+## 5 Resultate
+
+### 5.1 Validierung gegen das WI-Projekt
+
+| Unternehmen | Pfad | Wert laut WI-Projekt | Wert der Anwendung (WI-Eingaben) | Abweichung |
+|---|---|---|---|---|
+| Apple Inc. (16.10.2024) | FCFF | 92,71 \$ (Tab. 7.5) | 92,73 \$ | +0,02 % |
+| JPMorgan Chase & Co. | FCFE | 323,08 \$ (Tab. 8.5) | 322,87 \$ | −0,07 % |
+
+Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
+Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
+verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet.
+
+
+### 5.2 Fallbeispiel Apple zum 16.10.2024
+
+Rechnet die Anwendung dieselbe Bewertung mit den Daten aus der Datenbank, ergibt sich ein anderer Wert. Der
+Unterschied geht vollständig auf das Stichtagsprinzip zurück:
+
+| Eingabe | WI-Projekt | Anwendung | Grund |
+|---|---|---|---|
+| Basisjahr | 12/2023–09/2024 | 09/2023–06/2024 | Quartal bis 28.09.2024 erst am 31.10.2024 veröffentlicht |
+| Marktrisikoprämie | 4,33 % (Damodaran 2024) | 4,60 % (Damodaran 2023) | Wert 2024 erst im Januar 2025 veröffentlicht |
+| Beta | FMP-Profil (heutiger Wert) | 1,24 (Regression, SE 0,14) | Profilwert enthält Zukunftsinformation |
+| **Fairer Wert** | **92,71 \$** | **117,31 \$** | |
+| Kurs am 16.10.2024 | 231,78 \$ | 231,78 \$ | |
+| Abweichung | −60,0 % | −49,4 % | |
+| Indikation | Nicht kaufen | Nicht kaufen | |
+
+Die Einstufung bleibt gleich, der faire Wert verschiebt sich aber um rund ein Viertel. Das zeigt, wie stark ein
+DCF-Ergebnis von scheinbar kleinen Fragen der Datenabgrenzung abhängt, und ist das wichtigste fachliche
+Ergebnis der Umsetzung.
+
+### 5.3 Dashboard
+
+Die Oberfläche besteht aus sechs Seiten. Alle Seiten erklären ihre Diagramme in einem Satz direkt darüber und
+in einem ausklappbaren Hilfetext.
+
+**Bewertung.** Unternehmen und Stichtag wählen; optional Beta oder Ziel-FK-Quote vorgeben. Das Ergebnis wird in
+sieben Schritten erzählt:
+
+1. *Auf einen Blick*: Tacho mit der Abweichung vom Kurs und der Indikation
+2. *Wohin kann es gehen?*: fairer Wert, wenn sich jeweils eine Annahme ändert
+3. *Wie viel freies Geld erwirtschaftet das Unternehmen heute?*: Wasserfall vom Umsatz zum Free Cashflow
+4. *Wie entwickelt sich der Cashflow?*: Ist-Werte der letzten Jahre und Projektion
+5. *Was ist Geld aus der Zukunft heute wert?*: nominale Cashflows gegenüber Barwerten
+6. *Woraus besteht der Wert, und wem gehört er?*: Sankey vom Cashflow bis zum Wert je Aktie
+7. *Wie sicher ist diese Zahl?*: Tornado und Sensitivitätstabelle (Kapitalkosten × Dauerwachstum)
+
+![Seite Bewertung]
+*Abb. 5: Seite Bewertung. Quelle: eigene Anwendung.* 
+
+**Rechenweg.** Jede Zahl der aktuellen Bewertung als Tabelle mit Spalten *Größe · Quelle bzw. Formel · Rechnung ·
+Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl bis zur Rohdatei zurückverfolgen.
+
+![Seite Rechenweg]
+*Abb. 6: Seite Rechenweg. Quelle: eigene Anwendung.* 
+
+**Verlauf.** Fairer Wert je Quartal gegenüber dem Tageskurs über bis zu zehn Jahre, darunter die Abweichung als
+Balken; alternativ als Ampel-Zonen nach Tab. 6.3. Fehlende Stichtage werden per Knopf nachgerechnet. Ein
+Rückblick stellt das Urteil des Modells am Stichtag der tatsächlichen Kursentwicklung im Jahr danach gegenüber.
+
+![Seite Verlauf]
+*Abb. 7: Seite Verlauf. Quelle: eigene Anwendung.* 
+
+**Branche.** Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren, als Punktwolke (EBIT-Marge gegen
+FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien und einer
+Vergleichstabelle. Ein Klick auf einen Punkt öffnet dessen Bewertung.
+
+![Seite Branche]
+*Abb. 8: Seite Branche. Quelle: eigene Anwendung.* 
+
+**Cashflow Statement.** Kapitalflussrechnung je Geschäftsjahr mit Diagramm und CSV-Export. Der dort gezeigte
+„Free Cashflow laut FMP“ (operativer Cashflow − Investitionen) ist ausdrücklich vom FCFF der Bewertung
+unterschieden.
+
+**Datenbestand.** Umfang der Datenbank je Collection und Unternehmen je Sektor.
+
+### 5.4 Performance
+
+*Eigene Messungen eintragen. Messung in PowerShell, 
+`Measure-Command { docker compose run --rm app python -m app.pipeline AAPL 2024-10-16 --nicht-speichern }`
+
+| Vorgang | gemessene Dauer |
+|---|---|
+| Import aller Rohdaten (einmalig) | ca. 4 min |
+| Einzelbewertung (inkl. Branchenmedian) | 5,0 s |
+| Einzelbewertung, Branchenmedian bereits berechnet | ca. 1 s |
+| Verlauf: alle Quartale eines Unternehmens (40 Stichtage) | ca. 3 min |
+| Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ca. 8 s / < 1 s |  
+
+Maßnahmen für kurze Antwortzeiten:
+
+- Abfragen holen nur die benötigten Dokumente (z. B. die letzten vier Quartale vor dem Stichtag), nicht ganze
+  Collections.
+- Der Branchenmedian (rund 80 Unternehmen × 3 Abfragen) wird je Sektor und Stichtag nur einmal berechnet.
+- Seitenübergreifende Daten (Unternehmensliste, Branchenkennzahlen) werden mit `st.cache_data`, die
+  Datenbankverbindung mit `st.cache_resource` zwischengespeichert.
+- Der Verlauf rechnet nur Stichtage nach, für die mit der aktuellen Modellversion noch kein Ergebnis vorliegt.
+
+---
+
+## 6 Grenzen des Modells
+
+- **Nachträglich korrigierte Zahlen.** FMP liefert die jeweils neueste Fassung eines Berichts. Wurde ein Quartal
+  später berichtigt, verwendet die Anwendung die berichtigte statt der am Stichtag veröffentlichten Zahl.
+- **45-Tage-Regel statt exaktem Veröffentlichungsdatum.** Für Jahresberichte, die erst nach 50 bis 60 Tagen
+  eingereicht werden, kann die Regel im Einzelfall zu früh greifen.
+- **Sektor aus dem heutigen Profil.** Änderungen der Branchenzuordnung (z. B. die GICS-Neuordnung 2018) werden
+  nicht berücksichtigt.
+- **Startwachstum aus einem Basisjahr.** Eine Normalisierung über mehrere Jahre wäre robuster; die
+  15-%-Obergrenze dämpft nur die Ausreißer.
+- **Keine Kapitalisierung von Forschung und Entwicklung oder Leasing**, wie Damodaran sie für
+  technologielastige Unternehmen empfiehlt; das EBIT forschungsintensiver Unternehmen wird dadurch
+  unterschätzt, die Kapitalrendite überschätzt.
+- **Effektiver statt marginaler Steuersatz**, auch in der stabilen Phase.
+- **Lineare Konvergenz** ohne Konjunkturzyklen, Produktwechsel oder Krisen.
+- **Unternehmenstypen** werden erkannt, aber mit Standardparametern bewertet.
+- **Beta-Schätzung** mit einem Standardfehler von typischerweise 0,1 bis 0,2; der Kursindex enthält keine
+  Dividenden.
+- **Rückblick ist kein Test.** Ein einzelnes Unternehmen, überlappende Zeiträume und absolute statt
+  marktbereinigte Renditen erlauben keine Aussage über die Prognosegüte.
+
+---
+
+## 7 Fazit und Ausblick
+
+Ziel der Arbeit war die Umsetzung des im WI-Projekt entworfenen DCF-Modells als nachvollziehbare,
+stichtagsgenaue Anwendung. Die Rechenlogik gibt die Werte des WI-Projekts exakt wieder und ist durch
+automatische Tests abgesichert. Jede Bewertung verwendet ausschließlich Daten, die am Stichtag bekannt waren,
+weist für jede Eingabe ihre Herkunft aus und wird unveränderlich gespeichert. Das Dashboard erklärt das
+Ergebnis in Schritten, macht die Unsicherheit sichtbar und ordnet das Unternehmen zeitlich und innerhalb
+seiner Branche ein.
+
+Das wichtigste fachliche Ergebnis ist die Wirkung des Stichtagsprinzips: Allein die korrekte Abgrenzung der
+verfügbaren Informationen verschiebt den fairen Wert von Apple zum 16.10.2024 von 92,71 \$ auf 117,31 \$. Wer
+historische DCF-Bewertungen auswertet, muss diese Abgrenzung deshalb ausdrücklich regeln.
+
+Mögliche Erweiterungen:
+
+- **Exaktes Veröffentlichungsdatum.** Die FMP-Rohdaten enthalten das Einreichungsdatum (`fillingDate`). Damit
+  ließe sich die 45-Tage-Regel durch das tatsächliche Datum ersetzen.
+- **Typabhängige Parameter** für Growth-, Young-Growth- und Declining-Unternehmen (längerer Prognosezeitraum,
+  Margenpfade, Ausfallwahrscheinlichkeit), wie im WI-Projekt in Kap. 9.5 skizziert.
+- **Normalisiertes Basisjahr** (Mehrjahresdurchschnitt) und Kapitalisierung von Forschung und Entwicklung.
+- **Systematischer Backtest** über alle Unternehmen des S&P 500 mit marktbereinigten Renditen, um die
+  Prognosegüte des Modells statistisch zu prüfen.
+- **Bankspezifische Datenquellen** (regulatorisches Eigenkapital) für den FCFE-Pfad.
+
+---
+
+## 8 Installation und Bedienung
+
+### Voraussetzungen
+
+- Docker Desktop (Windows/macOS) bzw. Docker Engine mit Compose-Plugin (Linux)
+- Die Rohdaten (siehe [2.4](#24-datengrundlage)); sie sind aus Lizenz- und Größengründen nicht im Repository
+  enthalten.
+
+### 1. Repository klonen
+
+```powershell
+git clone <repository-url>
+cd dcf
+```
+
+### 2. Rohdaten ablegen
+
+```text
+data/
+├── sp_data_09-2026/                    Inhalt des FMP-ZIP-Exports
+│   ├── AAPL_IncomeStatement.json
+│   ├── AAPL_CashflowStatement.json
+│   ├── AAPL_BalanceSheet.json
+│   ├── AAPL_eod_prices.json
+│   ├── AAPL_Profile.json
+│   └── …
+├── ^GSPC.json                          S&P 500, für die Beta-Regression
+├── ^VIX.json                           nicht verwendet
+├── SPXEW.json                          nicht verwendet
+├── RiskFreeRate (1960-2026).xlsx
+├── ERP-Excel (1960-2025).xlsx
+└── ICR_Tabellen (1999-2026).xlsx
+```
+
+### 3. Zugangsdaten anlegen
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Danach in `.env` eigene Passwörter eintragen. Die Datei wird nicht eingecheckt.
+
+### 4. Starten
+
+```powershell
+docker compose up -d --build
+docker compose ps          # beide Dienste müssen "healthy" sein
+```
+
+### 5. Daten importieren (einmalig)
+
+```powershell
+docker compose run --rm app python -m app.importer               # Berichte, Profile, Kurse, Marktdaten, Indexänderungen
+docker compose run --rm app python -m app.importer.index_prices  # S&P 500 für die Beta-Regression
+```
+
+Nach einem erneuten Import den App-Container neu starten (`docker compose restart app`), damit
+zwischengespeicherte Werte neu berechnet werden.
+
+### 6. Anwendung öffnen
+
+<http://localhost:8501>
+
+Auf der Seite **Bewertung** Unternehmen und Stichtag wählen und **Bewerten** klicken. Die Seiten Rechenweg,
+Verlauf und Branche beziehen sich auf diese Auswahl.
+
+Bewertung über die Kommandozeile:
+
+```powershell
+docker compose run --rm app python -m app.pipeline AAPL 2024-10-16
+```
+
+### 7. Tests ausführen
+
+```powershell
+docker compose run --rm app python -m app.domain.check_valuation   # Abgleich mit dem WI-Projekt
+docker compose run --rm app python -m pytest app/tests -q           # automatische Tests
+```
+
+---
+
+## 9 Hinweis zur Nutzung von KI
+
+> Bei der Programmierung wurde der KI-Assistent Claude (Anthropic) eingesetzt, unter anderem für
+> Codevorschläge, Fehlersuche, Diagrammentwürfe und die Durchsicht der Dokumentation. Alle Vorschläge wurden
+> von mir geprüft, angepasst, selbst eingefügt und getestet. Fachliche Entscheidungen (Bewertungsmodell,
+> Stichtagsregeln, Annahmen) habe ich selbst getroffen und in dieser Dokumentation begründet.
+
+---
+
+## 10 Literaturverzeichnis
+
+Damodaran, A. (2017): *Narrative and Numbers. The Value of Stories in Business.* New York: Columbia University
+Press.
+
+Damodaran, A. (2024): *The Little Book of Valuation.* Updated Edition. Hoboken: John Wiley & Sons.
+
+Damodaran, A. (2025): *Investment Valuation.* 4. Aufl. Hoboken: John Wiley & Sons.
+
+Damodaran, A. (o. J. b): *Implied Equity Risk Premiums.* NYU Stern.
+<https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implprem.html>.
+
+Damodaran, A. (o. J. c): *Ratings, Interest Coverage Ratios and Default Spreads.* NYU Stern.
+<https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html>.
+
+Docker Inc. (o. J.): *Docker Documentation.* <https://docs.docker.com/>.
+
+Federal Reserve Bank of St. Louis (o. J.): *10-Year Treasury Constant Maturity Rate (DGS10).* FRED.
+<https://fred.stlouisfed.org/series/DGS10>.
+
+Financial Modeling Prep (o. J.): *Financial Data & Stock Market API.* <https://site.financialmodelingprep.com>.
+
+Koller, T.; Goedhart, M.; Wessels, D. (2020): *Valuation. Measuring and Managing the Value of Companies.*
+7. Aufl. Hoboken: John Wiley & Sons.
+
+Martin, R. C. (2018): *Clean Architecture. Das Praxis-Handbuch für professionelles Softwaredesign.* Frechen: mitp.
+
+MongoDB, Inc. (o. J.): *MongoDB Documentation.* <https://www.mongodb.com/docs/>.
+
+Snowflake Inc. (o. J.): *Streamlit Documentation.* <https://docs.streamlit.io/>.
+
+U.S. Securities and Exchange Commission (o. J.): *Form 10-Q General Instructions* und *Form 10-K General
+Instructions* (Einreichungsfristen). <https://www.sec.gov/files/form10-q.pdf>,
+<https://www.sec.gov/files/form10-k.pdf>.

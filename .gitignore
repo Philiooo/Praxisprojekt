@@ -1,0 +1,12 @@
+# Zugangsdaten
+.env
+.streamlit/secrets.toml
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Rohdaten (zu groß, nicht unsere Lizenz)
+data/

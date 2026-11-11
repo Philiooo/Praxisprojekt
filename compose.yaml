@@ -1,0 +1,49 @@
+name: dcf-eigen
+
+services:
+  mongo:
+    image: mongo:7.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_APP_DB: dcf_valuation_db
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+    ports:
+      - "127.0.0.1:27018:27017"     # nur für Compass/mongosh und lokales Python auf deinem PC
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  app:
+    build: .
+    environment:
+      MONGO_HOST: mongo                 # Dienstname = Hostname im Compose-Netzwerk
+      MONGO_PORT: "27017"               # Port im Netzwerk, nicht der nach außen freigegebene
+      MONGO_DB: dcf_valuation_db
+      MONGO_APP_USER: ${MONGO_APP_USER:?MONGO_APP_USER fehlt in .env}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?MONGO_APP_PASSWORD fehlt in .env}
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./data:/code/data:ro            # Rohdaten für den Import, nur lesend
+    networks:
+      - backend
+    depends_on:
+      mongo:
+        condition: service_healthy      # App startet erst, wenn MongoDB "healthy" ist
+    restart: unless-stopped
+
+networks:
+  backend:
+
+volumes:
+  mongo_data:

@@ -1,0 +1,28 @@
+# Streamlit-Einstellungen – Farbschema „Nachtblau“
+
+[browser]
+gatherUsageStats = false          # keine Nutzungsstatistik an Streamlit senden
+
+[client]
+toolbarMode = "minimal"           # Entwickler-Menü oben rechts ausblenden
+
+[theme]
+base = "dark"
+primaryColor = "#378ADD"                    # Buttons, Schieberegler, aktive Elemente
+backgroundColor = "#0B1626"                 # Seitenhintergrund
+secondaryBackgroundColor = "#11223A"        # Eingabefelder, Kacheln, Tabellen
+textColor = "#E6F1FB"
+linkColor = "#85B7EB"
+borderColor = "#1B3354"
+showWidgetBorder = true
+dataframeBorderColor = "#1B3354"
+dataframeHeaderBackgroundColor = "#0F1E33"
+baseRadius = "medium"
+greenColor = "#97C459"                      # Signalfarbe „gut“ (z. B. Kaufen, Wert steigt)
+redColor = "#F09595"                        # Signalfarbe „schlecht“
+chartCategoricalColors = ["#378ADD", "#85B7EB", "#97C459", "#F0997B", "#AFA9EC"]
+
+[theme.sidebar]
+backgroundColor = "#0F1E33"
+secondaryBackgroundColor = "#11223A"
+textColor = "#B5D4F4"

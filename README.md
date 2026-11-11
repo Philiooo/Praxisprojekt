@@ -1,6 +1,6 @@
 # DCF-Bewertung nach Damodaran für Unternehmen des S&P 500
 
-Praxisprojekt · Technische Hochschule Köln · Philipp Eichner, 11249269, Prof. Johann Schaible, 7.Semester
+Praxisprojekt · Technische Hochschule Köln · Philipp Eichner (Matr.-Nr. 11249269) · Betreuung: Prof. Johann Schaible · 7. Semester
 
 Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit einem
 Discounted-Cashflow-Modell nach Aswath Damodaran bewertet. Sie zeigt den Rechenweg vollständig, rechnet
@@ -206,9 +206,10 @@ Bewertung reproduzierbar.
 | | `{Ticker}_eod_prices.json` | Tagesschlusskurse | Kurs am Stichtag, Beta-Regression |
 | | `{Ticker}_Profile.json` | Stammdaten | Name, Sektor, Ersatz-Beta |
 | | `^GSPC.json` | Tageskurse des S&P 500 | Marktrendite für die Beta-Regression |
-| FRED (Federal Reserve Bank of St. Louis) | `RiskFreeRate_1960-2026.xlsx` | DGS10, täglich | risikoloser Zins |
-| Damodaran Online | `ERP-Excel_1960-2025.xlsx` | implizite Marktrisikoprämie, jährlich | Eigenkapitalkosten |
-| | `ICR_Tabellen_1999-2026.xlsx` | Zinsdeckung → Rating → Aufschlag, jährlich | Fremdkapitalkosten |
+| | `sp_500_constituents_historical_*.json` | Aufnahmen und Entfernungen im S&P 500 | Mitglieder des S&P 500 am Stichtag |
+| FRED (Federal Reserve Bank of St. Louis) | `RiskFreeRate (1960-2026).xlsx` | DGS10, täglich | risikoloser Zins |
+| Damodaran Online | `ERP-Excel (1960-2025).xlsx` | implizite Marktrisikoprämie, jährlich | Eigenkapitalkosten |
+| | `ICR_Tabellen (1999-2026).xlsx` | Zinsdeckung → Rating → Aufschlag, jährlich | Fremdkapitalkosten |
 
 Auszug aus einem Quartalsdokument der GuV (Apple, Quartal bis 29.06.2024, gekürzt; nur die verwendeten Felder):
 
@@ -234,8 +235,8 @@ Working Capital als negativer Zahlungseffekt). Die Anwendung dreht diese Vorzeic
 ### 3.1 Vorgehen
 
 Die Entwicklung erfolgte iterativ. Zuerst entstand die reine Rechenlogik als Python-Modul ohne Datenbank und
-wurde mit den Rechenbeispielen des WI-Projekts (Apple, JPMorgan Chase) auf den Cent abgeglichen. Darauf
-aufbauend folgten Datenimport, Stichtagsabfragen, Speicherung und schließlich die Oberfläche. Nach jeder
+wurde mit den Rechenbeispielen des WI-Projekts (Apple, JPMorgan Chase) bis auf Rundungsdifferenzen (unter 0,1 %) abgeglichen. 
+Darauf aufbauend folgten Datenimport, Stichtagsabfragen, Speicherung und schließlich die Oberfläche. Nach jeder
 Iteration wurden die WI-Werte erneut geprüft. Ein abschließendes Review deckte auf, dass die erste Fassung
 Informationen nach dem Stichtag verwendete; die daraus abgeleiteten Korrekturen sind in
 [3.2](#32-stichtagsprinzip) beschrieben und erhöhten die Modellversion auf 1.1.0; die genauere Aufteilung 
@@ -273,7 +274,7 @@ flowchart TD
     D1 --> D2["Kapitalkosten: CAPM, synthetisches Rating, WACC"]
     E --> E1["Basisjahr: Jahresüberschuss, Ausschüttung,<br/>Eigenkapitalrendite, FCFE"]
     E1 --> E2["Eigenkapitalkosten: CAPM"]
-    D2 --> F["Startwachstum (max. 15 %)<br/>und stabile Phase"]
+    D2 --> F["Startwachstum (max. 15 %)<br/>und stabile Phase (Dauerwachstum ≥ 0 %)"]
     E2 --> F
     F --> G["10 Jahre Projektion<br/>lineare Konvergenz"]
     G --> H["Terminal Value"]
@@ -479,6 +480,7 @@ dcf/
     │   ├── overview.py       Seite Datenbestand
     │   ├── charts.py         alle Diagramme
     │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
+    └── tests/test_model.py   automatische Tests (18)
 ```
 
 ### 4.3 Datenfluss
@@ -652,6 +654,9 @@ dem dort dokumentierten Wert verglichen.
 | Stichtagsregel | das Apple-Quartal bis 28.09.2024 gilt am 16.10.2024 als unbekannt |
 | Beta-Regression | bekanntes Beta 1,5 aus konstruierten Kursen exakt wiedergefunden; zu wenige Monate → kein Beta; keine Rendite über eine Monatslücke |
 | Rückblick | Kurs ein Jahr nach dem Stichtag wird korrekt zugeordnet |
+| Dauerwachstum | negatives Startwachstum wird nicht als ewiges Schrumpfen übernommen (Untergrenze 0 %) |
+| Geschäftsjahre | Umsatz wird summiert, Aktienanzahl nicht; fehlendes Quartal wird abgelehnt |
+| Indexmitglieder | Mitgliedschaft vor Aufnahme, dazwischen und nach Entfernung |
 
 Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
 
@@ -790,8 +795,6 @@ Maßnahmen für kurze Antwortzeiten:
   im Modell (JPMorgan 14.08.2020: Startwachstum −26,6 %, fairer Wert 47 \$ bei einem Kurs von 102 \$).
 - **Sektor aus dem heutigen Profil.** Änderungen der Branchenzuordnung (z. B. die GICS-Neuordnung 2018) werden
   nicht berücksichtigt.
-- **Startwachstum aus einem Basisjahr.** Eine Normalisierung über mehrere Jahre wäre robuster; die
-  15-%-Obergrenze dämpft nur die Ausreißer.
 - **Keine Kapitalisierung von Forschung und Entwicklung oder Leasing**, wie Damodaran sie für
   technologielastige Unternehmen empfiehlt; das EBIT forschungsintensiver Unternehmen wird dadurch
   unterschätzt, die Kapitalrendite überschätzt.
@@ -808,8 +811,8 @@ Maßnahmen für kurze Antwortzeiten:
 ## 7 Fazit und Ausblick
 
 Ziel der Arbeit war die Umsetzung des im WI-Projekt entworfenen DCF-Modells als nachvollziehbare,
-stichtagsgenaue Anwendung. Die Rechenlogik gibt die Werte des WI-Projekts exakt wieder und ist durch
-automatische Tests abgesichert. Jede Bewertung verwendet ausschließlich Daten, die am Stichtag bekannt waren,
+stichtagsgenaue Anwendung. Die Rechenlogik gibt die Werte des WI-Projekts bis auf Rundungsdifferenzen wieder
+und ist durch automatische Tests abgesichert. Jede Bewertung verwendet ausschließlich Daten, die am Stichtag bekannt waren,
 weist für jede Eingabe ihre Herkunft aus und wird unveränderlich gespeichert. Das Dashboard erklärt das
 Ergebnis in Schritten, macht die Unsicherheit sichtbar und ordnet das Unternehmen zeitlich und innerhalb
 seiner Branche ein.
@@ -924,6 +927,8 @@ docker compose run --rm app python -m pytest app/tests -q           # automatisc
 ---
 
 ## 10 Literaturverzeichnis
+
+Eichner, P. (2026): <Unternehmensbewertung mit Hilfe der DCF-Methode nach Aswath Damodaran>. WI-Projekt, Technische Hochschule Köln.
 
 Damodaran, A. (2017): *Narrative and Numbers. The Value of Stories in Business.* New York: Columbia University
 Press.

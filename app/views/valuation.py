@@ -130,9 +130,9 @@ with st.container(border=True):
             m3, m4 = st.columns(2)
             m3.metric("Abweichung", charts.signed(deviation), border=True,
                       delta="unterbewertet" if deviation >= 0 else "überbewertet",
-                      delta_color="normal" if deviation >= 0 else "inverse",
+                      delta_color="normal" if deviation >= 0 else "inverse", delta_arrow="off",
                       help="(fairer Wert − Kurs) ÷ Kurs. Positiv = Aktie ist nach dem Modell mehr wert, als sie kostet.")
-            m4.metric(discount_name, pct(discount), border=True, delta=f"Beta {de(x.beta, 2)}", delta_color="off",
+            m4.metric(discount_name, pct(discount), border=True, delta=f"Beta {de(x.beta, 2)}", delta_color="off", delta_arrow="off",
                       help="Damit werden die künftigen Cashflows auf heute abgezinst.")
         say(f"Der faire Wert liegt **{de(abs(deviation) * 100, 1)} % {'über' if deviation >= 0 else 'unter'}** dem "
             f"Kurs – Einstufung nach WI Tab. 6.3: **{v.investment_signal}**.")
@@ -198,8 +198,9 @@ with st.container(border=True):
         years_back = request["day"].year - history[0]["period_end"].year
         say(f"In den letzten **{years_back} Jahren** lag der {v.path} zwischen **{mrd(min(past))}** und "
             f"**{mrd(max(past))}**. Das Modell nimmt für {start_year + 10} **{mrd(last.cash_flow)}** an – "
-            f"nur mit dem Dauerwachstum von {pct(c['g_stable'])} wären es "
-            f"{mrd(c['fcff' if fcff else 'fcfe'] * (1 + c['g_stable']) ** 10)}.")
+            f"Die gepunktete Linie schreibt den heutigen Cashflow nur mit {pct(c['g_stable'])} fort, ohne dass mehr "
+            f"reinvestiert wird ({mrd(c['fcff' if fcff else 'fcfe'] * (1 + c['g_stable']) ** 10)}). Das Modell liegt "
+            f"darunter, weil die Reinvestitionsquote auf den Wert der stabilen Phase steigt.")
     growth = (f"Das Wachstum bleibt bei **{pct(c['g_stable'])}**" if abs(c["g_start"] - c["g_stable"]) < 1e-6
               else f"Das Wachstum läuft von **{pct(c['g_start'])}** auf **{pct(c['g_stable'])}**")
     say(f"{growth}, die Reinvestitionsquote "
@@ -237,7 +238,7 @@ with st.container(border=True):
     st.plotly_chart(charts.value_sankey(v, x, start_year), width="stretch", config=plotly_config)
     owners = (f"Nach Abzug von {mrd(b['debt'], 0)} Schulden gehören den Aktionären **{mrd(b['equity_value'], 0)}**"
               if fcff else f"Den Aktionären gehören **{mrd(b['equity_value'], 0)}**")
-    say(f"**{pct(t['share_of_value'], 0)}** des Werts kommen aus der Zeit nach {start_year + 10} (Terminal Value). "
+    say(f"**{pct(t['share_of_value'], 0)}** des Unternehmenswerts kommen aus der Zeit nach {start_year + 10} (Terminal Value). "
         f"{owners} – geteilt durch {de(b['diluted_shares'] / 1e9, 2)} Mrd. Aktien sind das "
         f"**{de(v.intrinsic_value, 2)} $ je Aktie**.")
     help_box("Ganz links steht, woher der Wert genau kommt: jedes der 10 Jahre einzeln (abgezinst auf heute), der "

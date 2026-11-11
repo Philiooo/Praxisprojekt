@@ -151,7 +151,7 @@ def sensitivity_heatmap(grid: dict, price: float, risk_free: float) -> go.Figure
     shapes = [dict(type="rect", x0=1.5, x1=2.5, y0=1.5, y1=2.5, line=dict(color="white", width=2))]
     for i, row in enumerate(values):
         for j, v in enumerate(row):
-            if v is not None and v > price:
+            if v is not None and v > price and not invalid[j]:      # ausgeschlossene Spalten nicht markieren
                                 shapes.append(dict(type="rect", x0=j - 0.5, x1=j + 0.5, y0=i - 0.5, y1=i + 0.5,
                                    line=dict(color=COLORS["plus"], width=2)))
     for j, bad in enumerate(invalid):             # Spalten über dem Zins abdunkeln: nur zur Information
@@ -357,7 +357,7 @@ def cashflow_history_chart(history: list[dict], v: Valuation, day: date) -> go.F
                     hovertemplate="%{x|%Y}: %{y:,.1f} Mrd. $<extra>Annahme</extra>")
     g_stable = v.computed["g_stable"]                      # Vergleich: sofort nur noch Dauerwachstum, ohne Hochphase
     fig.add_scatter(x=future_x, y=[base * (1 + g_stable) ** i for i in range(len(future_x))],
-                    name=f"Zum Vergleich: nur Dauerwachstum ({de(g_stable * 100, 2)} % p. a.)",
+                    name=f"Zum Vergleich: heutiger Cashflow + {de(g_stable * 100, 2)} % p. a., Reinvestition unverändert",
                     mode="lines", line=dict(color="#8FA8C8", width=1.5, dash="dot"), hoverinfo="skip")
     fig.add_shape(type="line", x0=day, x1=day, y0=0, y1=1, yref="paper", line=dict(color=COLORS["highlight"], width=1.5))
     fig.add_annotation(x=day, y=1.0, yref="paper", yanchor="bottom", showarrow=False, text="Stichtag",

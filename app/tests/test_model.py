@@ -12,8 +12,11 @@ import pytest
 
 from app.domain.beta import estimate_beta, monthly_returns
 from app.domain.check_valuation import APPLE, ICR_2024, JPM
-from app.domain.valuation import (MAX_START_GROWTH, ValuationError, cap_start_growth, effective_tax_rate,
-                                  free_cash_flow_to_firm, investment_signal, value_fcfe, value_fcff)
+from app.domain.fiscal_year import IncompleteYear, fiscal_year
+from app.domain.index_membership import members_at
+from app.domain.valuation import (MAX_START_GROWTH, MIN_STABLE_GROWTH, ValuationError, cap_start_growth,
+                                  effective_tax_rate, free_cash_flow_to_firm, investment_signal, value_fcfe,
+                                  value_fcff)
 from app.pipeline.history import backtest
 from app.pipeline.inputs import reported_until
 
@@ -168,3 +171,50 @@ def test_backtest_uses_price_one_year_after_valuation_date():
     assert len(points) == 1
     assert points[0]["model"] == pytest.approx(0.10)
     assert points[0]["next_year"] == pytest.approx(0.30)
+
+
+# --------------------------------------------------------------------------- Untergrenze Dauerwachstum
+
+
+def test_negative_growth_is_not_carried_into_terminal_value():
+    shrinking = replace(APPLE, capex=0.0, delta_working_capital=0.0,     # keine Reinvestition -> fundamental <= 0
+                        revenue_prev=APPLE.revenue / 0.9)                # Umsatz −10 % -> historisch negativ
+    v = value_fcff(shrinking, ICR_2024)
+    assert v.computed["g_start"] < 0
+    assert v.computed["g_stable"] == MIN_STABLE_GROWTH
+    assert any("angehoben" in note for note in v.notes)
+
+
+# --------------------------------------------------------------------------- Geschäftsjahre und Indexmitglieder
+
+
+def quarter(end: datetime, period: str, revenue: float, shares: float = 100.0) -> dict:
+    return {"ticker": "TEST", "statement_type": "income_statement", "period": period, "fiscal_year": 2024,
+            "period_end": end, "data": {"revenue": revenue, "weightedAverageShsOutDil": shares, "eps": 1.0}}
+
+
+def test_fiscal_year_sums_flows_but_not_share_count():
+    quarters = [quarter(datetime(2024, 3, 31, tzinfo=UTC), "Q1", 10, 100),
+                quarter(datetime(2024, 6, 30, tzinfo=UTC), "Q2", 20, 101),
+                quarter(datetime(2024, 9, 30, tzinfo=UTC), "Q3", 30, 102),
+                quarter(datetime(2024, 12, 31, tzinfo=UTC), "Q4", 40, 103)]
+    year = fiscal_year(quarters, 2024)
+    assert year.values["revenue"] == 100                       # Stromgröße: Summe
+    assert year.values["weightedAverageShsOutDil"] == 103      # Aktienanzahl: letztes Quartal
+    assert "eps" not in year.values                            # Ergebnis je Aktie wird nicht addiert
+
+
+def test_fiscal_year_with_missing_quarter_is_rejected():
+    quarters = [quarter(datetime(2024, 3, 31, tzinfo=UTC), "Q1", 10),
+                quarter(datetime(2024, 9, 30, tzinfo=UTC), "Q3", 30),
+                quarter(datetime(2024, 12, 31, tzinfo=UTC), "Q4", 40)]
+    with pytest.raises(IncompleteYear):
+        fiscal_year(quarters, 2024)
+
+
+def test_index_members_on_a_given_day():
+    changes = [{"date": datetime(2020, 1, 1, tzinfo=UTC), "added": "NEW", "removed": None},
+               {"date": datetime(2022, 1, 1, tzinfo=UTC), "added": None, "removed": "OLD"}]
+    assert members_at(changes, datetime(2019, 6, 1, tzinfo=UTC)) == {"OLD"}          # NEW noch nicht, OLD schon
+    assert members_at(changes, datetime(2021, 6, 1, tzinfo=UTC)) == {"NEW", "OLD"}
+    assert members_at(changes, datetime(2023, 6, 1, tzinfo=UTC)) == {"NEW"}          # OLD wurde entfernt

@@ -68,7 +68,7 @@ x, c, t, b, src = collected.inputs, v.computed, v.terminal, v.bridge, collected.
 tk, fcff = v.ticker, v.path == "FCFF"
 start_year = request["day"].year
 files = {"IS": f"{tk}_IncomeStatement.json", "CF": f"{tk}_CashflowStatement.json", "BS": f"{tk}_BalanceSheet.json",
-         "PR": f"{tk}_eod_prices.json", "RF": "RiskFreeRate_1960-2026.xlsx", "ERP": "ERP-Excel_1960-2025.xlsx",
+         "PR": f"{tk}_eod_prices.json", "RF": "RiskFreeRate_1960-2026.xlsx", "ERP": "ERP-Excel (1960-2025).xlsx",
          "ICR": "ICR_Tabellen (1999-2026).xlsx"}
 period = f"Summe 4 Quartale ({src.get('base_period')})"
 discount_name = "WACC" if fcff else "Eigenkapitalkosten"
@@ -95,9 +95,11 @@ with st.container(border=True):
                  files["PR"].replace("eod_prices", "Profile") if "Profil" in beta_text else "–")
     market = [["Aktienkurs", f"{de(x.share_price, 2)} $", files["PR"], src.get("price")],
               ["Aktien (verwässert)", f"{de(x.diluted_shares / 1e9, 2)} Mrd.", files["IS"], "letztes Quartal"],
-              ["Beta", de(x.beta, 3), beta_file, src.get("beta")],
+              ["Beta", de(x.beta, 3), beta_file, beta_text.split(" (")[0]],
               ["Risikoloser Zins", pct(x.risk_free_rate), files["RF"], src.get("risk_free_rate")],
               ["Marktrisikoprämie", pct(x.equity_risk_premium), files["ERP"], src.get("equity_risk_premium")]]
+    if "(" in beta_text:                              # Standardfehler und R² der Regression in eigener Zeile
+        market.insert(3, ["Beta: Güte der Schätzung", "", "", beta_text[beta_text.find("(") + 1:-1]])
     if fcff:
         rows = [["Umsatz", mrd(x.revenue), files["IS"], period],
                 ["Umsatz Vorjahr", mrd(x.revenue_prev), files["IS"], "die 4 Quartale davor"],
@@ -315,15 +317,16 @@ with st.container(border=True):
         ["Wert heute", "Terminal Value ÷ Abzinsfaktor Jahr 10", f"{mrd(t['terminal_value'])} ÷ {de(df10, 3)}",
          mrd(t["present_value"])],
         ["davon: ohne Wachstum",
-         ("EBIT nach Steuern Jahr 10" if fcff else "Jahresüberschuss Jahr 10")
-         + " ÷ Kapitalkosten stabil ÷ Abzinsfaktor (keine Reinvestition nötig)",
+         ("EBIT n. St." if fcff else "Jahresüberschuss") + " Jahr 10 ÷ Kapitalkosten stabil ÷ Abzinsfaktor",
          f"… ÷ {pct(t['discount_rate'])} ÷ {de(df10, 3)}", mrd(no_growth)],
         ["davon: durch Dauerwachstum", "Wert heute − ohne Wachstum",
          f"{mrd(t['present_value'])} − {mrd(no_growth)}", mrd(t["present_value"] - no_growth)],
     ]
     table(rows)
-    remember(f"{pct(t['share_of_value'], 0)} des Werts kommen aus dem Terminal Value – deshalb sind Dauerwachstum "
-             "und Kapitalkosten der stabilen Phase so wichtig.")
+    remember(f"{pct(t['share_of_value'], 0)} des Unternehmenswerts kommen aus dem Terminal Value – deshalb sind "
+             "Dauerwachstum und Kapitalkosten der stabilen Phase so wichtig. „Ohne Wachstum“ braucht keine "
+             "Reinvestition; ist die Kapitalrendite stabil kleiner als die Kapitalkosten, wird der Wachstumsanteil "
+             "negativ – Wachstum vernichtet dann Wert.")
 
 # --------------------------------------------------------------------------- 7 Wert je Aktie
 

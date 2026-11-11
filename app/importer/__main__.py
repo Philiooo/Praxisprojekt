@@ -9,7 +9,6 @@ from pymongo.database import Database
 
 from app.config import load_settings
 from app.db.connection import get_database, ping
-from app.db.schema import COMPANIES, STATEMENTS, ensure_indexes
 from app.importer.files import STATEMENT_FILES, find_files
 from app.importer.profiles import import_profile_file
 from app.importer.statements import import_statement_file

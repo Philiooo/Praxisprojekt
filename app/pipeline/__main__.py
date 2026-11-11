@@ -16,7 +16,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="DCF-Bewertung zu einem Stichtag")
     parser.add_argument("ticker", help="z. B. AAPL")
     parser.add_argument("date", help="Stichtag im Format JJJJ-MM-TT, z. B. 2024-10-16")
-    parser.add_argument("--beta", type=float, help="Beta vorgeben statt aus dem Profil")
+    parser.add_argument("--beta", type=float, help="Beta vorgeben statt per Regression gegen den S&P 500 zu schätzen")
     parser.add_argument("--debt-ratio", type=float, help="FK-Quote der stabilen Phase vorgeben, z. B. 0.0756")
     parser.add_argument("--nicht-speichern", action="store_true", help="nur rechnen, nichts in die Datenbank schreiben")
     args = parser.parse_args()

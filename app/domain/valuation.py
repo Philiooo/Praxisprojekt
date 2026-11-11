@@ -12,7 +12,8 @@ BETA_STABLE = 1.0             # Beta in der stabilen Phase, Kap. 3.4
 SIGNAL_THRESHOLD = 0.20       # Grenze der vierstufigen Indikation, Tab. 6.3
 REPORT_DELAY_DAYS = 45        # Quartalszahlen gelten erst 45 Tage nach Quartalsende als veröffentlicht
 MAX_START_GROWTH = 0.15       # Obergrenze für das Startwachstum (einzelne Ausreißerjahre dämpfen)
-MODEL_VERSION = "1.2.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MIN_STABLE_GROWTH = 0.0       # Untergrenze für das Dauerwachstum: kein Schrumpfen bis in alle Ewigkeit
+MODEL_VERSION = "1.3.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 
 
 class ValuationError(ValueError):
@@ -89,6 +90,15 @@ def cap_start_growth(g_start: float, g_source: str, notes: list[str]) -> tuple[f
         return g_start, g_source
     notes.append(f"Startwachstum {g_start:.1%} auf {MAX_START_GROWTH:.0%} begrenzt (Ausreißer im Basisjahr)")
     return MAX_START_GROWTH, f"{g_source}, begrenzt"
+
+
+def floor_stable_growth(g_stable: float, notes: list[str]) -> float:
+    """Dauerwachstum nicht unter MIN_STABLE_GROWTH. Ein negatives Startwachstum (z. B. Gewinneinbruch in einem
+    Krisenjahr) würde sonst als ewiges Schrumpfen in den Terminal Value übernommen."""
+    if g_stable >= MIN_STABLE_GROWTH:
+        return g_stable
+    notes.append(f"Dauerwachstum {g_stable:.1%} auf {MIN_STABLE_GROWTH:.0%} angehoben (kein ewiges Schrumpfen)")
+    return MIN_STABLE_GROWTH
 
 
 def effective_tax_rate(income_tax_expense: float, income_before_tax: float) -> tuple[float, str | None]:
@@ -255,9 +265,9 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     wacc = equity_weight * cost_of_equity + debt_weight * cost_of_debt + wacc_shift # (2.4)
 
     # --- 4. Stabile Phase (Kap. 3.4)
-    g_stable = min(x.risk_free_rate, g_start)                                       # (3.18)
+    g_stable = floor_stable_growth(min(x.risk_free_rate, g_start), notes)          # (3.18)
     if g_stable_override is not None:
-        g_stable = g_stable_override                                       
+        g_stable = g_stable_override                                      
     roc_stable = min(roc, wacc + EXCESS_RETURN_CAP)                                 # (3.17)
     reinvestment_rate_stable = g_stable / roc_stable                                # (3.19)
     cost_of_equity_stable = x.risk_free_rate + BETA_STABLE * x.equity_risk_premium
@@ -366,7 +376,7 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
 
     # --- 3. Eigenkapitalkosten und stabile Phase
     cost_of_equity = x.risk_free_rate + x.beta * x.equity_risk_premium + wacc_shift # (3.12)
-    g_stable = min(x.risk_free_rate, g_start)
+    g_stable = floor_stable_growth(min(x.risk_free_rate, g_start), notes)
     if g_stable_override is not None:
         g_stable = g_stable_override
     cost_of_equity_stable = x.risk_free_rate + BETA_STABLE * x.equity_risk_premium + wacc_shift

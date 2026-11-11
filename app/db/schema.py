@@ -11,7 +11,7 @@ INDEX_CHANGES = "index_changes"
 RAW_DATA = "raw_data"
 COMPUTED_INPUTS = "computed_inputs"
 DCF_RESULTS = "dcf_results"
-INDEX_CHANGES = "index_changes"
+
 
 # Diese vier Felder bestimmen eindeutig ein Quartal einer Berichtsart.
 STATEMENT_KEY = ("ticker", "statement_type", "fiscal_year", "period")

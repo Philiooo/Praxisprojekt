@@ -107,11 +107,12 @@ st.subheader(f"{companies[ticker].get('name') or ticker} ({ticker}) · fairer We
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Bewertungen", len(rows), border=True, help="Ein Stichtag je Quartal")
 m2.metric("Aktueller fairer Wert", f"{de(last['fair_value'], 2)} $", f"Stichtag {last['date']:%d.%m.%Y}",
-          delta_color="off", border=True)
-m3.metric("Kurs", f"{de(latest['close'], 2)} $", f"vom {latest['date']:%d.%m.%Y}", delta_color="off", border=True)
+          delta_color="off", delta_arrow="off", border=True)
+m3.metric("Kurs", f"{de(latest['close'], 2)} $", f"vom {latest['date']:%d.%m.%Y}", delta_color="off", delta_arrow="off",
+          border=True)
 deviation = last["fair_value"] / latest["close"] - 1          # gleiche Definition wie überall: (Wert − Kurs) ÷ Kurs
 m4.metric("Abweichung", charts.signed(deviation), "unterbewertet" if deviation >= 0 else "überbewertet",
-          delta_color="normal" if deviation >= 0 else "inverse", border=True,
+          delta_color="normal" if deviation >= 0 else "inverse", delta_arrow="off", border=True,
           help="Letzter fairer Wert gegenüber dem neuesten Kurs")
 
 # --------------------------------------------------------------------------- A / B: fairer Wert und Kurs

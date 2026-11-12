@@ -1,13 +1,15 @@
-"""Seite „Herleitung“: Wie entsteht der faire Wert? DCF in fünf Schritten – vom Cashflow heute zum Wert je Aktie.
+"""Seite „Herleitung“: Wie entsteht der faire Wert, wie sicher ist er und hat das Modell früher gestimmt?
 
 Unternehmen und Stichtag werden auf der Seite „Investment-Check“ gewählt (session_state.request)."""
 
 from dataclasses import asdict
+from datetime import datetime, timezone
 
 import pandas as pd
 import streamlit as st
 
 from app.domain.valuation import ValuationError
+from app.pipeline.history import backtest, load_history, price_series
 from app.pipeline.inputs import evaluate, sensitivity
 from app.views import charts
 from app.views.charts import MIO, de
@@ -54,7 +56,7 @@ def fmt(name: str, value) -> str:
 # --------------------------------------------------------------------------- Auftrag von der Startseite
 
 st.title("Wie entsteht der faire Wert?")
-require_database()
+db = require_database()
 companies = {c["ticker"]: c for c in company_list()}
 request = st.session_state.get("request")
 if request is None:
@@ -76,7 +78,7 @@ discount = c["wacc"] if fcff else c["cost_of_equity"]
 discount_name = "WACC" if fcff else "Eigenkapitalkosten"
 plotly_config = {"displaylogo": False}
 start_year = request["day"].year          # Jahr 1 der Projektion = Stichtagsjahr + 1
-grid = sensitivity(collected, v)          # 5 × 5 Tabelle für die Sensitivität (5)
+grid = sensitivity(collected, v)          # 5 × 5 Tabelle für die Sensitivität (4)
 t_rows = charts.tornado_rows(grid, v, discount_name)
 
 # --------------------------------------------------------------------------- Kopfbereich
@@ -141,57 +143,47 @@ with st.container(border=True):
         f"geht dadurch von **{mrd(first.cash_flow)}** ({start_year + 1}) auf **{mrd(last.cash_flow)}** "
         f"({start_year + 10}).")
 
-# --------------------------------------------------------------------------- 3 Abzinsen
+# --------------------------------------------------------------------------- 3 Vom Cashflow zum Wert je Aktie
 
 with st.container(border=True):
-    st.subheader("3 · Was ist Geld aus der Zukunft heute wert?")
-    st.caption(f"Jeder Balken ist der Cashflow eines Jahres. Dunkel: was er heute wert ist (abgezinst mit "
-               f"{pct(discount)} {discount_name}), hell: was das Abzinsen wegnimmt.")
-    st.plotly_chart(charts.discount_chart(v, start_year), width="stretch", config=plotly_config)
-    last = v.projection[-1]
-    say(f"Ein Dollar im Jahr {start_year + 10} ist heute nur **{de(last.present_value / last.cash_flow, 2)} $** wert. "
-        f"Die zehn Jahre bringen zusammen **{mrd(sum(p.cash_flow for p in v.projection), 0)}**, heute sind das "
-        f"**{mrd(v.bridge['pv_cash_flows'], 0)}**.")
-
-# --------------------------------------------------------------------------- 4 Woraus besteht der Wert
-
-with st.container(border=True):
-    st.subheader("4 · Woraus besteht der Wert – und wem gehört er?")
-    st.caption("Von links nach rechts wie ein Geldfluss. Die Breite jedes Bands ist der Betrag – "
-               "mit der Maus darüberfahren zeigt den genauen Wert.")
+    st.subheader("3 · Vom Cashflow zum Wert je Aktie")
+    st.caption(f"Alle künftigen Cashflows werden mit {pct(discount)} {discount_name} auf heute abgezinst und "
+               "addiert (Barwert). Was danach den Aktionären gehört, wird durch die Zahl der Aktien geteilt. "
+               "Beträge in Mrd. $.")
     b, t = v.bridge, v.terminal
-    st.plotly_chart(charts.value_sankey(v, start_year), width="stretch", config=plotly_config)
-    owners = (f"Nach Abzug von {mrd(b['debt'], 0)} Schulden gehören den Aktionären **{mrd(b['equity_value'], 0)}**"
-              if fcff else f"Den Aktionären gehören **{mrd(b['equity_value'], 0)}**")
-    say(f"**{pct(t['share_of_value'], 0)}** des Unternehmenswerts kommen aus der Zeit nach {start_year + 10} (Terminal Value). "
-        f"{owners} – geteilt durch {de(b['diluted_shares'] / 1e9, 2)} Mrd. Aktien sind das "
-        f"**{de(v.intrinsic_value, 2)} $ je Aktie**.")
-    help_box("Links stehen die Quellen des Werts: die zehn Jahre (abgezinst, siehe Abschnitt 3), der Terminal Value "
-             "aufgeteilt in „gleichbleibender Cashflow für immer“ und „Zusatzwert durch das Dauerwachstum“, und die "
-             "Kasse. Rechts steht, wem der Wert gehört: zuerst den Gläubigern (Schulden), der Rest den Aktionären.")
+    steps = [("Jahre 1–10", b["pv_cash_flows"]), (f"nach {start_year + 10}", b["pv_terminal"])]
+    if fcff:
+        steps += [("+ Kasse", b["non_operating_assets"]), ("− Schulden", b["debt"])]
+    steps += [("= Eigenkapital", b["equity_value"])]
+    for column, (label, amount) in zip(st.columns(len(steps)), steps):
+        column.metric(label, de(amount / 1e9), border=True)
+    say(f"**{pct(t['share_of_value'], 0)}** des Werts kommen aus der Zeit nach {start_year + 10} (Terminal Value) – "
+        "deshalb entscheiden Dauerwachstum und Kapitalkosten der stabilen Phase am meisten. Geteilt durch "
+        f"{de(b['diluted_shares'] / 1e9, 2)} Mrd. Aktien ergibt das **{de(v.intrinsic_value, 2)} $ je Aktie**.")
+    with st.expander("Was heißt abzinsen?"):
+        st.write(f"Ein Dollar in zehn Jahren ist heute weniger wert, weil man das Geld heute anlegen könnte. Bei "
+                 f"{pct(discount)} sind 100 \\$ im Jahr {start_year + 10} heute nur "
+                 f"{de(100 / (1 + discount) ** 10)} \\$ wert. Jede einzelne Rechnung steht auf der Seite **Rechenweg**.")
 
-# --------------------------------------------------------------------------- 5 Sensitivität
+# --------------------------------------------------------------------------- 4 Sensitivität
 
 with st.container(border=True):
-    st.subheader("5 · Wie sicher ist diese Zahl?")
-    st.caption("Oben: Welche Annahme bewegt den Wert am stärksten? Unten: alle Kombinationen aus "
-               f"{discount_name} und Dauerwachstum (WI Tab. 9.1).")
+    st.subheader("4 · Wie sicher ist diese Zahl?")
+    st.caption("Welche Annahme bewegt den fairen Wert am stärksten? Jeder Balken ändert genau eine Annahme.")
     st.plotly_chart(charts.tornado(t_rows, v), width="stretch", config=plotly_config)
-    st.plotly_chart(charts.sensitivity_heatmap(grid, v.market_price, x.risk_free_rate), width="stretch",
-                    config=plotly_config)
     allowed = [not bad for bad in charts.above_risk_free(grid, x.risk_free_rate)]   # Regel 3.18: g ≤ Zins
     cells = [val for row in grid["values"] for val, ok in zip(row, allowed) if val is not None and ok]
     above = sum(val > v.market_price for val in cells)
     top = t_rows[-1]
-    verdict = (f"**{above} von {len(cells)}** Kombinationen liegen über dem Kurs." if above else
-               f"**Keine** Kombination erreicht den Kurs von {de(v.market_price, 2)} $ – das Ergebnis ist robust.")
+    verdict = (f"Von {len(cells)} Kombinationen aus {discount_name} und Dauerwachstum (WI Tab. 9.1) liegen "
+               f"**{above}** über dem Kurs." if above else
+               f"**Keine** von {len(cells)} Kombinationen aus {discount_name} und Dauerwachstum (WI Tab. 9.1) "
+               f"erreicht den Kurs von {de(v.market_price, 2)} $ – das Urteil ist robust.")
     say(f"Am stärksten wirkt **{top[0]}**: Der Wert schwankt dann zwischen **{de(top[2], 2)} $** und "
         f"**{de(top[1], 2)} $**. {verdict}")
-    help_box("Oben wird immer nur eine Annahme verändert. Ein langer Balken bedeutet: Diese Annahme ist sehr wichtig "
-             "und sollte besonders sorgfältig geprüft werden. Unten: Weiß umrandet ist der Basisfall, grün umrandet "
-             "sind Kombinationen, bei denen der faire Wert über dem Kurs liegt. Abgedunkelte Spalten haben ein "
-             "Dauerwachstum über dem risikolosen Zins – das schließt das Modell aus (WI 3.18); sie stehen nur zur "
-             "Information da und zählen im Satz oben nicht mit.")
+    help_box("Ein langer Balken bedeutet: Diese Annahme ist sehr wichtig und sollte besonders sorgfältig geprüft "
+             "werden. Für den Satz oben zählen nur Kombinationen, bei denen das Dauerwachstum nicht über dem "
+             "risikolosen Zins liegt – mehr lässt das Modell nicht zu (WI 3.18).")
     st.markdown(f"**Selbst ausprobieren:** {discount_name} frei wählen – die Bewertung wird komplett neu gerechnet.")
     base_rate = round(discount * 100, 1)
     slider_col, result_col = st.columns([3, 1])
@@ -205,6 +197,29 @@ with st.container(border=True):
                           delta_color="off", delta_arrow="off")
     except ValuationError as exc:
         result_col.warning(f"Bei {de(chosen_rate, 1)} % nicht rechenbar: {exc}")
+
+# --------------------------------------------------------------------------- 5 Rückblick
+
+with st.container(border=True):
+    st.subheader("5 · Hat das Modell früher gestimmt?")
+    st.caption("Jeder Punkt ist eine frühere Quartalsbewertung: was das Modell damals sagte (links/rechts) und was der "
+               "Kurs im Jahr danach wirklich machte (oben/unten).")
+    history = load_history(db, v.ticker)
+    prices = price_series(db, v.ticker, history[0]["date"], datetime.now(timezone.utc)) if history else []
+    points = backtest(history, prices)
+    if len(points) < 4:
+        st.caption("Dafür fehlen noch die Quartalsbewertungen – auf der Seite **Investment-Check** in Abschnitt 1 "
+                   "„Verlauf jetzt berechnen“ klicken.")
+    else:
+        st.plotly_chart(charts.backtest_chart(points), width="stretch", config=plotly_config)
+        rose = sum(p["next_year"] > 0 for p in points)
+        right = sum((p["model"] > 0) == (p["next_year"] > 0) for p in points)
+        say(f"Der Kurs stieg nach **{rose} von {len(points)}** Stichtagen. Die Richtung des Modells (günstig → steigt, "
+            f"teuer → fällt) traf in **{right} von {len(points)}** Fällen zu.")
+        help_box("Rechts von der Mitte fand das Modell die Aktie günstig (fairer Wert über dem Kurs), links teuer. "
+                 "Oben ist der Kurs im Jahr danach gestiegen, unten gefallen. Grün: Die Richtung des Modells stimmte "
+                 "(rechts oben oder links unten), rot: Sie stimmte nicht. Der Rückblick nutzt alle gespeicherten "
+                 "Quartalsbewertungen, auch die nach dem gewählten Stichtag.")
 
 # --------------------------------------------------------------------------- Alle Zahlen
 

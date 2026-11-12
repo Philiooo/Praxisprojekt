@@ -15,7 +15,6 @@ pages = [
     st.Page("views/check.py", title="Investment-Check", icon=":material/fact_check:", default=True),
     st.Page("views/valuation.py", title="Herleitung", icon=":material/insights:"),
     st.Page("views/calculation.py", title="Rechenweg", icon=":material/calculate:"),
-    st.Page("views/history.py", title="Verlauf", icon=":material/timeline:"),
     st.Page("views/sector.py", title="Branche", icon=":material/scatter_plot:"),
 ]
 st.navigation(pages).run()

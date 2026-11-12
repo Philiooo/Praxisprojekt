@@ -1,0 +1,253 @@
+"""Seite „Investment-Check“: Soll ich in dieses Unternehmen investieren?
+
+Oben ein Gesamturteil und sechs Kriterien mit Ampel, darunter je Kriterium ein Diagramm.
+Die Herleitung des fairen Werts steht auf der Seite „Herleitung“, jede einzelne Zahl im „Rechenweg“.
+"""
+
+from datetime import date, datetime, timedelta, timezone
+
+import streamlit as st
+
+from app.domain.scorecard import (GREEN, GREY, RED, YELLOW, Check, cagr, rate_growth, rate_payout, rate_peers,
+                                  rate_profitability, rate_stability, rate_valuation, verdict)
+from app.domain.valuation import ValuationError
+from app.pipeline.check import cost_by_year, peer_rows, peer_score
+from app.pipeline.history import history_dates, load_history, missing_dates, price_series, run_history
+from app.pipeline.inputs import sensitivity
+from app.pipeline.run import save_valuation
+from app.views import charts
+from app.views.charts import de, signed
+from app.views.state import as_stichtag, company_list, compute, peers_of, require_database, years_of
+
+BADGE = {GREEN: ("green", "erfüllt"), YELLOW: ("orange", "teilweise"), RED: ("red", "nicht erfüllt"),
+         GREY: ("gray", "nicht anwendbar")}
+
+
+def say(text: str) -> None:
+    """Erklärsatz im Info-Kasten. "$" muss maskiert werden, sonst liest Markdown es als Formel (LaTeX)."""
+    st.info(text.replace("$", "\\$"))
+
+
+def help_box(text: str) -> None:
+    with st.expander("So liest du das Diagramm"):
+        st.write(text.replace("$", "\\$"))
+
+
+def mrd(x: float | None) -> str:
+    return "–" if x is None else f"{de(x / 1e9)} Mrd. $"
+
+
+# --------------------------------------------------------------------------- Eingaben
+
+st.title("Investment-Check")
+db = require_database()
+companies = {c["ticker"]: c for c in company_list()}
+with st.sidebar:
+    ticker = st.selectbox("Unternehmen", list(companies),
+                          format_func=lambda t: f"{t} – {companies[t].get('name') or ''}",
+                          index=list(companies).index("AAPL") if "AAPL" in companies else 0)
+    day = st.date_input("Stichtag", value=date(2024, 10, 16), format="DD.MM.YYYY")
+    with st.expander("Annahmen anpassen"):
+        use_beta = st.checkbox("Beta vorgeben")
+        beta = st.number_input("Beta", value=1.0, step=0.01, format="%.3f", disabled=not use_beta)
+        use_ratio = st.checkbox("FK-Quote der stabilen Phase vorgeben")
+        ratio = st.number_input("FK-Quote (%)", value=10.0, step=0.1, disabled=not use_ratio)
+    save = st.checkbox("Ergebnis speichern", value=True)
+    if st.button("Bewerten", type="primary", width="stretch"):
+        # Auftrag merken: Bei jeder späteren Eingabe läuft das Skript neu, die Bewertung soll stehen bleiben.
+        st.session_state.request = dict(ticker=ticker, day=day, beta=beta if use_beta else None,
+                                        ratio=ratio / 100 if use_ratio else None, save=save, saved=False)
+
+request = st.session_state.get("request")
+if request is None:
+    st.info("Unternehmen und Stichtag wählen, dann **Bewerten** klicken.")
+    st.stop()
+
+try:
+    with st.spinner("Rechne …"):
+        collected, v = compute(request["ticker"], request["day"], request["beta"], request["ratio"])
+except ValuationError as exc:
+    st.error(f"Bewertung nicht möglich: {exc}")
+    st.stop()
+
+if request["save"] and not request["saved"]:      # nur einmal je Klick speichern, nicht bei jedem Neuladen
+    request["run_id"] = save_valuation(db, as_stichtag(request["day"]), collected, v, datetime.now(timezone.utc))
+    request["saved"] = True
+
+c = v.computed
+company = companies.get(v.ticker, {})
+financial = v.path == "FCFE"
+cost = c["cost_of_equity"] if financial else c["wacc"]
+cost_name = "Eigenkapitalkosten" if financial else "WACC"
+cash_name = "Jahresüberschuss" if financial else "Free Cashflow (FCFF)"
+cash_short = "Jahresüberschuss" if financial else "Free Cashflow"
+stichtag = as_stichtag(request["day"])
+plotly_config = {"displaylogo": False}
+
+with st.spinner("Lade Geschäftsjahre und Branche …"):
+    years = years_of(v.ticker, request["day"], financial)
+    peers = peers_of(company.get("sector"), request["day"]) if company.get("sector") else []
+full = [y for y in years if not y["label"].startswith("TTM")]          # vollständige Geschäftsjahre
+history = [r for r in load_history(db, v.ticker) if r["date"] <= stichtag]
+
+# --------------------------------------------------------------------------- Kriterien berechnen
+
+span = min(5, len(full) - 1)
+revenue_cagr = cagr(full[-span - 1]["revenue"], full[-1]["revenue"], span) if span > 0 else None
+cash_cagr = cagr(full[-span - 1]["cash"], full[-1]["cash"], span) if span > 0 else None
+last = years[-1] if years else {}
+return_rate = last.get("roe" if financial else "roc")
+recent = full[-5:]
+payout_sum = sum(y["payout"] for y in recent)
+cash_sum = sum(y["cash"] or 0 for y in recent)
+rows = peer_rows(financial)
+better, total = peer_score(peers, v.ticker, rows)
+
+checks = [
+    Check("Bewertung", rate_valuation(v.difference_percent),
+          f"Fairer Wert {de(v.intrinsic_value, 2)} $ · Kurs {de(v.market_price, 2)} $",
+          f"{signed(v.difference_percent)} – {'unter' if v.difference_percent >= 0 else 'über'}bewertet"),
+    Check("Wachstum", rate_growth(revenue_cagr, cash_cagr, c["g_stable"]),
+          f"Umsatz {'–' if revenue_cagr is None else signed(revenue_cagr)} p. a. ({span} J.)",
+          f"{cash_name} {'–' if cash_cagr is None else signed(cash_cagr)} p. a."),
+    Check("Profitabilität", rate_profitability(return_rate, cost),
+          f"{'Eigenkapitalrendite' if financial else 'Kapitalrendite'} "
+          f"{'–' if return_rate is None else de(return_rate * 100) + ' %'}",
+          f"{cost_name} {de(cost * 100, 1)} %"),
+    Check("Finanzielle Stabilität", GREY, "bei Banken nicht aussagekräftig",
+          "Schulden gehören hier zum Geschäft") if financial else
+    Check("Finanzielle Stabilität", rate_stability(c.get("rating")), f"Rating {c.get('rating')}",
+          f"Kasse {mrd(last.get('cash_assets'))} · Schulden {mrd(last.get('debt'))}"),
+    Check("Ausschüttung", rate_payout(payout_sum, cash_sum),
+          f"{de(payout_sum / cash_sum * 100) if cash_sum > 0 else '–'} % vom {cash_short} ausgeschüttet",
+          f"{len(recent)} J.: {mrd(payout_sum)} gegen {mrd(cash_sum)}"),
+    Check("Branche", rate_peers(better, total),
+          f"{better} von {total} Kennzahlen über dem Median" if total else "zu wenige Vergleichsdaten",
+          f"{company.get('sector') or ''}-Werte im S&P 500"),
+]
+
+# --------------------------------------------------------------------------- Kopf: Urteil und Ampeln
+
+st.subheader(f"{company.get('name') or v.ticker} ({v.ticker}) · Stichtag {request['day']:%d.%m.%Y}")
+st.caption(f"{company.get('sector') or 'Sektor unbekannt'} · Geschäftszahlen bis {last.get('label', '–')} · "
+           f"{v.path}-Bewertung nach Damodaran")
+counts = {light: sum(ch.light == light for ch in checks) for light in (GREEN, YELLOW, RED)}
+with st.container(border=True):
+    st.markdown(f"### {verdict(checks)}")
+    st.caption(f"{counts[GREEN]} Kriterien erfüllt, {counts[YELLOW]} teilweise, {counts[RED]} nicht erfüllt · "
+               "Modellindikation, keine Anlageberatung.")
+for start in (0, 3):
+    for column, check in zip(st.columns(3), checks[start:start + 3]):
+        with column.container(border=True):
+            color, label = BADGE[check.light]
+            st.badge(f"{check.name}: {label}", color=color)
+            st.markdown(f"**{check.headline}**".replace("$", "\\$"))
+            st.caption(check.detail.replace("$", "\\$"))
+
+# --------------------------------------------------------------------------- 1 Bewertung
+
+with st.container(border=True):
+    st.subheader("1 · Ist die Aktie günstig?")
+    st.caption("Fairer Wert, Spanne bei geänderten Annahmen und Kurs auf einer Achse; darunter der Verlauf je Quartal.")
+    t_rows = charts.tornado_rows(sensitivity(collected, v), v, cost_name)
+    low = min([v.intrinsic_value] + [r[2] for r in t_rows])
+    high = max([v.intrinsic_value] + [r[1] for r in t_rows])
+    st.plotly_chart(charts.value_band(v, low, high), width="stretch", config=plotly_config)
+    dates = history_dates(db, v.ticker, stichtag)
+    skipped = st.session_state.setdefault("history_skipped", {}).get(v.ticker, {})
+    missing = [d for d in missing_dates(db, v.ticker, dates) if d not in skipped]
+    if missing:
+        st.caption(f"Für den Verlauf fehlen noch {len(missing)} von {len(dates)} Quartalsbewertungen "
+                   "(einmalig, etwa 1–2 Sekunden je Stichtag).")
+        if st.button("Verlauf jetzt berechnen"):
+            bar = st.progress(0.0, text="Rechne …")
+            errors = run_history(db, v.ticker, missing,
+                                 lambda n, count: bar.progress(n / count, text=f"Stichtag {n} von {count}"))
+            st.session_state.history_skipped[v.ticker] = {**skipped, **errors}
+            st.rerun()
+    if len(history) >= 2:
+        prices = price_series(db, v.ticker, history[0]["date"] - timedelta(days=30), stichtag)
+        st.plotly_chart(charts.history_zones(history, prices), width="stretch", config=plotly_config)
+        in_buy = sum(r["fair_value"] / r["price"] - 1 >= 0.2 for r in history)
+        say(f"Der faire Wert liegt **{de(abs(v.difference_percent) * 100, 1)} % "
+            f"{'über' if v.difference_percent >= 0 else 'unter'}** dem Kurs ({v.investment_signal}). "
+            f"In den letzten {len(history)} Quartalen lag die Aktie **{in_buy}-mal** in der Kaufzone.")
+    help_box("Oben: Die Raute ist der faire Wert, der helle Balken die Spanne, wenn sich Kapitalkosten, Wachstum oder "
+             "Cashflow ändern; die gelbe Linie ist der Kurs. Unten: Liegt der Kurs (gelb) unter der grünen Linie, war "
+             "der faire Wert mindestens 20 % höher als der Kurs – nach WI Tab. 6.3 ein Kauf. Über der roten Linie war "
+             "die Aktie mehr als 20 % zu teuer.")
+
+# --------------------------------------------------------------------------- 2 Wachstum
+
+with st.container(border=True):
+    st.subheader("2 · Wächst das Unternehmen?")
+    st.caption(f"Umsatz und {cash_name} je Geschäftsjahr; die letzte Säule sind die letzten vier Quartale (TTM).")
+    st.plotly_chart(charts.growth_bars(years, cash_name), width="stretch", config=plotly_config)
+    say(f"Über {span} Jahre wuchs der Umsatz um **{'–' if revenue_cagr is None else signed(revenue_cagr)} pro Jahr**, "
+        f"der {cash_name} um **{'–' if cash_cagr is None else signed(cash_cagr)}**. Zum Vergleich: Das Modell "
+        f"rechnet langfristig mit {de(c['g_stable'] * 100, 2)} %.")
+    help_box("Die durchschnittliche Wachstumsrate (CAGR) ist das gleichmäßige jährliche Wachstum, das vom ersten zum "
+             "letzten Jahr führt. Grün gilt, wenn der Umsatz mindestens 2 %-Punkte schneller wächst als das "
+             "Dauerwachstum des Modells und auch der Cashflow mitwächst.")
+
+# --------------------------------------------------------------------------- 3 Profitabilität
+
+with st.container(border=True):
+    st.subheader("3 · Verdient es gut?")
+    st.caption(f"{'Eigenkapitalrendite' if financial else 'Kapitalrendite'} gegen {cost_name}. Liegt die grüne Linie "
+               "über der roten, schafft das Unternehmen Wert.")
+    costs = cost_by_year(years, history)
+    costs[-1] = cost                                          # letzte Säule: Kapitalkosten dieser Bewertung
+    if all(k is None for k in costs[:-1]):                    # Verlauf noch nicht berechnet (Abschnitt 1)
+        costs = [cost] * len(years)
+        st.caption(f"Ohne Verlauf ist der {cost_name} für alle Jahre der heutige. Mit „Verlauf jetzt berechnen“ "
+                   "(Abschnitt 1) kommt der Wert des jeweiligen Jahres.")
+    st.plotly_chart(charts.returns_chart(years, costs, financial), width="stretch", config=plotly_config)
+    if return_rate is not None:
+        say(f"Mit jedem investierten Dollar verdient das Unternehmen **{de(return_rate * 100)} Cent** nach Steuern – "
+            f"die Kapitalgeber erwarten **{de(cost * 100, 1)} Cent**.")
+    help_box("Damodaran: Wachstum schafft nur dann Wert, wenn die Rendite auf das eingesetzte Kapital über den "
+             "Kapitalkosten liegt. Die grüne Fläche ist dieser Vorsprung. Die Kapitalkosten früherer Jahre stammen "
+             "aus den gespeicherten Quartalsbewertungen.")
+
+# --------------------------------------------------------------------------- 4 Stabilität
+
+if not financial:
+    with st.container(border=True):
+        st.subheader("4 · Ist es finanziell solide?")
+        st.caption("Kasse und Wertpapiere gegen Schulden zum Ende jedes Geschäftsjahres.")
+        st.plotly_chart(charts.solidity_chart(years), width="stretch", config=plotly_config)
+        net = last.get("cash_assets", 0) - last.get("debt", 0)
+        say(f"Synthetisches Rating **{c.get('rating')}**. "
+            + (f"Die Kasse übersteigt die Schulden um **{mrd(net)}** – das Unternehmen könnte alles sofort tilgen."
+               if net >= 0 else f"Die Schulden übersteigen die Kasse um **{mrd(-net)}**."))
+        help_box("Das Rating ergibt sich aus der Zinsdeckung (EBIT ÷ Zinsaufwand) nach Damodarans Tabelle. "
+                 "A- oder besser gilt als solide, schlechter als BBB als riskant.")
+
+# --------------------------------------------------------------------------- 5 Ausschüttung
+
+with st.container(border=True):
+    st.subheader(f"{'4' if financial else '5'} · Was kommt bei mir als Aktionär an?")
+    st.caption(f"Balken: Dividenden und Aktienrückkäufe. Linie: {cash_name}, aus dem die Ausschüttung bezahlt wird.")
+    st.plotly_chart(charts.payout_chart(years, cash_name), width="stretch", config=plotly_config)
+    if cash_sum > 0:
+        share = payout_sum / cash_sum
+        say(f"In den letzten {len(recent)} Jahren gingen **{mrd(payout_sum)}** an die Aktionäre – "
+            f"**{de(share * 100)} %** vom {cash_short}. "
+            + ("Die Ausschüttung ist vollständig verdient." if share <= 1 else
+               "Ein Teil wird aus der Kasse oder mit Schulden bezahlt – auf Dauer geht das nicht."))
+    help_box("Aktienrückkäufe zählen wie Dividenden: Sie geben Geld an die Aktionäre zurück, weil jede verbleibende "
+             "Aktie danach einen größeren Anteil am Unternehmen hat.")
+
+# --------------------------------------------------------------------------- 6 Branche
+
+with st.container(border=True):
+    st.subheader(f"{'5' if financial else '6'} · Wie steht es im Vergleich zur Konkurrenz?")
+    st.caption(f"Jede Kennzahl als Platz unter allen {company.get('sector') or ''}-Werten im S&P 500 am Stichtag: "
+               "rechts = besser als die meisten.")
+    if total:
+        st.plotly_chart(charts.peer_position(peers, [v.ticker], rows), width="stretch", config=plotly_config)
+        say(f"{v.ticker} ist in **{better} von {total}** Kennzahlen besser als das mittlere Unternehmen der Branche. "
+            "Details auf der Seite **Branche**.")
+    else:
+        st.caption("Zu wenige Vergleichsdaten für diesen Stichtag.")

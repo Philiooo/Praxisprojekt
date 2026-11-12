@@ -8,6 +8,8 @@ from pymongo.database import Database
 from app.config import load_settings
 from app.db.connection import get_database, ping
 from app.db.schema import COMPANIES
+from app.pipeline.check import yearly_figures
+from app.pipeline.history import peer_metrics
 from app.pipeline.inputs import cash_flow_history, collect_inputs, evaluate
 
 
@@ -52,3 +54,16 @@ def compute(ticker: str, day: date, beta: float | None, ratio: float | None):
 def cash_history(ticker: str, day: date, path: str) -> list[dict]:
     """Free Cashflow (letzte 12 Monate) zu jedem Quartalsende der letzten 10 Jahre vor dem Stichtag."""
     return cash_flow_history(database(), ticker, as_stichtag(day), path)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def peers_of(sector: str, day: date) -> list[dict]:
+    """Kennzahlen aller Peers – zwischengespeichert, weil dafür jedes Unternehmen einzeln geladen wird.
+    Liegt hier, weil Investment-Check und Branche sie brauchen."""
+    return peer_metrics(database(), sector, as_stichtag(day))
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def years_of(ticker: str, day: date, financial: bool) -> list[dict]:
+    """Kennzahlen je Geschäftsjahr (die letzten 10 am Stichtag bekannten) plus TTM für den Investment-Check."""
+    return yearly_figures(database(), ticker, as_stichtag(day), financial)

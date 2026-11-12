@@ -1,14 +1,14 @@
-"""Seite „Bewertung“: DCF als Geschichte in sechs Schritten – vom Cashflow heute zum Wert je Aktie."""
+"""Seite „Herleitung“: Wie entsteht der faire Wert? DCF in fünf Schritten – vom Cashflow heute zum Wert je Aktie.
+
+Unternehmen und Stichtag werden auf der Seite „Investment-Check“ gewählt (session_state.request)."""
 
 from dataclasses import asdict
-from datetime import date, datetime, timezone
 
 import pandas as pd
 import streamlit as st
 
 from app.domain.valuation import ValuationError
 from app.pipeline.inputs import evaluate, sensitivity
-from app.pipeline.run import save_valuation
 from app.views import charts
 from app.views.charts import MIO, de
 from app.views.state import cash_history, company_list, compute, require_database
@@ -51,31 +51,15 @@ def fmt(name: str, value) -> str:
     return de(value, 2)
 
 
-# --------------------------------------------------------------------------- Eingaben
+# --------------------------------------------------------------------------- Auftrag von der Startseite
 
-st.title("DCF-Bewertung nach Damodaran")
-db = require_database()
+st.title("Wie entsteht der faire Wert?")
+require_database()
 companies = {c["ticker"]: c for c in company_list()}
-with st.sidebar:
-    ticker = st.selectbox("Unternehmen", list(companies),
-                          format_func=lambda t: f"{t} – {companies[t].get('name') or ''}",
-                          index=list(companies).index("AAPL") if "AAPL" in companies else 0)
-    day = st.date_input("Stichtag", value=date(2024, 10, 16), format="DD.MM.YYYY")
-    with st.expander("Annahmen anpassen"):
-        use_beta = st.checkbox("Beta vorgeben")
-        beta = st.number_input("Beta", value=1.0, step=0.01, format="%.3f", disabled=not use_beta)
-        use_ratio = st.checkbox("FK-Quote der stabilen Phase vorgeben")
-        ratio = st.number_input("FK-Quote (%)", value=10.0, step=0.1, disabled=not use_ratio)
-    save = st.checkbox("Ergebnis speichern", value=True)
-    if st.button("Bewerten", type="primary", width="stretch"):
-        # Auftrag merken: Bei jeder späteren Eingabe (Regler, Umschalter) läuft das Skript neu,
-        # die Bewertung soll dann aber stehen bleiben.
-        st.session_state.request = dict(ticker=ticker, day=day, beta=beta if use_beta else None,
-                                        ratio=ratio / 100 if use_ratio else None, save=save, saved=False)
-
 request = st.session_state.get("request")
 if request is None:
-    st.info("Unternehmen und Stichtag wählen, dann **Bewerten** klicken.")
+    st.info("Zuerst auf der Seite **Investment-Check** ein Unternehmen und einen Stichtag wählen und "
+            "**Bewerten** klicken.")
     st.stop()
 
 try:
@@ -85,11 +69,6 @@ except ValuationError as exc:
     st.error(f"Bewertung nicht möglich: {exc}")
     st.stop()
 
-if request["save"] and not request["saved"]:      # nur einmal je Klick speichern, nicht bei jedem Neuladen
-    stichtag = datetime(request["day"].year, request["day"].month, request["day"].day, tzinfo=timezone.utc)
-    request["run_id"] = save_valuation(db, stichtag, collected, v, datetime.now(timezone.utc))
-    request["saved"] = True
-
 x, c, src = collected.inputs, v.computed, collected.sources
 company = companies.get(v.ticker, {})
 fcff = v.path == "FCFF"
@@ -97,54 +76,31 @@ discount = c["wacc"] if fcff else c["cost_of_equity"]
 discount_name = "WACC" if fcff else "Eigenkapitalkosten"
 plotly_config = {"displaylogo": False}
 start_year = request["day"].year          # Jahr 1 der Projektion = Stichtagsjahr + 1
-grid = sensitivity(collected, v)          # 5 × 5 Tabelle: für Wertband (1) und Sensitivität (6)
+grid = sensitivity(collected, v)          # 5 × 5 Tabelle für die Sensitivität (5)
+t_rows = charts.tornado_rows(grid, v, discount_name)
 
 # --------------------------------------------------------------------------- Kopfbereich
 
-left, right = st.columns([3, 1])
-left.subheader(f"{company.get('name') or v.ticker} ({v.ticker}) zum {request['day']:%d.%m.%Y}")
-left.caption(f"{company.get('sector') or 'Sektor unbekannt'} · Typ {v.company_type} · {v.path}-Pfad · "
-             f"Basisjahr {src.get('base_period')} · {src.get('price')}")
-right.badge(v.investment_signal, color="green" if v.difference_percent >= 0 else "red")
+st.subheader(f"{company.get('name') or v.ticker} ({v.ticker}) zum {request['day']:%d.%m.%Y}")
+st.caption(f"{company.get('sector') or 'Sektor unbekannt'} · Typ {v.company_type} · {v.path}-Pfad · "
+           f"Basisjahr {src.get('base_period')} · {src.get('price')}")
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Fairer Wert je Aktie", f"{de(v.intrinsic_value, 2)} $", border=True,
+          help="Wert des Eigenkapitals geteilt durch die verwässerte Aktienanzahl.")
+m2.metric("Kurs am Stichtag", f"{de(v.market_price, 2)} $", border=True)
+m3.metric("Abweichung", charts.signed(v.difference_percent), border=True,
+          delta="unterbewertet" if v.difference_percent >= 0 else "überbewertet",
+          delta_color="normal" if v.difference_percent >= 0 else "inverse", delta_arrow="off",
+          help="(fairer Wert − Kurs) ÷ Kurs. Positiv = Aktie ist nach dem Modell mehr wert, als sie kostet.")
+m4.metric(discount_name, pct(discount), border=True, delta=f"Beta {de(x.beta, 2)}", delta_color="off",
+          delta_arrow="off", help="Damit werden die künftigen Cashflows auf heute abgezinst.")
 for note in v.notes:
     st.caption(f"Hinweis: {note}")
 
-# --------------------------------------------------------------------------- 1 Auf einen Blick
-
-t_rows = charts.tornado_rows(grid, v, discount_name)      # auch für die Spanne im Wertband gebraucht
-low = min([v.intrinsic_value] + [r[2] for r in t_rows])
-high = max([v.intrinsic_value] + [r[1] for r in t_rows])
-with st.container(border=True):
-    st.subheader("1 · Auf einen Blick")
-    st.caption("Fairer Wert, Börsenkurs und die Einstufung nach WI Tab. 6.3 auf einer Achse.")
-    if v.intrinsic_value <= 0:
-        st.warning("Der faire Wert ist nicht positiv – ein Vergleich mit dem Kurs ist nicht sinnvoll.")
-    else:
-        deviation = v.difference_percent              # (fairer Wert − Kurs) ÷ Kurs, überall in der App gleich
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Fairer Wert je Aktie", f"{de(v.intrinsic_value, 2)} $", border=True,
-                  help="Wert des Eigenkapitals geteilt durch die verwässerte Aktienanzahl.")
-        m2.metric("Kurs am Stichtag", f"{de(v.market_price, 2)} $", border=True)
-        m3.metric("Abweichung", charts.signed(deviation), border=True,
-                  delta="unterbewertet" if deviation >= 0 else "überbewertet",
-                  delta_color="normal" if deviation >= 0 else "inverse", delta_arrow="off",
-                  help="(fairer Wert − Kurs) ÷ Kurs. Positiv = Aktie ist nach dem Modell mehr wert, als sie kostet.")
-        m4.metric(discount_name, pct(discount), border=True, delta=f"Beta {de(x.beta, 2)}", delta_color="off",
-                  delta_arrow="off", help="Damit werden die künftigen Cashflows auf heute abgezinst.")
-        st.plotly_chart(charts.value_band(v, low, high), width="stretch", config=plotly_config)
-        inside = "liegt" if low <= v.market_price <= high else "liegt nicht"
-        say(f"Der faire Wert liegt **{de(abs(deviation) * 100, 1)} % {'über' if deviation >= 0 else 'unter'}** dem "
-            f"Kurs – Einstufung nach WI Tab. 6.3: **{v.investment_signal}**. Ändert man eine Annahme, bewegt sich der "
-            f"Wert zwischen {de(low)} und {de(high)} $; der Kurs {inside} in dieser Spanne.")
-        help_box("Die Achse zeigt Dollar je Aktie. Die Raute ist der faire Wert, der helle Balken die Spanne, wenn "
-                 f"sich {discount_name}, Dauerwachstum oder Cashflow ändern (Abschnitt 6). Die gelbe Linie ist der "
-                 "Kurs. Die Farbzonen sind die Grenzen aus WI Tab. 6.3, vom Kurs aus gerechnet: Liegt der faire Wert "
-                 "mehr als 20 % über dem Kurs, ist er im grünen Bereich (Kaufen), mehr als 20 % darunter im roten.")
-
-# --------------------------------------------------------------------------- 3 Cashflow heute
+# --------------------------------------------------------------------------- 1 Cashflow heute
 
 with st.container(border=True):
-    st.subheader("2 · Wie viel freies Geld erwirtschaftet das Unternehmen heute?")
+    st.subheader("1 · Wie viel freies Geld erwirtschaftet das Unternehmen heute?")
     st.caption(("Vom Umsatz zum Free Cashflow to Firm (FCFF) in den letzten 12 Monaten." if fcff else
                 "Vom Jahresüberschuss zum Free Cashflow to Equity (FCFE) in den letzten 12 Monaten.")
                + " Rote Balken ziehen ab, grüne kommen dazu, blaue sind Zwischenstände. Mit der Maus auf einen "
@@ -160,10 +116,10 @@ with st.container(border=True):
         say(f"Vom Jahresüberschuss von **{mrd(x.net_income)}** fließen **{mrd(c['fcfe'])}** als Dividenden und "
             f"Aktienrückkäufe an die Aktionäre. Der Rest ({mrd(c['equity_reinvestment'])}) bleibt im Unternehmen.")
 
-# --------------------------------------------------------------------------- 4 Nächste 10 Jahre
+# --------------------------------------------------------------------------- 2 Nächste 10 Jahre
 
 with st.container(border=True):
-    st.subheader("3 · Wie entwickelt sich der Cashflow?")
+    st.subheader("2 · Wie entwickelt sich der Cashflow?")
     st.caption("Links echte Werte je Quartal (jeweils die letzten 12 Monate), rechts die Annahme des Modells ab dem "
                "Stichtag. Wachstum und Reinvestitionsquote laufen linear auf die Werte der stabilen Phase zu "
                "(WI Formel 5.1).")
@@ -185,10 +141,10 @@ with st.container(border=True):
         f"geht dadurch von **{mrd(first.cash_flow)}** ({start_year + 1}) auf **{mrd(last.cash_flow)}** "
         f"({start_year + 10}).")
 
-# --------------------------------------------------------------------------- 4 Abzinsen
+# --------------------------------------------------------------------------- 3 Abzinsen
 
 with st.container(border=True):
-    st.subheader("4 · Was ist Geld aus der Zukunft heute wert?")
+    st.subheader("3 · Was ist Geld aus der Zukunft heute wert?")
     st.caption(f"Jeder Balken ist der Cashflow eines Jahres. Dunkel: was er heute wert ist (abgezinst mit "
                f"{pct(discount)} {discount_name}), hell: was das Abzinsen wegnimmt.")
     st.plotly_chart(charts.discount_chart(v, start_year), width="stretch", config=plotly_config)
@@ -197,10 +153,10 @@ with st.container(border=True):
         f"Die zehn Jahre bringen zusammen **{mrd(sum(p.cash_flow for p in v.projection), 0)}**, heute sind das "
         f"**{mrd(v.bridge['pv_cash_flows'], 0)}**.")
 
-# --------------------------------------------------------------------------- 6 Woraus besteht der Wert
+# --------------------------------------------------------------------------- 4 Woraus besteht der Wert
 
 with st.container(border=True):
-    st.subheader("5 · Woraus besteht der Wert – und wem gehört er?")
+    st.subheader("4 · Woraus besteht der Wert – und wem gehört er?")
     st.caption("Von links nach rechts wie ein Geldfluss. Die Breite jedes Bands ist der Betrag – "
                "mit der Maus darüberfahren zeigt den genauen Wert.")
     b, t = v.bridge, v.terminal
@@ -210,14 +166,14 @@ with st.container(border=True):
     say(f"**{pct(t['share_of_value'], 0)}** des Unternehmenswerts kommen aus der Zeit nach {start_year + 10} (Terminal Value). "
         f"{owners} – geteilt durch {de(b['diluted_shares'] / 1e9, 2)} Mrd. Aktien sind das "
         f"**{de(v.intrinsic_value, 2)} $ je Aktie**.")
-    help_box("Links stehen die Quellen des Werts: die zehn Jahre (abgezinst, siehe Abschnitt 4), der Terminal Value "
+    help_box("Links stehen die Quellen des Werts: die zehn Jahre (abgezinst, siehe Abschnitt 3), der Terminal Value "
              "aufgeteilt in „gleichbleibender Cashflow für immer“ und „Zusatzwert durch das Dauerwachstum“, und die "
              "Kasse. Rechts steht, wem der Wert gehört: zuerst den Gläubigern (Schulden), der Rest den Aktionären.")
 
-# --------------------------------------------------------------------------- 7 Sensitivität
+# --------------------------------------------------------------------------- 5 Sensitivität
 
 with st.container(border=True):
-    st.subheader("6 · Wie sicher ist diese Zahl?")
+    st.subheader("5 · Wie sicher ist diese Zahl?")
     st.caption("Oben: Welche Annahme bewegt den Wert am stärksten? Unten: alle Kombinationen aus "
                f"{discount_name} und Dauerwachstum (WI Tab. 9.1).")
     st.plotly_chart(charts.tornado(t_rows, v), width="stretch", config=plotly_config)

@@ -1,16 +1,14 @@
 """Seite „Branche“: das bewertete Unternehmen im Vergleich mit allen S&P-500-Mitgliedern seines Sektors."""
 
 import statistics
-from datetime import date
 
 import pandas as pd
 import streamlit as st
 
 from app.domain.valuation import classify
-from app.pipeline.history import peer_metrics
 from app.views import charts
 from app.views.charts import de
-from app.views.state import as_stichtag, company_list, database, require_database
+from app.views.state import company_list, peers_of, require_database
 
 
 def say(text: str) -> None:
@@ -21,17 +19,11 @@ def pct(x: float | None, digits: int = 1) -> str:
     return "–" if x is None else f"{de(x * 100, digits)} %"
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def peers_of(sector: str, day: date) -> list[dict]:
-    """Kennzahlen aller Peers – zwischengespeichert, weil dafür jedes Unternehmen einzeln geladen wird."""
-    return peer_metrics(database(), sector, as_stichtag(day))
-
-
 require_database()
 st.title("Branche")
 request = st.session_state.get("request")
 if request is None:
-    st.info("Zuerst auf der Seite **Bewertung** ein Unternehmen und einen Stichtag wählen und **Bewerten** klicken.")
+    st.info("Zuerst auf der Seite **Investment-Check** ein Unternehmen und einen Stichtag wählen und **Bewerten** klicken.")
     st.stop()
 
 companies = {c["ticker"]: c for c in company_list()}
@@ -95,7 +87,7 @@ with st.container(border=True):
     if clicked and clicked != focus:
         if st.button(f"Bewertung von {clicked} zum {day:%d.%m.%Y} öffnen →"):
             st.session_state.request = dict(ticker=clicked, day=day, beta=None, ratio=None, save=False, saved=True)
-            st.switch_page("views/valuation.py")
+            st.switch_page("views/check.py")
     with st.expander("So liest du das Diagramm"):
         st.write(f"Jeder Punkt ist ein Unternehmen. Je weiter rechts, desto mehr bleibt von 100 Einheiten "
                  f"{'Eigenkapital als Gewinn' if financial else 'Umsatz als operativer Gewinn'}; je weiter oben, desto "

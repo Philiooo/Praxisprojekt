@@ -105,8 +105,10 @@ with st.container(border=True):
 # --------------------------------------------------------------------------- Vergleichstabelle
 
 with st.container(border=True):
-    st.subheader("Vergleichstabelle")
-    st.caption("Grün = besser als der Median, rot = schlechter (bei der FK-Quote ist weniger besser).")
+    st.subheader("Platz in der Branche")
+    st.caption("Jede Kennzahl auf derselben Skala: Wie viel Prozent der Branche sind schlechter? Rechts = besser, "
+               "Mitte = Median. Bei der FK-Quote ist weniger besser. Darunter die genauen Werte "
+               "(grün = besser als der Median, rot = schlechter).")
     rows = [("x", labels[0], True), ("y", labels[1], True), ("growth", "Wachstum", True)]
     if not financial:
         rows += [("roc", "Kapitalrendite (ROC)", True), ("debt_ratio", "Fremdkapitalquote", False)]
@@ -121,6 +123,7 @@ with st.container(border=True):
             "" if p.get(key) is None or medians[key] is None else
             f"color: {charts.COLORS['plus'] if (p[key] > medians[key]) == high_is_good else charts.COLORS['minus']}"
             for key, _, high_is_good in rows]
+    st.plotly_chart(charts.peer_position(shown, columns, rows), width="stretch", config={"displaylogo": False})
     frame = pd.DataFrame(table)[["Kennzahl"] + columns + ["Median"]]
     style = pd.DataFrame(colors)[frame.columns]
     st.dataframe(frame.style.apply(lambda _: style, axis=None), hide_index=True, width="stretch")

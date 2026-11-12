@@ -130,7 +130,8 @@ with st.container(border=True):
     say(f"In **{above} von {len(rows)}** Quartalen lag der Kurs **über** dem fairen Wert. "
         f"Der faire Wert schwankte zwischen **{de(min(r['fair_value'] for r in rows), 2)} $** und "
         f"**{de(max(r['fair_value'] for r in rows), 2)} $**. {events}")
-    help_box("Zwei Linien: Gelb ist der Aktienkurs, Blau der faire Wert je Quartal. Unten zeigen die Balken, wie weit "
+    help_box("Zwei Linien: Gelb ist der Aktienkurs, Blau der faire Wert je Quartal. Weiß umrandet sind der höchste "
+            "Wert und der stärkste Rückgang – der Satz darunter nennt den Grund. Unten zeigen die Balken, wie weit "
             "der faire Wert über (grün = unterbewertet) oder unter (rot = überbewertet) dem Kurs lag. Ampel-Zonen: "
             "Grenzen nach WI Tab. 6.3. Unter der grünen Linie liegt der faire Wert mindestens 20 % über dem Kurs "
             "(„Kaufen“), über der roten Linie mindestens 20 % darunter („Nicht kaufen“), im blauen Band dazwischen "
@@ -172,7 +173,7 @@ if len(points) >= 4:
             f"teuer → fällt) traf in **{right} von {len(points)}** Fällen zu.")
         help_box("Jeder Punkt ist eine frühere Bewertung. Rechts von der Mitte fand das Modell die Aktie günstig "
                  "(fairer Wert über dem Kurs), links teuer. Oben ist der Kurs im Jahr danach gestiegen, unten gefallen. "
-                 "Wäre das Modell ein guter Kauf-Ratgeber, lägen die Punkte rechts oben und links unten.")
+                 "Grün: Die Richtung des Modells stimmte (rechts oben oder links unten), rot: Sie stimmte nicht.")
 
 # --------------------------------------------------------------------------- alle gespeicherten Bewertungen
 

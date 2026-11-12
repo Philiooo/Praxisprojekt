@@ -5,6 +5,8 @@ import streamlit as st
 
 from app.db.schema import (COMPANIES, COMPUTED_INPUTS, DCF_RESULTS, INDEX_CHANGES, MARKET_DATA, PRICES,
                            RAW_DATA, STATEMENTS)
+from app.views import charts
+from app.views.charts import de
 from app.views.state import require_database
 
 COLLECTIONS = [
@@ -43,7 +45,8 @@ require_database()
 if st.button("Daten neu laden"):
     st.cache_data.clear()          # Zwischenspeicher leeren, z. B. nach einem neuen Import
 
-st.dataframe(counts(), hide_index=True, width="stretch",
-             column_config={"Dokumente": st.column_config.NumberColumn(format="localized")})
+table = counts()
+table["Dokumente"] = table["Dokumente"].map(de)          # deutsches Zahlenformat (1.234 statt 1,234)
+st.dataframe(table, hide_index=True, width="stretch")
 st.subheader("Unternehmen je Sektor")
-st.bar_chart(sectors().set_index("Sektor"), horizontal=True)
+st.plotly_chart(charts.sector_counts(sectors()), width="stretch", config={"displaylogo": False})

@@ -5,10 +5,12 @@ import streamlit as st
 
 from app.db.repository import get_all_quarters
 from app.domain.fiscal_year import all_fiscal_years
+from app.views import charts
+from app.views.charts import de
 from app.views.state import company_list, require_database
 
 FCF = "Free Cashflow laut FMP (OCF − CapEx)"     # nicht der FCFF der Bewertung
-SHORT = {FCF: "Free CF (FMP)"}                   # kürzere Namen für die Kacheln oben
+SHORT = {FCF: "Free CF (FMP)", "Investitionen in Sachanlagen (CapEx)": "CapEx"}   # kürzere Namen für die Kacheln
 
 # Anzeigename -> mögliche FMP-Feldnamen (ältere und neuere FMP-Dateien benennen manche Felder anders)
 LINES = {
@@ -74,14 +76,17 @@ for col, line in zip(cols, ["Operativer Cashflow", "Investitionen in Sachanlagen
     if previous is not None and pd.notna(previous[line]) and previous[line]:
         delta = f"{(value / previous[line] - 1):+.1%}".replace(".", ",")
     col.metric(f"{SHORT.get(line, line)} {shown.columns[-1]}",
-               "–" if pd.isna(value) else f"{value:,.0f} Mio.".replace(",", "."),
-               delta, delta_color="off" if line.startswith("Investitionen") else "normal")   # mehr CapEx: weder gut noch schlecht
+               "–" if pd.isna(value) else f"{de(value / 1e3, 1)} Mrd. $", delta, border=True,
+               delta_color="off" if line.startswith("Investitionen") else "normal")   # mehr CapEx: weder gut noch schlecht
 
 # --- Diagramm und Tabelle
-st.subheader("Cashflow-Bereiche und Free Cashflow laut FMP (Mio. USD)")
-st.bar_chart(shown.loc[AREAS + [FCF]].T, stack=False)
+st.subheader("Woher kommt das Geld, wohin fließt es?")
+st.caption("Zufluss nach oben, Abfluss nach unten. Die drei Bereiche zusammen ergeben die Veränderung der "
+           "Liquidität (gelbe Linie).")
+st.plotly_chart(charts.cashflow_areas(shown, AREAS, "Veränderung der Liquidität"), width="stretch",
+                config={"displaylogo": False})
 st.subheader("Kapitalflussrechnung (Mio. USD)")
-st.dataframe(shown.style.format("{:,.0f}", na_rep="–"), width="stretch")
+st.dataframe(shown.style.format(lambda v: de(v), na_rep="–"), width="stretch")
 st.download_button("Als CSV herunterladen", shown.to_csv(sep=";", decimal=",").encode("utf-8-sig"),
                    file_name=f"{ticker}_cashflow.csv", mime="text/csv")
 st.caption("Geschäftsjahr = Summe der vier Quartale (FMP-Quartalsberichte). „Free Cashflow laut FMP“ = operativer "

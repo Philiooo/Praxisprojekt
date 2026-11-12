@@ -44,9 +44,7 @@ def style(fig: go.Figure, height: int = 340, **layout) -> go.Figure:
 def year_labels(v: Valuation, start_year: int) -> list[str]:
     """Projektionsjahre als Kalenderjahre: Jahr 1 = Stichtagsjahr + 1."""
     return [str(start_year + p.year) for p in v.projection]
-
-
-# --------------------------------------------------------------------------- Schritt 1
+# --------------------------------------------------------------------------- Schritt 2
 
 
 def base_year_steps(v: Valuation, x) -> list[dict]:
@@ -86,49 +84,46 @@ def base_year_steps(v: Valuation, x) -> list[dict]:
 
 
 def base_year_waterfall(steps: list[dict]) -> go.Figure:
+    """Wasserfall in Mrd. $; Erklärung und Formel jeder Position stehen im Tooltip."""
     fig = go.Figure(go.Waterfall(
-        x=[s["name"].replace(" ", "<br>", 1) for s in steps],
-        y=[s["value"] / MIO if s["kind"] != "total" else 0 for s in steps],
+        x=[s["name"].replace(" ", "<br>").replace("Netto-", "Netto-<br>") for s in steps],
+        y=[s["value"] / 1e9 if s["kind"] != "total" else 0 for s in steps],
         measure=[s["kind"] for s in steps],
-        text=[("+" if s["value"] > 0 else "−") * (s["kind"] == "relative") + f"{de(abs(s['value']) / 1e9, 1)} Mrd."
-            for s in steps], textposition="outside",
+        text=[("+" if s["value"] > 0 else "−") * (s["kind"] == "relative") + f"{de(abs(s['value']) / 1e9, 1)}"
+              for s in steps], textposition="outside",
+        customdata=[[s["text"], s["formula"]] for s in steps],
         increasing=dict(marker_color=COLORS["plus"]), decreasing=dict(marker_color=COLORS["minus"]),
         totals=dict(marker_color=COLORS["cashflow"]), connector=dict(line=dict(color="#5F7FA6", width=1, dash="dot")),
-        hovertemplate="%{x}: %{y:,.0f} Mio. $<extra></extra>",
+        hovertemplate="<b>%{x}</b><br>%{customdata[0]}<br><i>%{customdata[1]}</i><extra></extra>",
     ))
-    top = max(s["value"] for s in steps) / MIO
-    return style(fig, 360, yaxis=dict(title="Mio. $", range=[0, top * 1.15]), xaxis=dict(tickangle=0),
-                 showlegend=False)
+    top = max(s["value"] for s in steps) / 1e9
+    return style(fig, 380, yaxis=dict(title="Mrd. $", range=[0, top * 1.15]), xaxis=dict(tickangle=0),
+                 showlegend=False, margin=dict(l=10, r=10, t=30, b=10))
 
 
-# --------------------------------------------------------------------------- Schritt 2 und 3
-
-
-def projection_chart(v: Valuation, show: str, start_year: int) -> go.Figure:
-    """show = 'cash_flow' (FCFF/FCFE) oder 'base' (Umsatz bzw. Jahresüberschuss)."""
-    years = year_labels(v, start_year)
-    fig = go.Figure()
-    fig.add_bar(x=years, y=[getattr(p, show) / MIO for p in v.projection], name="Cashflow" if show == "cash_flow"
-                else ("Umsatz" if v.path == "FCFF" else "Jahresüberschuss"),
-                marker_color=COLORS["cashflow"], hovertemplate="%{x}<br>%{y:,.0f} Mio. $<extra></extra>")
-    fig.add_scatter(x=years, y=[p.reinvestment_rate * 100 for p in v.projection], name="Reinvestitionsquote",
-                    yaxis="y2", mode="lines+markers", line=dict(color=COLORS["terminal"], width=2),
-                    hovertemplate="Reinvestitionsquote %{y:.1f} %<extra></extra>")
-    return style(fig, 330, xaxis=dict(type="category"), yaxis=dict(title="Mio. $", rangemode="tozero"),
-                 yaxis2=dict(overlaying="y", side="right", ticksuffix=" %", tickformat=".0f", showgrid=False))
+# --------------------------------------------------------------------------- Schritt 3 und 4
 
 
 def discount_chart(v: Valuation, start_year: int) -> go.Figure:
+    """Ein Balken je Jahr = Cashflow des Jahres. Dunkel: was er heute wert ist, hell: was das Abzinsen wegnimmt."""
     years = year_labels(v, start_year)
     fig = go.Figure()
-    fig.add_bar(x=years, y=[p.cash_flow / MIO for p in v.projection], name="Cashflow im Jahr",
-                marker_color=COLORS["cashflow"], hovertemplate="Cashflow %{y:,.0f} Mio. $<extra></extra>")
-    fig.add_bar(x=years, y=[p.present_value / MIO for p in v.projection], name="Wert heute",
-                marker_color=COLORS["present"], hovertemplate="Wert heute %{y:,.0f} Mio. $<extra></extra>")
-    return style(fig, 320, barmode="group", xaxis=dict(type="category"), yaxis=dict(title="Mio. $"))
+    fig.add_bar(x=years, y=[p.present_value / 1e9 for p in v.projection], name="Wert heute",
+                marker_color=COLORS["present"], text=[f"{de(p.present_value / p.cash_flow * 100)} %" for p in v.projection],
+                textposition="inside", insidetextanchor="start",
+                hovertemplate="%{x}: heute %{y:,.1f} Mrd. $<extra></extra>")
+    fig.add_bar(x=years, y=[(p.cash_flow - p.present_value) / 1e9 for p in v.projection], name="Verlust durch Abzinsen",
+                marker_color="rgba(133,183,235,0.25)", marker_line=dict(color=COLORS["cashflow"], width=1),
+                hovertemplate="%{x}: −%{y:,.1f} Mrd. $ durch Abzinsen<extra></extra>")
+    fig.add_scatter(x=years, y=[p.cash_flow / 1e9 for p in v.projection], mode="text", showlegend=False,
+                    text=[de(p.cash_flow / 1e9, 1) for p in v.projection], textposition="top center",
+                    hoverinfo="skip")
+    top = max(p.cash_flow for p in v.projection) / 1e9
+    return style(fig, 360, barmode="stack", xaxis=dict(type="category"),
+                 yaxis=dict(title="Mrd. $", range=[0, top * 1.15]))
 
 
-# --------------------------------------------------------------------------- Schritt 4
+# --------------------------------------------------------------------------- Schritt 7
 
 
 def above_risk_free(grid: dict, risk_free: float) -> list[bool]:
@@ -170,56 +165,35 @@ def signed(x: float, digits: int = 1) -> str:
     return f"{'+' if x >= 0 else '−'}{de(abs(x) * 100, digits)} %"
 
 
-def gauge(v: Valuation) -> go.Figure:
-    """Tacho: Abweichung des fairen Werts vom Kurs (WI-Definition, Tab. 6.3). Rechts/grün = unterbewertet."""
-    deviation = v.difference_percent * 100
-    needle = max(-49.5, min(49.5, deviation))        # Zeiger bleibt auch bei extremen Werten auf der Skala
-    limit = SIGNAL_THRESHOLD * 100
-    fig = go.Figure(go.Indicator(
-        mode="gauge", value=needle, title=dict(text="Fairer Wert gegenüber Kurs", font=dict(size=15)),
-        gauge=dict(axis=dict(range=[-50, 50], ticksuffix=" %", tickvals=[-40, -limit, 0, limit, 40]),
-                   bar=dict(color="rgba(0,0,0,0)", thickness=0), bgcolor="rgba(0,0,0,0)", borderwidth=0,
-                   threshold=dict(line=dict(color="white", width=6), thickness=1, value=needle),
-                   steps=[dict(range=[-50, -limit], color="#A32D2D"), dict(range=[-limit, 0], color="#A35A5A"),
-                          dict(range=[0, limit], color="#5A8A2E"), dict(range=[limit, 50], color="#3B6D11")])))
-    fig.add_annotation(x=0.5, y=0.1, xref="paper", yref="paper", showarrow=False,
-                       text=f"<b>{signed(v.difference_percent)}</b>", font=dict(size=40))
-    fig.add_annotation(x=0.5, y=-0.08, xref="paper", yref="paper", yanchor="top", showarrow=False,
-                       text=v.investment_signal)
-    for x, anchor, text in [(0, "left", "deutlich<br>überbewertet"), (1, "right", "deutlich<br>unterbewertet")]:
-        fig.add_annotation(x=x, y=-0.08, xref="paper", yref="paper", xanchor=anchor, yanchor="top", showarrow=False,
-                           text=text, font=dict(color="#8FA8C8", size=12))
-    return style(fig, 330, margin=dict(l=20, r=20, t=50, b=60))
-
-
-def scenario_rows(grid: dict, discount_name: str) -> list[tuple[str, float, str]]:
-    """Fünf Szenarien aus der Sensitivitätstabelle (Mitte = Basisfall, je ein Schritt in eine Richtung)."""
-    val = grid["values"]
-    rows = [(f"{discount_name} −1 %-Punkt", val[1][2], ""), ("Dauerwachstum +0,5 %-Punkt", val[2][3], ""),
-            ("Basis (Modell)", val[2][2], ""), ("Dauerwachstum −0,5 %-Punkt", val[2][1], ""),
-            (f"{discount_name} +1 %-Punkt", val[3][2], "")]
-    return [r for r in rows if r[1] is not None]
-
-
-def scenarios(rows: list[tuple[str, float, str]], price: float) -> go.Figure:
+def value_band(v: Valuation, low: float, high: float) -> go.Figure:
+    """Grafik 1: Wert, Kurs, Abstand, Unsicherheit und Einstufung auf einer Dollar-Achse.
+    Farbzonen nach WI Tab. 6.3 – in Dollar umgerechnet: Fairer Wert unter Kurs × 0,8 = Nicht kaufen,
+    über Kurs × 1,2 = Kaufen, dazwischen Beobachten/Halten. Balken = Spanne aus der Sensitivität (Tornado)."""
+    price, fair = v.market_price, v.intrinsic_value
+    sell, buy = price * (1 - SIGNAL_THRESHOLD), price * (1 + SIGNAL_THRESHOLD)
+    right = max(buy * 1.25, high * 1.1)
     fig = go.Figure()
-    for name, value, why in rows:
-        change = value / price - 1
-        color = COLORS["plus"] if change >= 0 else COLORS["minus"]
-        fig.add_scatter(x=[price, value], y=[name, name], mode="lines", line=dict(color=color, width=6),
-                        hoverinfo="skip", showlegend=False)
-        fig.add_scatter(x=[value], y=[name], mode="markers+text", showlegend=False,
-                        marker=dict(size=16, color=color, symbol="diamond" if name.startswith("Basis") else "circle"),
-                        text=[f"  {de(value)} $ ({signed(change, 0)})  "],
-                        textposition="middle right" if change >= 0 else "middle left",
-                        hovertemplate=f"{name}: {de(value, 2)} $<extra></extra>")
-    lo, hi = min([price] + [r[1] for r in rows]), max([price] + [r[1] for r in rows])
-    fig.add_vline(x=price, line=dict(color=COLORS["highlight"], dash="dash", width=2))
-    fig.add_annotation(x=price, y=1.08, yref="paper", showarrow=False, text=f"Kurs heute {de(price, 2)} $",
-                       font=dict(color=COLORS["highlight"]))
-    return style(fig, 340, xaxis=dict(range=[lo - (hi - lo) * 0.9 - 1, hi + (hi - lo) * 0.9 + 1], ticksuffix=" $",
-                                      title="Fairer Wert je Aktie"),
-                 yaxis=dict(categoryorder="array", categoryarray=[r[0] for r in reversed(rows)]))
+    for x0, x1, color, label in [(0, sell, "rgba(163,45,45,0.45)", "Nicht kaufen"),
+                                 (sell, buy, "rgba(143,168,200,0.15)", "Beobachten / Halten"),
+                                 (buy, right, "rgba(59,109,17,0.55)", "Kaufen")]:
+        fig.add_shape(type="rect", x0=x0, x1=x1, y0=0, y1=1, yref="paper", fillcolor=color, line=dict(width=0),
+                      layer="below")
+        fig.add_annotation(x=(x0 + x1) / 2, y=1, yref="paper", yanchor="bottom", showarrow=False, text=label,
+                           font=dict(color="#8FA8C8", size=12))
+    fig.add_scatter(x=[low, high], y=[0, 0], mode="lines", line=dict(color=COLORS["cashflow"], width=14),
+                    hovertemplate=f"Spanne bei geänderten Annahmen: {de(low)}–{de(high)} $<extra></extra>",
+                    showlegend=False)
+    fig.add_scatter(x=[fair], y=[0], mode="markers+text", marker=dict(symbol="diamond", size=22, color="white",
+                    line=dict(color=COLORS["present"], width=2)), text=[f"<b>Fairer Wert {de(fair, 2)} $</b>"],
+                    textposition="bottom center", showlegend=False, hoverinfo="skip")
+    fig.add_vline(x=price, line=dict(color=COLORS["highlight"], width=3))
+    fig.add_annotation(x=price, y=0.92, yref="paper", showarrow=False, xanchor="left", xshift=6,
+                       text=f"<b>Kurs {de(price, 2)} $</b>", font=dict(color=COLORS["highlight"]))
+    fig.add_annotation(x=(low + high) / 2, y=0, ax=0, ay=-34, showarrow=False, yshift=22,
+                       text=f"Spanne {de(low)}–{de(high)} $", font=dict(color=COLORS["cashflow"], size=12))
+    return style(fig, 230, margin=dict(l=10, r=10, t=30, b=10),
+                 xaxis=dict(range=[0, right], ticksuffix=" $", showgrid=False, zeroline=False),
+                 yaxis=dict(visible=False, range=[-1, 1]))
 
 
 def sankey_positions(columns: list[int], links: list[tuple]) -> tuple[list[float], list[float]]:
@@ -248,11 +222,11 @@ def sankey_positions(columns: list[int], links: list[tuple]) -> tuple[list[float
     return x_pos, y_pos
 
 
-def value_sankey(v: Valuation, x, start_year: int) -> go.Figure:
-    """Geldfluss in 4 Stufen: woher genau → drei Quellen → Gesamtwert → wem gehört er."""
+def value_sankey(v: Valuation, start_year: int) -> go.Figure:
+    """Geldfluss in 3 Stufen: vier Quellen → Gesamtwert → wem gehört er (FCFE: Quellen → Aktionäre)."""
     b, t = v.bridge, v.terminal
     bn = lambda value: f"{de(value / 1e9, 1)} Mrd. $"
-    labels, colors, links, columns = [], [], [], []      # columns: Spalte jedes Knotens (0 = ganz links)
+    labels, colors, links, columns = [], [], [], []
 
     def node(label, color, column):
         labels.append(label)
@@ -264,51 +238,41 @@ def value_sankey(v: Valuation, x, start_year: int) -> go.Figure:
         links.append((source, target, value / 1e9, color))
 
     blue, lilac, green = "rgba(55,138,221,0.35)", "rgba(175,169,236,0.35)", "rgba(151,196,89,0.35)"
-    # Stufe 2: die drei Quellen
-    years_node = node(f"Cashflows {start_year + 1}–{start_year + 10}<br>{bn(b['pv_cash_flows'])}", COLORS["present"], 1)
-    tv_node = node(f"Terminal Value<br>{bn(b['pv_terminal'])}", COLORS["terminal"], 1)
-    # Stufe 1: woher genau
-    for p in v.projection:
-        link(node(f"{start_year + p.year}: {bn(p.present_value)}", COLORS["present"], 0), years_node, p.present_value, blue)
+    final = 2 if v.path == "FCFF" else 1
+    owners = (f"Aktionäre {bn(b['equity_value'])}<br>÷ {de(b['diluted_shares'] / 1e9, 2)} Mrd. Aktien = "
+              f"<b>{de(v.intrinsic_value, 2)} $ je Aktie</b>")
+    target = node(f"Unternehmen gesamt<br>{bn(b['enterprise_value'] + b['non_operating_assets'])}",
+                  COLORS["cashflow"], 1) if v.path == "FCFF" else node(owners, COLORS["highlight"], 1)
+    link(node(f"Cashflows {start_year + 1}–{start_year + 10}<br>{bn(b['pv_cash_flows'])}", COLORS["present"], 0),
+         target, b["pv_cash_flows"], blue)
     no_growth = terminal_value_without_growth(v)        # ewige Rente ohne Wachstum und ohne Reinvestition
     if 0 < no_growth < t["present_value"]:
-        link(node(f"Cashflow ab {start_year + 11} ohne Wachstum<br>{bn(no_growth)}", COLORS["terminal"], 0),
-             tv_node, no_growth, lilac)
-        link(node(f"Zusatzwert durch {de(t['growth'] * 100, 2)} % Dauerwachstum<br>{bn(t['present_value'] - no_growth)}",
-                  "#CECBF6", 0), tv_node, t["present_value"] - no_growth, lilac)
-    owners = (f"Aktionäre: {bn(b['equity_value'])}<br>÷ {de(b['diluted_shares'] / 1e9, 2)} Mrd. Aktien = "
-              f"<b>{de(v.intrinsic_value, 2)} $ je Aktie</b>")
+        link(node(f"Terminal Value ohne Wachstum<br>{bn(no_growth)}", COLORS["terminal"], 0), target, no_growth, lilac)
+        link(node(f"Zusatzwert durch {de(t['growth'] * 100, 2)} % Wachstum<br>{bn(t['present_value'] - no_growth)}",
+                  "#CECBF6", 0), target, t["present_value"] - no_growth, lilac)
+    else:
+        link(node(f"Terminal Value<br>{bn(t['present_value'])}", COLORS["terminal"], 0), target, t["present_value"], lilac)
     if v.path == "FCFF":
-        cash_node = node(f"Kasse & Wertpapiere<br>{bn(b['non_operating_assets'])}", COLORS["plus"], 1)
-        for name, value in [("Bargeld", x.cash), ("Kurzfristige Wertpapiere", x.short_term_investments),
-                            ("Langfristige Wertpapiere", x.long_term_investments)]:
-            if value > 0:
-                link(node(f"{name}: {bn(value)}", COLORS["plus"], 0), cash_node, value, green)
-        total = node(f"Unternehmen gesamt<br>{bn(b['enterprise_value'] + b['non_operating_assets'])}", COLORS["cashflow"], 2)
-        link(years_node, total, b["pv_cash_flows"], blue)
-        link(tv_node, total, b["pv_terminal"], lilac)
-        link(cash_node, total, b["non_operating_assets"], green)
-        link(total, node(owners, COLORS["highlight"], 3), b["equity_value"], "rgba(250,199,117,0.3)")
+        if b["non_operating_assets"] > 0:
+            link(node(f"Kasse & Wertpapiere<br>{bn(b['non_operating_assets'])}", COLORS["plus"], 0), target,
+                 b["non_operating_assets"], green)
+        link(target, node(owners, COLORS["highlight"], final), b["equity_value"], "rgba(250,199,117,0.3)")
         if b["debt"] > 0:
-            link(total, node(f"Schulden<br>{bn(b['debt'])}", COLORS["minus"], 3), b["debt"], "rgba(240,149,149,0.4)")
-    else:                                   # FCFE: die Abzinsung ergibt direkt den Wert für die Aktionäre
-        holders = node(owners, COLORS["highlight"], 2)
-        link(years_node, holders, b["pv_cash_flows"], blue)
-        link(tv_node, holders, b["pv_terminal"], lilac)
+            link(target, node(f"Schulden<br>{bn(b['debt'])}", COLORS["minus"], final), b["debt"], "rgba(240,149,149,0.4)")
     src, tgt, val, col = zip(*links)
     x_pos, y_pos = sankey_positions(columns, links)
     fig = go.Figure(go.Sankey(
         arrangement="fixed", valueformat=",.1f", valuesuffix=" Mrd. $",
-        node=dict(label=labels, color=colors, pad=12, thickness=18, line=dict(width=0), x=x_pos, y=y_pos),
+        node=dict(label=labels, color=colors, pad=18, thickness=18, line=dict(width=0), x=x_pos, y=y_pos),
         link=dict(source=src, target=tgt, value=val, color=col)))
-    heads = ["Woher genau?", "Die Quellen", "Gesamtwert", "Wem gehört er?"] if v.path == "FCFF" else \
-            ["Woher genau?", "Die Quellen", "Wem gehört er?"]
+    heads = ["Woher kommt der Wert?", "Gesamtwert", "Wem gehört er?"] if v.path == "FCFF" else \
+            ["Woher kommt der Wert?", "Wem gehört er?"]
     for i, text in enumerate(heads):
         pos = i / (len(heads) - 1)
-        fig.add_annotation(x=pos, y=1.06, xref="paper", yref="paper", showarrow=False, text=f"<b>{text}</b>",
+        fig.add_annotation(x=pos, y=1.08, xref="paper", yref="paper", showarrow=False, text=f"<b>{text}</b>",
                            xanchor="left" if pos == 0 else ("right" if pos == 1 else "center"),
                            font=dict(color=COLORS["cashflow"], size=14))
-    return style(fig, 760, margin=dict(l=10, r=10, t=45, b=10))
+    return style(fig, 460, margin=dict(l=10, r=10, t=45, b=10))
 
 
 def tornado_rows(grid: dict, v: Valuation, discount_name: str) -> list[tuple[str, float, float]]:
@@ -393,11 +357,13 @@ def history_lines(rows: list[dict], prices: list[dict], notes: list[tuple[int, s
                 marker_color=[COLORS["plus"] if d >= 0 else COLORS["minus"] for d in deviations], showlegend=False,
                 customdata=list(range(len(rows))), hovertemplate="%{x|%d.%m.%Y}: Wert %{y:+.0f} % ggü. Kurs<extra></extra>",
                 row=2, col=1)
-    for number, (index, text) in enumerate(notes):
+    for number, (index, text) in enumerate(notes):       # nur markieren, die Erklärung steht im Satz darunter
         r = rows[index]
-        fig.add_annotation(x=r["date"], y=r["fair_value"], text=text, showarrow=True, arrowcolor="#8FA8C8",
-                           ax=-70 if number == 0 else 60, ay=-35 if number == 0 else 45, font=dict(size=12),
-                           bgcolor="rgba(11,22,38,0.85)", row=1, col=1)
+        fig.add_scatter(x=[r["date"]], y=[r["fair_value"]], mode="markers+text", showlegend=False, hoverinfo="skip",
+                        marker=dict(size=18, color="rgba(0,0,0,0)", line=dict(color="white", width=2)),
+                        text=[text.split("<br>")[0].rstrip(":")],
+                        textposition="top center" if number == 0 else "bottom center",
+                        textfont=dict(color="white", size=12), row=1, col=1)
     style(fig, 560, legend=dict(orientation="h", y=1.1), margin=dict(l=10, r=10, t=50, b=10))
     fig.update_xaxes(rangeselector=ZOOM, row=1, col=1)
     fig.update_yaxes(title="$ je Aktie", row=1, col=1)
@@ -432,12 +398,13 @@ def history_zones(rows: list[dict], prices: list[dict]) -> go.Figure:
 def backtest_chart(points: list[dict]) -> go.Figure:
     """Grafik I: Modellurteil am Stichtag (links/rechts) gegen Kursentwicklung im Jahr danach (oben/unten)."""
     fig = go.Figure()
-    fig.add_scatter(x=[p["model"] * 100 for p in points], y=[p["next_year"] * 100 for p in points], mode="markers",
-                    text=[f"{p['date']:%d.%m.%Y}" for p in points], showlegend=False,
-                    marker=dict(size=11, color=[COLORS["plus"] if p["next_year"] > 0 else COLORS["minus"] for p in points],
-                                line=dict(color="white", width=0.5)),
-                    hovertemplate="Stichtag %{text}<br>Modell: Wert %{x:+.0f} % ggü. Kurs<br>"
-                                  "Kurs 1 Jahr später: %{y:+.0f} %<extra></extra>")
+    for hit, name, color in [(True, "Richtung lag richtig", COLORS["plus"]), (False, "Richtung lag falsch", COLORS["minus"])]:
+        group = [p for p in points if ((p["model"] > 0) == (p["next_year"] > 0)) == hit]
+        fig.add_scatter(x=[p["model"] * 100 for p in group], y=[p["next_year"] * 100 for p in group], mode="markers",
+                        text=[f"{p['date']:%d.%m.%Y}" for p in group], name=f"{name} ({len(group)})",
+                        marker=dict(size=11, color=color, line=dict(color="white", width=0.5)),
+                        hovertemplate="Stichtag %{text}<br>Modell: Wert %{x:+.0f} % ggü. Kurs<br>"
+                                      "Kurs 1 Jahr später: %{y:+.0f} %<extra></extra>")
     fig.add_vline(x=0, line=dict(color="#8FA8C8"))
     fig.add_hline(y=0, line=dict(color="#8FA8C8"))
     for x, y, xa, ya, text in [(1, 1, "right", "top", "Modell: günstig · Kurs stieg ✓"),
@@ -446,9 +413,10 @@ def backtest_chart(points: list[dict]) -> go.Figure:
                                (0, 0, "left", "bottom", "Modell: teuer · Kurs fiel ✓")]:
         fig.add_annotation(x=x, y=y, xref="paper", yref="paper", xanchor=xa, yanchor=ya, text=text, showarrow=False,
                            font=dict(color="#8FA8C8", size=12))
-    return style(fig, 420, xaxis=dict(title="Modell am Stichtag: fairer Wert über (+) bzw. unter (−) dem Kurs",
+    return style(fig, 440, xaxis=dict(title="Modell am Stichtag: fairer Wert über (+) bzw. unter (−) dem Kurs",
                                       ticksuffix=" %", zeroline=False),
-                 yaxis=dict(title="Kursänderung im Jahr danach", ticksuffix=" %", zeroline=False))
+                 yaxis=dict(title="Kursänderung im Jahr danach", ticksuffix=" %", zeroline=False),
+                 legend=dict(orientation="h", y=1.12), margin=dict(l=10, r=10, t=50, b=10))
 
 
 # =========================================================================== Seite „Branche“ (H)
@@ -490,3 +458,67 @@ def peer_scatter(peers: list[dict], focus: str, highlight: list[str], labels: tu
     return style(fig, 480, showlegend=False,
                 xaxis=dict(title=labels[0], ticksuffix=" %", range=[(x_lo - pad_x) * 100, (x_hi + pad_x) * 100]),
                 yaxis=dict(title=labels[1], ticksuffix=" %", range=[(y_lo - pad_y) * 100, (y_hi + pad_y) * 100]))
+
+
+def peer_position(peers: list[dict], tickers: list[str], rows: list[tuple[str, str, bool]]) -> go.Figure:
+    """Grafik: Platz in der Branche je Kennzahl als Perzentil (0 = schlechtestes, 100 = bestes Unternehmen).
+    Gleiche Skala für alle Kennzahlen; bei der FK-Quote ist weniger besser, die Richtung wird deshalb gedreht.
+    rows: (Schlüssel, Bezeichnung, höher ist besser)."""
+    fig = go.Figure()
+    labels = [label for _, label, _ in rows]
+    for label in labels:                                  # graue Schiene von 0 bis 100 je Kennzahl
+        fig.add_scatter(x=[0, 100], y=[label, label], mode="lines", hoverinfo="skip",
+                        line=dict(color=COLORS["grid"], width=10), showlegend=False)
+    fig.add_vline(x=50, line=dict(color="#8FA8C8", dash="dash"))
+    fig.add_annotation(x=50, y=1, yref="paper", yanchor="bottom", showarrow=False, text="Median",
+                       font=dict(color="#8FA8C8", size=12))
+    palette = [COLORS["highlight"], COLORS["terminal"], COLORS["plus"], "#5DCAA5", "#ED93B1"]
+    for i, ticker in enumerate(tickers):
+        me = next((p for p in peers if p["ticker"] == ticker), None)
+        if me is None:
+            continue
+        xs, ys, texts = [], [], []
+        for key, label, high_is_good in rows:
+            values = [p[key] for p in peers if p.get(key) is not None]
+            if me.get(key) is None or len(values) < 2:
+                continue
+            below = sum(v < me[key] for v in values) / (len(values) - 1) * 100
+            xs.append(below if high_is_good else 100 - below)
+            ys.append(label)
+            texts.append(f"{de(me[key] * 100, 1)} %")
+        fig.add_scatter(x=xs, y=ys, mode="markers+text", name=ticker, text=texts,
+                        textposition="top center", textfont=dict(color=palette[i % len(palette)], size=11),
+                        marker=dict(size=16 if i == 0 else 12, color=palette[i % len(palette)],
+                                    line=dict(color="white", width=1)),
+                        hovertemplate=f"<b>{ticker}</b> %{{y}}: %{{text}}<br>besser als %{{x:.0f}} % der Branche<extra></extra>")
+    return style(fig, 110 + 60 * len(rows), legend=dict(orientation="h", y=1.22),
+                 xaxis=dict(range=[-3, 103], tickvals=[0, 25, 50, 75, 100], ticksuffix=" %",
+                            title="Besser als … % der Branche (rechts = besser)"),
+                 yaxis=dict(categoryorder="array", categoryarray=list(reversed(labels))),
+                 margin=dict(l=10, r=10, t=70, b=10))
+
+
+def cashflow_areas(table, areas: list[str], change: str) -> go.Figure:
+    """Seite Cashflow Statement: die drei Bereiche gestapelt (Zufluss nach oben, Abfluss nach unten).
+    Ihre Summe ist die Veränderung der Liquidität – als Linie darüber. table in Mio. USD."""
+    years = list(table.columns)
+    colors = {areas[0]: COLORS["present"], areas[1]: COLORS["terminal"], areas[2]: COLORS["minus"]}
+    fig = go.Figure()
+    for area in areas:
+        fig.add_bar(x=years, y=[v / 1e3 for v in table.loc[area]], name=area, marker_color=colors[area],
+                    hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>" + area + "</extra>")
+    fig.add_scatter(x=years, y=[v / 1e3 for v in table.loc[change]], name=change, mode="lines+markers",
+                    line=dict(color=COLORS["highlight"], width=2), marker=dict(size=8),
+                    hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>" + change + "</extra>")
+    return style(fig, 420, barmode="relative", xaxis=dict(type="category"), yaxis=dict(title="Mrd. $"),
+                 legend=dict(orientation="h", y=1.12))
+
+
+def sector_counts(frame) -> go.Figure:
+    """Seite Datenbestand: Unternehmen je Sektor, größter Sektor oben."""
+    frame = frame.sort_values("Unternehmen")
+    fig = go.Figure(go.Bar(x=frame["Unternehmen"], y=frame["Sektor"], orientation="h", marker_color=COLORS["present"],
+                           text=frame["Unternehmen"], textposition="outside",
+                           hovertemplate="%{y}: %{x} Unternehmen<extra></extra>"))
+    return style(fig, 60 + 34 * len(frame), xaxis=dict(title="Unternehmen", showgrid=False),
+                 margin=dict(l=10, r=40, t=10, b=10))

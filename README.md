@@ -1,6 +1,6 @@
 # DCF-Bewertung nach Damodaran für Unternehmen des S&P 500
 
-Praxisprojekt · Technische Hochschule Köln · Philipp Eichner, 11249269, Prof. Johann Schaible, 7.Semester
+Praxisprojekt · Technische Hochschule Köln · Philipp Eichner (Matr.-Nr. 11249269) · Betreuung: Prof. Johann Schaible · 7. Semester
 
 Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit einem
 Discounted-Cashflow-Modell nach Aswath Damodaran bewertet. Sie zeigt den Rechenweg vollständig, rechnet
@@ -206,9 +206,10 @@ Bewertung reproduzierbar.
 | | `{Ticker}_eod_prices.json` | Tagesschlusskurse | Kurs am Stichtag, Beta-Regression |
 | | `{Ticker}_Profile.json` | Stammdaten | Name, Sektor, Ersatz-Beta |
 | | `^GSPC.json` | Tageskurse des S&P 500 | Marktrendite für die Beta-Regression |
-| FRED (Federal Reserve Bank of St. Louis) | `RiskFreeRate_1960-2026.xlsx` | DGS10, täglich | risikoloser Zins |
-| Damodaran Online | `ERP-Excel_1960-2025.xlsx` | implizite Marktrisikoprämie, jährlich | Eigenkapitalkosten |
-| | `ICR_Tabellen_1999-2026.xlsx` | Zinsdeckung → Rating → Aufschlag, jährlich | Fremdkapitalkosten |
+| | `sp_500_constituents_historical_*.json` | Aufnahmen und Entfernungen im S&P 500 | Mitglieder des S&P 500 am Stichtag |
+| FRED (Federal Reserve Bank of St. Louis) | `RiskFreeRate (1960-2026).xlsx` | DGS10, täglich | risikoloser Zins |
+| Damodaran Online | `ERP-Excel (1960-2025).xlsx` | implizite Marktrisikoprämie, jährlich | Eigenkapitalkosten |
+| | `ICR_Tabellen (1999-2026).xlsx` | Zinsdeckung → Rating → Aufschlag, jährlich | Fremdkapitalkosten |
 
 Auszug aus einem Quartalsdokument der GuV (Apple, Quartal bis 29.06.2024, gekürzt; nur die verwendeten Felder):
 
@@ -224,7 +225,7 @@ Auszug aus einem Quartalsdokument der GuV (Apple, Quartal bis 29.06.2024, gekür
 ```
 
 FMP liefert Kapitalflüsse mit Vorzeichen aus Sicht des Unternehmens (Investitionen negativ, Zunahme des
-Working Capital als negativer Zahlungseffekt). Die Anwendung dreht diese Vorzeichen an genau einer Stelle um
+Working Capital als negativer Zahlungseffekt). Die Anwendung dreht diese Vorzeichen in `pipeline/inputs.py` um
 (siehe [4.5](#45-module-im-einzelnen)).
 
 ---
@@ -234,11 +235,12 @@ Working Capital als negativer Zahlungseffekt). Die Anwendung dreht diese Vorzeic
 ### 3.1 Vorgehen
 
 Die Entwicklung erfolgte iterativ. Zuerst entstand die reine Rechenlogik als Python-Modul ohne Datenbank und
-wurde mit den Rechenbeispielen des WI-Projekts (Apple, JPMorgan Chase) auf den Cent abgeglichen. Darauf
-aufbauend folgten Datenimport, Stichtagsabfragen, Speicherung und schließlich die Oberfläche. Nach jeder
+wurde mit den Rechenbeispielen des WI-Projekts (Apple, JPMorgan Chase) bis auf Rundungsdifferenzen (unter 0,1 %) abgeglichen. 
+Darauf aufbauend folgten Datenimport, Stichtagsabfragen, Speicherung und schließlich die Oberfläche. Nach jeder
 Iteration wurden die WI-Werte erneut geprüft. Ein abschließendes Review deckte auf, dass die erste Fassung
 Informationen nach dem Stichtag verwendete; die daraus abgeleiteten Korrekturen sind in
-[3.2](#32-stichtagsprinzip) beschrieben und erhöhten die Modellversion auf 1.1.0.
+[3.2](#32-stichtagsprinzip) beschrieben und erhöhten die Modellversion auf 1.1.0; die genauere Aufteilung 
+des Terminal Value führte zu 1.2.0, die Untergrenze für das Dauerwachstum zu 1.3.0.
 
 ### 3.2 Stichtagsprinzip
 
@@ -272,7 +274,7 @@ flowchart TD
     D1 --> D2["Kapitalkosten: CAPM, synthetisches Rating, WACC"]
     E --> E1["Basisjahr: Jahresüberschuss, Ausschüttung,<br/>Eigenkapitalrendite, FCFE"]
     E1 --> E2["Eigenkapitalkosten: CAPM"]
-    D2 --> F["Startwachstum (max. 15 %)<br/>und stabile Phase"]
+    D2 --> F["Startwachstum (max. 15 %)<br/>und stabile Phase (Dauerwachstum ≥ 0 %)"]
     E2 --> F
     F --> G["10 Jahre Projektion<br/>lineare Konvergenz"]
     G --> H["Terminal Value"]
@@ -317,8 +319,8 @@ Liegen weniger als 36 Monate vor (junge Börsennotierung), weicht die Anwendung 
 kennzeichnet dies im Rechenweg ausdrücklich. Beide Kursreihen sind Kursreihen ohne Dividenden, damit
 Aktien- und Marktrendite gleich gemessen werden.
 
-**Fremdkapitalkosten.** $(r_f + \text{Default Spread}) \cdot (1-t)$. Weist ein Unternehmen keinen Zinsaufwand aus
-(z. B. Apple), wird die beste Ratingklasse angenommen (Ersatzregel aus Kap. 7.2 des WI-Projekts).
+**Fremdkapitalkosten.** $(r_f + \text{Default Spread}) \cdot (1-t)$. Weist ein Unternehmen keinen Zinsaufwand aus, 
+wird die beste Ratingklasse angenommen (Ersatzregel aus Kap. 7.2 des WI-Projekts).
 
 **Kapitalstruktur der stabilen Phase.** Median der Fremdkapitalquote aller Unternehmen desselben Sektors, die
 am Stichtag im S&P 500 waren:
@@ -336,12 +338,14 @@ verwendet.
 historische Umsatzwachstum (FCFE: Gewinnwachstum) des letzten Jahres. Beide Größen stammen aus einem einzigen
 Basisjahr. Im Verlauf zeigte sich, dass ein Jahr mit ungewöhnlich hoher Reinvestition zu Sprüngen im fairen
 Wert führt (Apple 2021: Startwachstum 26,8 %). Das Startwachstum ist deshalb auf **15 %** begrenzt. Diese
-Grenze ist eine Annahme dieser Arbeit und wird bei Anwendung als Hinweis ausgegeben.
+Grenze ist eine Annahme dieser Arbeit und wird bei Anwendung als Hinweis ausgegeben. Fällt das
+Startwachstum negativ aus, wird das Dauerwachstum auf **0 %** angehoben, damit ein Unternehmen im Modell
+nicht bis in alle Ewigkeit schrumpft (`MIN_STABLE_GROWTH`).
 
 **Stabile Phase.** Nach zehn Jahren wächst das Unternehmen mit der Gesamtwirtschaft:
 
 $$
-g_{\text{stabil}} = \min(r_f,\ g_{\text{start}}),
+g_{\text{stabil}} = \max\big(0,\ \min(r_f,\ g_{\text{start}})\big),
 \qquad
 \text{ROC}_{\text{stabil}} = \min(\text{ROC},\ \text{WACC} + 5\,\%),
 \qquad
@@ -476,6 +480,7 @@ dcf/
     │   ├── overview.py       Seite Datenbestand
     │   ├── charts.py         alle Diagramme
     │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
+    └── tests/test_model.py   automatische Tests (18)
 ```
 
 ### 4.3 Datenfluss
@@ -530,7 +535,7 @@ Ergebnis werden getrennt gespeichert und über eine gemeinsame `run_id` verknüp
 
 | Collection | Inhalt | Schlüssel | Schreibweise |
 |---|---|---|---|
-| `statements` | ein Dokument je Unternehmen, Berichtsart und Quartal | `ticker`, `statement_type`, `period_end` | Upsert beim Import |
+| `statements` | ein Dokument je Unternehmen, Berichtsart und Quartal | `ticker`, `statement_type`, `fiscal_year`, `period` | Upsert beim Import |
 | `prices` | ein Dokument je Ticker und Handelstag (inkl. ^GSPC) | `ticker`, `date` | Upsert beim Import |
 | `companies` | Stammdaten aus dem Profil | `ticker` | Upsert beim Import |
 | `market_data` | Zinsreihe (täglich), ERP und ICR-Tabelle (jährlich) | `series`, `date` bzw. `year` | Upsert beim Import |
@@ -637,7 +642,7 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 14 Tests in `app/tests/test_model.py`):
+**Automatische Tests** (`pytest`, 18 Tests in `app/tests/test_model.py`):
 
 | Bereich | Geprüft wird |
 |---|---|
@@ -649,6 +654,9 @@ dem dort dokumentierten Wert verglichen.
 | Stichtagsregel | das Apple-Quartal bis 28.09.2024 gilt am 16.10.2024 als unbekannt |
 | Beta-Regression | bekanntes Beta 1,5 aus konstruierten Kursen exakt wiedergefunden; zu wenige Monate → kein Beta; keine Rendite über eine Monatslücke |
 | Rückblick | Kurs ein Jahr nach dem Stichtag wird korrekt zugeordnet |
+| Dauerwachstum | negatives Startwachstum wird nicht als ewiges Schrumpfen übernommen (Untergrenze 0 %) |
+| Geschäftsjahre | Umsatz wird summiert, Aktienanzahl nicht; fehlendes Quartal wird abgelehnt |
+| Indexmitglieder | Mitgliedschaft vor Aufnahme, dazwischen und nach Entfernung |
 
 Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
 
@@ -753,19 +761,40 @@ Maßnahmen für kurze Antwortzeiten:
 - Seitenübergreifende Daten (Unternehmensliste, Branchenkennzahlen) werden mit `st.cache_data`, die
   Datenbankverbindung mit `st.cache_resource` zwischengespeichert.
 - Der Verlauf rechnet nur Stichtage nach, für die mit der aktuellen Modellversion noch kein Ergebnis vorliegt.
+- Zusammengesetzte Indizes auf `statements (ticker, period_end)` und `prices (ticker, date)` sorgen dafür,
+  dass die Stichtagsabfragen ohne vollständigen Durchlauf der Collection auskommen.
 
 ---
 
 ## 6 Grenzen des Modells
 
-- **Nachträglich korrigierte Zahlen.** FMP liefert die jeweils neueste Fassung eines Berichts. Wurde ein Quartal
-  später berichtigt, verwendet die Anwendung die berichtigte statt der am Stichtag veröffentlichten Zahl.
-- **45-Tage-Regel statt exaktem Veröffentlichungsdatum.** Für Jahresberichte, die erst nach 50 bis 60 Tagen
-  eingereicht werden, kann die Regel im Einzelfall zu früh greifen.
+- **Sprünge im Verlauf durch ein einziges Basisjahr.** Wachstum, Reinvestitionsquote und Steuersatz stammen
+  aus den letzten vier Quartalen. Einzelne Jahre verschieben den fairen Wert deshalb stark:
+
+  | Apple | Fairer Wert | Auslöser |
+  |---|---|---|
+  | 13.11.2018 → 12.02.2019 | 94,9 → 48,4 \$ | Startwachstum 15,0 % → 1,6 % |
+  | 10.08.2021 → 09.11.2021 | 168,1 → 116,7 \$ | Startwachstum 15,0 % → 3,1 % |
+  | 10.05.2022 → 09.08.2022 | 95,8 → 169,2 \$ | Startwachstum 0,9 % → 11,6 % |
+  | 13.08.2024 → 12.11.2024 | 115,6 → 80,2 \$ | Steuersatz 15,7 % → 24,1 % (einmalige Steuernachzahlung) |
+
+  Ist das fundamentale Wachstum nicht positiv, greift das historische Umsatzwachstum, auch wenn kaum
+  reinvestiert wird (Apple 2018: 10–15 % Wachstum bei negativer Reinvestitionsquote). Das entspricht dem
+  WI-Konzept, ist aber in sich nicht stimmig. Die Obergrenze von 15 % und die Untergrenze von 0 % für das
+  Dauerwachstum dämpfen nur die Extremfälle. Robuster wären Durchschnitte über drei bis fünf Jahre.
+- **45-Tage-Regel statt Einreichungsdatum.** Auswertung der Rohdaten (40.451 Quartale seit 2015):
+  Quartalsberichte (Q1–Q3) wurden nur in 1,8 % der Fälle später als 45 Tage nach Quartalsende eingereicht,
+  Jahresberichte (Q4) dagegen in 70,6 % (Median 52 Tage). Die Zahlen sind meist schon vorher per
+  Pressemitteilung bekannt; streng genommen kann die Regel beim Jahresbericht aber zu früh greifen.
+- **Nachträglich korrigierte Zahlen.** FMP liefert die jeweils neueste Fassung eines Berichts, nicht die am
+  Stichtag veröffentlichte.
+- **Lückenhafter Zinsaufwand.** In rund 10 % aller Quartale fehlt der Zinsaufwand oder steht auf 0
+  (Apple weist ihn seit Ende 2023 nicht mehr getrennt aus). Die Zinsdeckung und damit das synthetische
+  Rating fallen dann zu gut aus.
+- **Krisenjahre.** Auch mit der 0-%-Untergrenze bleibt ein stark negatives Startwachstum zehn Jahre lang
+  im Modell (JPMorgan 14.08.2020: Startwachstum −26,6 %, fairer Wert 47 \$ bei einem Kurs von 102 \$).
 - **Sektor aus dem heutigen Profil.** Änderungen der Branchenzuordnung (z. B. die GICS-Neuordnung 2018) werden
   nicht berücksichtigt.
-- **Startwachstum aus einem Basisjahr.** Eine Normalisierung über mehrere Jahre wäre robuster; die
-  15-%-Obergrenze dämpft nur die Ausreißer.
 - **Keine Kapitalisierung von Forschung und Entwicklung oder Leasing**, wie Damodaran sie für
   technologielastige Unternehmen empfiehlt; das EBIT forschungsintensiver Unternehmen wird dadurch
   unterschätzt, die Kapitalrendite überschätzt.
@@ -782,8 +811,8 @@ Maßnahmen für kurze Antwortzeiten:
 ## 7 Fazit und Ausblick
 
 Ziel der Arbeit war die Umsetzung des im WI-Projekt entworfenen DCF-Modells als nachvollziehbare,
-stichtagsgenaue Anwendung. Die Rechenlogik gibt die Werte des WI-Projekts exakt wieder und ist durch
-automatische Tests abgesichert. Jede Bewertung verwendet ausschließlich Daten, die am Stichtag bekannt waren,
+stichtagsgenaue Anwendung. Die Rechenlogik gibt die Werte des WI-Projekts bis auf Rundungsdifferenzen wieder
+und ist durch automatische Tests abgesichert. Jede Bewertung verwendet ausschließlich Daten, die am Stichtag bekannt waren,
 weist für jede Eingabe ihre Herkunft aus und wird unveränderlich gespeichert. Das Dashboard erklärt das
 Ergebnis in Schritten, macht die Unsicherheit sichtbar und ordnet das Unternehmen zeitlich und innerhalb
 seiner Branche ein.
@@ -794,7 +823,7 @@ historische DCF-Bewertungen auswertet, muss diese Abgrenzung deshalb ausdrückli
 
 Mögliche Erweiterungen:
 
-- **Exaktes Veröffentlichungsdatum.** Die FMP-Rohdaten enthalten das Einreichungsdatum (`fillingDate`). Damit
+- **Exaktes Veröffentlichungsdatum.** Das Einreichungsdatum wird beim Import bereits als `filing_date` gespeichert. Damit
   ließe sich die 45-Tage-Regel durch das tatsächliche Datum ersetzen.
 - **Typabhängige Parameter** für Growth-, Young-Growth- und Declining-Unternehmen (längerer Prognosezeitraum,
   Margenpfade, Ausfallwahrscheinlichkeit), wie im WI-Projekt in Kap. 9.5 skizziert.
@@ -857,8 +886,10 @@ docker compose ps          # beide Dienste müssen "healthy" sein
 ### 5. Daten importieren (einmalig)
 
 ```powershell
-docker compose run --rm app python -m app.importer               # Berichte, Profile, Kurse, Marktdaten, Indexänderungen
-docker compose run --rm app python -m app.importer.index_prices  # S&P 500 für die Beta-Regression
+docker compose run --rm app python -m app.importer                 # Profile, Berichte, Tageskurse
+docker compose run --rm app python -m app.importer.market_data     # Zins, Marktrisikoprämie, ICR-Tabelle (Excel)
+docker compose run --rm app python -m app.importer.index_changes   # Aufnahmen/Entfernungen im S&P 500
+docker compose run --rm app python -m app.importer.index_prices    # S&P 500 für die Beta-Regression
 ```
 
 Nach einem erneuten Import den App-Container neu starten (`docker compose restart app`), damit
@@ -896,6 +927,8 @@ docker compose run --rm app python -m pytest app/tests -q           # automatisc
 ---
 
 ## 10 Literaturverzeichnis
+
+Eichner, P. (2026): <Unternehmensbewertung mit Hilfe der DCF-Methode nach Aswath Damodaran>. WI-Projekt, Technische Hochschule Köln.
 
 Damodaran, A. (2017): *Narrative and Numbers. The Value of Stories in Business.* New York: Columbia University
 Press.

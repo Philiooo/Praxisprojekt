@@ -189,7 +189,7 @@ verschuldetes Unternehmen soll die Zielkapitalstruktur nicht verschieben.
 | **Python** | gesamte Anwendung | verbreitet im Finanz- und Datenbereich; mit `pymongo`, `pandas` und `pytest` stehen alle benötigten Bibliotheken bereit |
 | **MongoDB** | Datenhaltung | Die Rohdaten liegen als JSON vor; ein dokumentorientiertes Schema übernimmt sie ohne Umbau. Bewertungen mit verschachtelten Ergebnissen (Projektion, Terminal Value) lassen sich als ein Dokument speichern |
 | **Streamlit** | Oberfläche | Webanwendung direkt aus Python, ohne eigenes Frontend; geeignet für einen Prototyp, bei dem Rechenlogik und Erklärung im Vordergrund stehen |
-| **Plotly** | Diagramme | interaktiv (Zoom, Tooltip, Klick auf Punkte), Wasserfall-, Sankey- und Tachodiagramme ohne Zusatzbibliotheken |
+| **Plotly** | Diagramme | interaktiv (Zoom, Tooltip, Klick auf Punkte), Wasserfall-, Sankey- und Heatmap-Diagramme ohne Zusatzbibliothekenn |
 | **Docker / Docker Compose** | Betrieb | Anwendung und Datenbank laufen in Containern mit festen Versionen; ein Befehl startet beides auf jedem Rechner gleich |
 | **pytest** | Tests | Standardwerkzeug für automatisierte Tests in Python |
 
@@ -379,7 +379,7 @@ $$
 | −20 bis 0 % | Beobachten/Halten – leicht überbewertet |
 | < −20 % | Nicht kaufen – deutlich überbewertet |
 
-Tacho, Kennzahlenkacheln, Ampel-Zonen im Verlauf und gespeichertes Ergebnis verwenden dieselbe Formel und
+Wertband, Kennzahlenkacheln, Ampel-Zonen im Verlauf und gespeichertes Ergebnis verwenden dieselbe Formel und
 dieselbe Grenze (`SIGNAL_THRESHOLD = 0.20`).
 
 ---
@@ -701,15 +701,17 @@ Die Oberfläche besteht aus sechs Seiten. Alle Seiten erklären ihre Diagramme i
 in einem ausklappbaren Hilfetext.
 
 **Bewertung.** Unternehmen und Stichtag wählen; optional Beta oder Ziel-FK-Quote vorgeben. Das Ergebnis wird in
-sieben Schritten erzählt:
+sechs Schritten erzählt:
 
-1. *Auf einen Blick*: Tacho mit der Abweichung vom Kurs und der Indikation
-2. *Wohin kann es gehen?*: fairer Wert, wenn sich jeweils eine Annahme ändert
-3. *Wie viel freies Geld erwirtschaftet das Unternehmen heute?*: Wasserfall vom Umsatz zum Free Cashflow
-4. *Wie entwickelt sich der Cashflow?*: Ist-Werte der letzten Jahre und Projektion
-5. *Was ist Geld aus der Zukunft heute wert?*: nominale Cashflows gegenüber Barwerten
-6. *Woraus besteht der Wert, und wem gehört er?*: Sankey vom Cashflow bis zum Wert je Aktie
-7. *Wie sicher ist diese Zahl?*: Tornado und Sensitivitätstabelle (Kapitalkosten × Dauerwachstum)
+1. *Auf einen Blick*: Wertband – fairer Wert, Spanne bei geänderten Annahmen, Kurs und die Zonen aus Tab. 6.3
+   auf einer Dollar-Achse, dazu vier Kennzahlen
+2. *Wie viel freies Geld erwirtschaftet das Unternehmen heute?*: Wasserfall vom Umsatz zum Free Cashflow
+3. *Wie entwickelt sich der Cashflow?*: Ist-Werte der letzten zehn Jahre und Projektion des Modells
+4. *Was ist Geld aus der Zukunft heute wert?*: je Jahr der Cashflow, aufgeteilt in Barwert und Abzinsungsverlust
+5. *Woraus besteht der Wert, und wem gehört er?*: Sankey von vier Wertquellen über den Unternehmenswert zu
+   Aktionären und Gläubigern
+6. *Wie sicher ist diese Zahl?*: Tornado, Sensitivitätstabelle (Kapitalkosten × Dauerwachstum) und ein Regler,
+   mit dem sich die Kapitalkosten frei wählen lassen
 
 ![Seite Bewertung]
 *Abb. 5: Seite Bewertung. Quelle: eigene Anwendung.* 
@@ -722,36 +724,39 @@ Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl
 
 **Verlauf.** Fairer Wert je Quartal gegenüber dem Tageskurs über bis zu zehn Jahre, darunter die Abweichung als
 Balken; alternativ als Ampel-Zonen nach Tab. 6.3. Fehlende Stichtage werden per Knopf nachgerechnet. Ein
-Rückblick stellt das Urteil des Modells am Stichtag der tatsächlichen Kursentwicklung im Jahr danach gegenüber.
+Rückblick stellt das Urteil des Modells am Stichtag der tatsächlichen Kursentwicklung im Jahr danach gegenüber;
+grün markiert sind Stichtage, an denen die Richtung des Modells stimmte, rot die übrigen.
 
 ![Seite Verlauf]
 *Abb. 7: Seite Verlauf. Quelle: eigene Anwendung.* 
 
 **Branche.** Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren, als Punktwolke (EBIT-Marge gegen
-FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien und einer
-Vergleichstabelle. Ein Klick auf einen Punkt öffnet dessen Bewertung.
+FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien. Ein Klick auf einen
+Punkt öffnet dessen Bewertung. Darunter zeigt „Platz in der Branche“ alle Kennzahlen auf einer gemeinsamen Skala
+(besser als … % der Branche), ergänzt um die genauen Werte.
 
 ![Seite Branche]
 *Abb. 8: Seite Branche. Quelle: eigene Anwendung.* 
 
-**Cashflow Statement.** Kapitalflussrechnung je Geschäftsjahr mit Diagramm und CSV-Export. Der dort gezeigte
-„Free Cashflow laut FMP“ (operativer Cashflow − Investitionen) ist ausdrücklich vom FCFF der Bewertung
+**Cashflow Statement.** Kapitalflussrechnung je Geschäftsjahr mit CSV-Export. Das Diagramm stapelt die drei
+Cashflow-Bereiche (Zufluss nach oben, Abfluss nach unten); ihre Summe, die Veränderung der Liquidität, steht als
+Linie darüber. Der dort gezeigte „Free Cashflow laut FMP“ (operativer Cashflow − Investitionen) ist ausdrücklich vom FCFF der Bewertung
 unterschieden.
 
 **Datenbestand.** Umfang der Datenbank je Collection und Unternehmen je Sektor.
 
 ### 5.4 Performance
 
-*Eigene Messungen eintragen. Messung in PowerShell, 
-`Measure-Command { docker compose run --rm app python -m app.pipeline AAPL 2024-10-16 --nicht-speichern }`
+Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsberichte und 5.433.115 Tageskurse
+(MongoDB-Collections `companies`, `statements`, `prices`).
 
 | Vorgang | gemessene Dauer |
 |---|---|
-| Import aller Rohdaten (einmalig) | ca. 4 min |
-| Einzelbewertung (inkl. Branchenmedian) | 5,0 s |
-| Einzelbewertung, Branchenmedian bereits berechnet | ca. 1 s |
-| Verlauf: alle Quartale eines Unternehmens (40 Stichtage) | ca. 3 min |
-| Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ca. 8 s / < 1 s |  
+| Import aller Rohdaten (einmalig) | ca. 7 min |
+| Einzelbewertung (inkl. Branchenmedian) | 0,9 s |
+| Einzelbewertung, Branchenmedian bereits berechnet | < 1 s |
+| Verlauf: alle Quartale eines Unternehmens (40 Stichtage) | ca. 35 s |
+| Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ca. 2 s / < 1 s |  
 
 Maßnahmen für kurze Antwortzeiten:
 
@@ -912,7 +917,7 @@ docker compose run --rm app python -m app.pipeline AAPL 2024-10-16
 
 ```powershell
 docker compose run --rm app python -m app.domain.check_valuation   # Abgleich mit dem WI-Projekt
-docker compose run --rm app python -m pytest app/tests -q           # automatische Tests
+docker compose run --rm app python -m pytest app/tests -q -p no:cacheprovider         # automatische Tests
 ```
 
 ---
@@ -928,7 +933,7 @@ docker compose run --rm app python -m pytest app/tests -q           # automatisc
 
 ## 10 Literaturverzeichnis
 
-Eichner, P. (2026): <Unternehmensbewertung mit Hilfe der DCF-Methode nach Aswath Damodaran>. WI-Projekt, Technische Hochschule Köln.
+Eichner, P. (2026): *Unternehmensbewertung mit Hilfe der DCF-Methode nach Aswath Damodaran.* WI-Projekt, Technische Hochschule Köln.
 
 Damodaran, A. (2017): *Narrative and Numbers. The Value of Stories in Business.* New York: Columbia University
 Press.

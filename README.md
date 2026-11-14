@@ -888,8 +888,6 @@ Maßnahmen für kurze Antwortzeiten:
 - **Ampelgrenzen des Investment-Checks sind Annahmen.** Die Grenzen (z. B. 2 %-Punkte Abstand zu den
   Kapitalkosten, 125 % Ausschüttung) sind begründet, aber nicht empirisch kalibriert. Das Gesamturteil
   verdichtet sechs Kriterien zu einem Satz und ersetzt keine eigene Prüfung.
-- **Nur Finanzzahlen.** Qualitative Informationen wie Nachrichten, Management, Wettbewerb oder Regulierung
-  werden bewusst nicht einbezogen; das Modell bewertet ausschließlich auf Basis von Finanzzahlen zum Stichtag.
 - **Rückblick ist kein Test.** Ein einzelnes Unternehmen, überlappende Zeiträume und absolute statt
   marktbereinigte Renditen erlauben keine Aussage über die Prognosegüte.
 

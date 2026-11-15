@@ -241,26 +241,29 @@ def history_zones(rows: list[dict], prices: list[dict]) -> go.Figure:
 
 
 def backtest_chart(points: list[dict]) -> go.Figure:
-    """Grafik I: Modellurteil am Stichtag (links/rechts) gegen Kursentwicklung im Jahr danach (oben/unten)."""
+    """Grafik I: Modellurteil am Stichtag (links/rechts) gegen die Mehrrendite der Aktie gegenüber dem S&P 500 im
+    Jahr danach (oben/unten)."""
     fig = go.Figure()
     for hit, name, color in [(True, "Richtung lag richtig", COLORS["plus"]), (False, "Richtung lag falsch", COLORS["minus"])]:
-        group = [p for p in points if ((p["model"] > 0) == (p["next_year"] > 0)) == hit]
-        fig.add_scatter(x=[p["model"] * 100 for p in group], y=[p["next_year"] * 100 for p in group], mode="markers",
+        group = [p for p in points if ((p["model"] > 0) == (p["excess"] > 0)) == hit]
+        fig.add_scatter(x=[p["model"] * 100 for p in group], y=[p["excess"] * 100 for p in group], mode="markers",
                         text=[f"{p['date']:%d.%m.%Y}" for p in group], name=f"{name} ({len(group)})",
+                        customdata=[[p["next_year"] * 100, p["market"] * 100] for p in group],
                         marker=dict(size=11, color=color, line=dict(color="white", width=0.5)),
                         hovertemplate="Stichtag %{text}<br>Modell: Wert %{x:+.0f} % ggü. Kurs<br>"
-                                      "Kurs 1 Jahr später: %{y:+.0f} %<extra></extra>")
+                                      "1 Jahr später: Aktie %{customdata[0]:+.0f} %, S&P 500 %{customdata[1]:+.0f} %"
+                                      "<br>Unterschied: %{y:+.0f} %-Punkte<extra></extra>")
     fig.add_vline(x=0, line=dict(color="#8FA8C8"))
     fig.add_hline(y=0, line=dict(color="#8FA8C8"))
-    for x, y, xa, ya, text in [(1, 1, "right", "top", "Modell: günstig · Kurs stieg ✓"),
-                               (0, 1, "left", "top", "Modell: teuer · Kurs stieg ✗"),
-                               (1, 0, "right", "bottom", "Modell: günstig · Kurs fiel ✗"),
-                               (0, 0, "left", "bottom", "Modell: teuer · Kurs fiel ✓")]:
+    for x, y, xa, ya, text in [(1, 1, "right", "top", "Modell: günstig · besser als der Markt ✓"),
+                               (0, 1, "left", "top", "Modell: teuer · besser als der Markt ✗"),
+                               (1, 0, "right", "bottom", "Modell: günstig · schlechter als der Markt ✗"),
+                               (0, 0, "left", "bottom", "Modell: teuer · schlechter als der Markt ✓")]:
         fig.add_annotation(x=x, y=y, xref="paper", yref="paper", xanchor=xa, yanchor=ya, text=text, showarrow=False,
                            font=dict(color="#8FA8C8", size=12))
     return style(fig, 440, xaxis=dict(title="Modell am Stichtag: fairer Wert über (+) bzw. unter (−) dem Kurs",
                                       ticksuffix=" %", zeroline=False),
-                 yaxis=dict(title="Kursänderung im Jahr danach", ticksuffix=" %", zeroline=False),
+                 yaxis=dict(title="Aktie minus S&P 500 im Jahr danach", ticksuffix=" %-Pkt.", zeroline=False),
                  legend=dict(orientation="h", y=1.12), margin=dict(l=10, r=10, t=50, b=10))
 
 

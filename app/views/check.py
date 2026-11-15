@@ -208,7 +208,9 @@ with st.container(border=True):
             f"die Kapitalgeber erwarten **{de(cost * 100, 1)} Cent**.")
     help_box("Damodaran: Wachstum schafft nur dann Wert, wenn die Rendite auf das eingesetzte Kapital über den "
              "Kapitalkosten liegt. Die grüne Fläche ist dieser Vorsprung. Die Kapitalkosten früherer Jahre stammen "
-             "aus den gespeicherten Quartalsbewertungen.")
+             "aus den gespeicherten Quartalsbewertungen."
+             + ("" if financial else " Zum eingesetzten Kapital zählt auch die Forschung und Entwicklung der letzten "
+                                     "fünf Jahre – wie in der Bewertung."))
 
 # --------------------------------------------------------------------------- 4 Stabilität
 

@@ -1,7 +1,8 @@
 """Daten für den Investment-Check: Kennzahlen je Geschäftsjahr und Branchenvergleich.
 
-Stichtagsregel wie in der Bewertung: Es zählen nur Quartale, die am Stichtag veröffentlicht waren
-(reported_until). Die letzte Spalte sind die letzten vier bekannten Quartale (TTM).
+Stichtagsregel wie in der Bewertung: Es zählen nur Quartale, die am Stichtag bekannt waren (known_at).
+Die letzte Spalte sind die letzten vier bekannten Quartale (TTM). Die Kapitalrendite enthält wie in der Bewertung
+die kapitalisierte Forschung und Entwicklung.
 """
 
 import statistics
@@ -11,37 +12,43 @@ from pymongo.database import Database
 
 from app.db.repository import get_all_quarters
 from app.domain.fiscal_year import all_fiscal_years, combine_quarters
-from app.domain.valuation import ValuationError, shareholder_payout
-from app.pipeline.inputs import fcff_from_statements, net_share_repurchases, reported_until, value
+from app.domain.valuation import ValuationError, research_asset, shareholder_payout
+from app.pipeline.inputs import (RD_FIELD, fcff_from_statements, fcff_past_years, known_at, load_statements,
+                                 net_share_repurchases, value)
 
 YEARS = 10
-
-
-def _known_years(db: Database, ticker: str, kind: str, known: datetime) -> tuple[list, list[dict]]:
-    quarters = [q for q in get_all_quarters(db, ticker, kind) if q["period_end"] <= known]
-    years, _ = all_fiscal_years(quarters)
-    return years[-YEARS:], sorted(quarters, key=lambda q: q["period_end"])
+FILING_WINDOW = timedelta(days=75)      # so lange nach Geschäftsjahresende ist der Jahresbericht eingereicht
 
 
 def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) -> list[dict]:
     """Je Geschäftsjahr (die letzten 10, die am Stichtag bekannt waren) plus TTM:
     Umsatz, Cashflow (FCFF; bei Finanzwerten Jahresüberschuss), Rendite, Kasse, Schulden, Ausschüttung."""
-    known = reported_until(day)
-    income, income_q = _known_years(db, ticker, "income_statement", known)
-    cash, cash_q = _known_years(db, ticker, "cash_flow_statement", known)
-    balance = [q for q in get_all_quarters(db, ticker, "balance_sheet") if q["period_end"] <= known]
-    if not income_q or len(income_q) < 4 or len(cash_q) < 4:
+    income_q = [q for q in get_all_quarters(db, ticker, "income_statement") if known_at(q) <= day]
+    if len(income_q) < 4:
         return []
-    cash_by_end = {c.period_end: c for c in cash}
-    pairs = [(i, cash_by_end[i.period_end]) for i in income if i.period_end in cash_by_end]
-    pairs.append((combine_quarters(income_q[-4:], "TTM"), combine_quarters(cash_q[-4:], "TTM")))
+    last_end = income_q[-1]["period_end"]               # Cashflow und Bilanz stehen im selben Bericht wie die GuV
+    cash_q = [q for q in get_all_quarters(db, ticker, "cash_flow_statement") if q["period_end"] <= last_end]
+    balance = [q for q in get_all_quarters(db, ticker, "balance_sheet") if q["period_end"] <= last_end]
+    if len(cash_q) < 4:
+        return []
+    income_years, _ = all_fiscal_years(income_q)
+    cash_by_end = {c.period_end: c for c in all_fiscal_years(cash_q)[0]}
+    rd_years = [value(y, RD_FIELD, required=False) for y in income_years]          # chronologisch
+    # (GuV, Cashflow, F&E-Aufwand je Jahr – neuestes zuerst)
+    pairs = [(inc, cash_by_end[inc.period_end], rd_years[k::-1]) for k, inc in enumerate(income_years)
+             if inc.period_end in cash_by_end][-YEARS:]
+    pairs.append((combine_quarters(income_q[-4:], "TTM"), combine_quarters(cash_q[-4:], "TTM"), None))
+    try:                                                # TTM: dieselbe Kapitalrendite wie in der Bewertung
+        base_year = fcff_past_years(load_statements(db, ticker, day))[0]
+    except (ValuationError, IndexError):
+        base_year = None
 
     def balance_at(end: datetime) -> dict | None:
         before = [q for q in balance if q["period_end"] <= end]
         return max(before, key=lambda q: q["period_end"])["data"] if before else None
 
     rows = []
-    for inc, cf in pairs:
+    for inc, cf, rd in pairs:
         b, b_prev = balance_at(inc.period_end), balance_at(inc.period_end - timedelta(days=360))
         if b is None:
             continue
@@ -50,8 +57,15 @@ def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) ->
             base = fcff_from_statements(inc, cf)
         except ValuationError:                       # z. B. Verlust vor Steuern: kein FCFF für dieses Jahr
             base = None
-        invested = (b_prev["totalStockholdersEquity"] + b_prev.get("totalDebt", 0)
-                    - b_prev.get("cashAndCashEquivalents", 0)) if b_prev else None
+        if rd is None:                               # TTM
+            roc = base_year.earnings / base_year.capital if base_year and base_year.capital > 0 else None
+        elif base and b_prev:                        # Geschäftsjahr: F&E kapitalisieren wie in der Bewertung
+            invested = (b_prev["totalStockholdersEquity"] + b_prev.get("totalDebt", 0)
+                        - b_prev.get("cashAndCashEquivalents", 0) + research_asset(rd[1:])[0])
+            earnings = base["after_tax_ebit"] + rd[0] - research_asset(rd)[1]
+            roc = earnings / invested if invested > 0 else None
+        else:
+            roc = None
         equity_prev = b_prev["totalStockholdersEquity"] if b_prev else None
         rows.append({
             "label": "TTM " + f"{inc.period_end:%m/%y}" if inc.label == "TTM" else inc.label.removeprefix("GJ "),
@@ -60,7 +74,7 @@ def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) ->
             "cash": net_income if financial else (base["fcff"] if base else None),
             "net_income": net_income,
             "ebit_margin": value(inc, "operatingIncome") / revenue if revenue else None,
-            "roc": base["after_tax_ebit"] / invested if base and invested and invested > 0 else None,
+            "roc": roc,
             "roe": net_income / equity_prev if equity_prev and equity_prev > 0 else None,
             "cash_assets": (b.get("cashAndCashEquivalents", 0) + b.get("shortTermInvestments", 0)
                             + b.get("longTermInvestments", 0)),
@@ -78,7 +92,7 @@ def cost_by_year(rows: list[dict], history: list[dict]) -> list[float | None]:
     die Bewertung, die zum Veröffentlichungszeitpunkt des Jahresabschlusses gerechnet wurde."""
     result = []
     for r in rows:
-        before = [h for h in history if h["date"] <= r["period_end"] + timedelta(days=46)]
+        before = [h for h in history if h["date"] <= r["period_end"] + FILING_WINDOW]
         result.append(before[-1]["discount_rate"] if before else None)
     return result
 

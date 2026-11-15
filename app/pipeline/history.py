@@ -1,8 +1,7 @@
 """Auswertungen über viele Stichtage bzw. viele Unternehmen – für die Seiten „Verlauf“ und „Branche“.
 
-Stichtagsregel Verlauf: Bewertet wird jeweils 45 Tage nach jedem Quartalsende. Bis dahin sind die Quartalszahlen
-in der Regel veröffentlicht (10-Q-Frist für große Unternehmen: 40 Tage). So nutzt jede Bewertung nur Zahlen,
-die am Stichtag schon bekannt waren.
+Stichtagsregel Verlauf: Bewertet wird jeweils an dem Tag, an dem ein Quartalsbericht bei der SEC eingereicht
+wurde (inputs.known_at). So nutzt jede Bewertung genau die Zahlen, die an diesem Tag neu bekannt wurden.
 Die Läufe werden wie jede Bewertung gespeichert (append-only), aber mit series = "verlauf" gekennzeichnet.
 Fehlende Stichtage werden nachgerechnet, vorhandene nicht noch einmal.
 """
@@ -15,22 +14,23 @@ from pymongo.database import Database
 from app.db.repository import get_all_quarters, get_company, get_index_changes, get_prices, get_tickers_in_sector
 from app.db.schema import COMPUTED_INPUTS, DCF_RESULTS, RAW_DATA
 from app.domain.index_membership import members_at
-from app.domain.valuation import MODEL_VERSION, REPORT_DELAY_DAYS, ValuationError, classify, shareholder_payout
-from app.pipeline.inputs import fcff_from_statements, load_statements, market_debt_ratio, net_share_repurchases, value
+from app.domain.valuation import MODEL_VERSION, ValuationError, classify, shareholder_payout
+from app.pipeline.inputs import (fcff_from_statements, fcff_past_years, known_at, load_statements, market_debt_ratio,
+                                 net_share_repurchases, value)
 from app.pipeline.run import run_valuation
 
 SERIES = "verlauf"
-REPORT_DELAY = timedelta(days=REPORT_DELAY_DAYS)   # dieselbe Regel wie in der Bewertung (inputs.reported_until)
 
 
 # --------------------------------------------------------------------------- Verlauf: Bewertung je Quartal
 
 
 def history_dates(db: Database, ticker: str, until: datetime, years: int = 10) -> list[datetime]:
-    """Ein Stichtag je Quartal der letzten `years` Jahre (Quartalsende + 45 Tage, nicht nach `until`)."""
+    """Ein Stichtag je Quartal der letzten `years` Jahre: der Tag, an dem der Bericht bekannt wurde
+    (Einreichungsdatum, nicht nach `until`)."""
     start = until - timedelta(days=365 * years)
-    ends = [q["period_end"] for q in get_all_quarters(db, ticker, "income_statement")]
-    return [end + REPORT_DELAY for end in ends if start <= end + REPORT_DELAY <= until]
+    days = sorted({known_at(q) for q in get_all_quarters(db, ticker, "income_statement")})
+    return [day for day in days if start <= day <= until]
 
 
 def missing_dates(db: Database, ticker: str, dates: list[datetime]) -> list[datetime]:
@@ -85,9 +85,11 @@ def price_series(db: Database, ticker: str, start: datetime, end: datetime) -> l
     return get_prices(db, ticker, start, end)
 
 
-def backtest(rows: list[dict], prices: list[dict]) -> list[dict]:
+def backtest(rows: list[dict], prices: list[dict], market: list[dict] | None = None) -> list[dict]:
     """Rückblick: Was sagte das Modell am Stichtag, und wie hat sich der Kurs im Jahr danach entwickelt?
-    Nur Stichtage, nach denen schon ein volles Jahr Kurse vorliegt."""
+    Nur Stichtage, nach denen schon ein volles Jahr Kurse vorliegt.
+    market (Kurse des S&P 500): Dann zusätzlich die Marktrendite im selben Jahr und die Mehrrendite der Aktie
+    ("excess" = Aktie − Markt). Erst sie zeigt, ob die Aktie besser lief als der Markt."""
     if not prices:
         return []
     points = []
@@ -96,8 +98,16 @@ def backtest(rows: list[dict], prices: list[dict]) -> list[dict]:
         after = [p["close"] for p in prices if p["date"] <= later]
         if prices[-1]["date"] < later or not after or row["fair_value"] <= 0:
             continue
-        points.append({"date": row["date"], "model": row["fair_value"] / row["price"] - 1,
-                       "next_year": after[-1] / row["price"] - 1})
+        point = {"date": row["date"], "model": row["fair_value"] / row["price"] - 1,
+                 "next_year": after[-1] / row["price"] - 1}
+        if market is not None:
+            start = [p["close"] for p in market if p["date"] <= row["date"]]
+            end = [p["close"] for p in market if p["date"] <= later]
+            if not start or not end:
+                continue
+            point["market"] = end[-1] / start[-1] - 1
+            point["excess"] = point["next_year"] - point["market"]
+        points.append(point)
     return points
 
 
@@ -134,14 +144,15 @@ def peer_metrics(db: Database, sector: str | None, day: datetime) -> list[dict]:
                 if revenue <= 0:
                     continue
                 base = fcff_from_statements(inc, cf)          # gleiche Formel wie in der Bewertung
-                after_tax = base["after_tax_ebit"]
-                invested = (value(bal_prev, "totalStockholdersEquity") + value(bal_prev, "totalDebt")
-                            - value(bal_prev, "cashAndCashEquivalents"))
+                years = fcff_past_years(s)                    # [0] = Basisjahr mit kapitalisierter F&E
+                if not years:
+                    continue
+                year = years[0]
                 prev = value(inc_prev, "revenue")
                 rows.append({"ticker": ticker, "name": name,
                              "x": ebit / revenue,                                               # EBIT-Marge
                              "y": base["fcff"] / revenue,                                       # FCFF-Marge
-                             "roc": after_tax / invested if invested > 0 else None,
+                             "roc": year.earnings / year.capital if year.capital > 0 else None,
                              "growth": revenue / prev - 1 if prev > 0 else None,
                              "debt_ratio": market_debt_ratio(db, ticker, day),
                              "size": revenue})

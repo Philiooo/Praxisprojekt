@@ -1,0 +1,137 @@
+"""Tests der Weiterentwicklung nach Damodaran (Modell 2.0): normalisiertes Basisjahr, kapitalisierte Forschung
+und Entwicklung, gesetzlicher Steuersatz, marktbereinigter Rückblick."""
+
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app.domain.check_valuation import APPLE, ICR_2024, JPM
+from app.domain.valuation import (PastYear, free_cash_flow_to_firm, marginal_tax_rate, normalized_base,
+                                  research_asset, value_fcfe, value_fcff)
+from app.pipeline.history import backtest
+
+UTC = timezone.utc
+
+
+def years(*rows: tuple[float, float, float]) -> list[PastYear]:
+    """Hilfsfunktion: (Gewinn, Reinvestition, Kapital) je Jahr."""
+    return [PastYear(f"Jahr {i}", *row) for i, row in enumerate(rows)]
+
+
+# --------------------------------------------------------------------------- Normalisierung
+
+
+def test_normalized_base_uses_sums_over_years():
+    """Summe Reinvestition ÷ Summe Gewinn und Summe Gewinn ÷ Summe Kapital."""
+    rate, ror = normalized_base(years((100, 30, 500), (80, 10, 500), (120, 50, 500)))
+    assert rate == pytest.approx(90 / 300)
+    assert ror == pytest.approx(300 / 1500)
+
+
+def test_normalization_needs_three_years_and_uses_at_most_five():
+    assert normalized_base(years((100, 30, 500), (80, 10, 500))) is None        # zu wenige Jahre
+    assert normalized_base(None) is None
+    assert normalized_base(years((-50, 0, 500), (20, 0, 500), (10, 0, 500))) is None   # Summe der Gewinne <= 0
+    seven = years(*[(100, 20, 500)] * 5, (100, 900, 500), (100, 900, 500))      # Jahre 6 und 7 zählen nicht
+    assert normalized_base(seven)[0] == pytest.approx(0.20)
+
+
+def test_one_outlier_year_no_longer_decides_the_growth():
+    """Ein Basisjahr mit ungewöhnlich hoher Reinvestition verliert durch die Normalisierung sein Gewicht."""
+    calm = years((90_000, 9_000, 150_000), (90_000, 9_000, 150_000), (90_000, 9_000, 150_000),
+                 (90_000, 9_000, 150_000), (90_000, 9_000, 150_000))
+    outlier = [PastYear("Ausreißer", 90_000, 60_000, 150_000)] + calm[1:]
+    g_calm = value_fcff(replace(APPLE, past_years=calm), ICR_2024).computed["g_start"]
+    g_outlier = value_fcff(replace(APPLE, past_years=outlier), ICR_2024).computed["g_start"]
+    assert g_calm == pytest.approx(0.06)                                        # 10 % Reinvestition × 60 % Rendite
+    assert g_outlier == pytest.approx((60_000 + 4 * 9_000) / (5 * 150_000))     # 12,8 % statt 40 % im Einzeljahr
+    assert value_fcff(replace(APPLE, past_years=outlier), ICR_2024).computed["g_source"].startswith(
+        "fundamental, normalisiert")
+
+
+def test_without_past_years_the_wi_calculation_is_unchanged():
+    """Ohne die neuen Angaben rechnet das Modell exakt wie im WI-Projekt (Abgleich bleibt gültig)."""
+    v = value_fcff(APPLE, ICR_2024)
+    assert v.computed["normalized_years"] == 0
+    assert v.computed["tax_rate_stable"] == v.computed["tax_rate"]
+    assert v.computed["rd_net"] == 0
+    assert v.intrinsic_value == pytest.approx(92.71, rel=0.001)
+
+
+def test_fcfe_normalization():
+    past = years((50_000, 20_000, 300_000), (40_000, 20_000, 300_000), (30_000, 5_000, 300_000))
+    c = value_fcfe(replace(JPM, past_years=past)).computed
+    assert c["equity_reinvestment_rate"] == pytest.approx(45 / 120)
+    assert c["roe"] == pytest.approx(120 / 900)
+    assert c["g_start"] == pytest.approx(45 / 900)
+
+
+# --------------------------------------------------------------------------- Forschung und Entwicklung
+
+
+def test_research_asset_and_amortization():
+    """Nutzungsdauer 5 Jahre: Das laufende Jahr zählt voll, das Vorjahr zu 4/5 usw.; abgeschrieben wird je 1/5
+    der fünf Vorjahre."""
+    asset, amortization = research_asset([100, 100, 100, 100, 100, 100], life=5)
+    assert asset == pytest.approx(100 * (1 + 0.8 + 0.6 + 0.4 + 0.2))
+    assert amortization == pytest.approx(100)           # gleichbleibende F&E: Abschreibung = Aufwand
+    asset, amortization = research_asset([200], life=5)  # keine Vorjahre bekannt
+    assert (asset, amortization) == (200, 0)
+
+
+def test_capitalizing_research_leaves_fcff_unchanged():
+    """F&E-Kapitalisierung erhöht Gewinn und Reinvestition um denselben Betrag – der FCFF bleibt gleich."""
+    plain = free_cash_flow_to_firm(1_000, 200, 1_000, 150, 100, 20)
+    adjusted = free_cash_flow_to_firm(1_000, 200, 1_000, 150, 100, 20, rd_net=80)
+    assert adjusted["fcff"] == plain["fcff"]
+    assert adjusted["after_tax_ebit_adjusted"] == plain["after_tax_ebit"] + 80
+    assert adjusted["reinvestment_adjusted"] == plain["reinvestment"] + 80
+
+
+def test_research_raises_capital_and_reinvestment_in_the_valuation():
+    x = replace(APPLE, rd_expense=30_000, rd_amortization=20_000, rd_asset_prev=70_000)
+    plain, adjusted = value_fcff(APPLE, ICR_2024).computed, value_fcff(x, ICR_2024).computed
+    assert adjusted["invested_capital"] == plain["invested_capital"] + 70_000
+    assert adjusted["fcff"] == pytest.approx(plain["fcff"])
+    assert adjusted["reinvestment_rate_base"] > plain["reinvestment_rate_base"]   # Forschung zählt als Investition
+    assert adjusted["roc_base"] < plain["roc_base"]                               # mehr Kapital -> geringere Rendite
+
+
+def test_loss_year_counts_without_tax():
+    year = free_cash_flow_to_firm(-500, 0, -600, 100, 80, 0, loss_without_tax=True)
+    assert year["tax_rate"] == 0
+    assert year["after_tax_ebit"] == -500
+
+
+# --------------------------------------------------------------------------- Steuersatz
+
+
+def test_marginal_tax_rate_by_year():
+    assert marginal_tax_rate(2017) == 0.35
+    assert marginal_tax_rate(2018) == 0.21             # Tax Cuts and Jobs Act
+    assert marginal_tax_rate(2024) == 0.21
+
+
+def test_tax_rate_moves_from_effective_to_marginal():
+    """Der Steuersatz läuft in zehn gleichen Schritten vom effektiven zum gesetzlichen Satz."""
+    v = value_fcff(replace(APPLE, marginal_tax_rate=0.30), ICR_2024)
+    effective = v.computed["tax_rate"]
+    assert v.projection[4].tax_rate == pytest.approx(effective + (0.30 - effective) * 0.5)
+    assert v.projection[9].tax_rate == pytest.approx(0.30)
+    assert v.computed["tax_rate_stable"] == 0.30
+    assert v.intrinsic_value < value_fcff(APPLE, ICR_2024).intrinsic_value       # höhere Steuern -> weniger Wert
+
+
+# --------------------------------------------------------------------------- Rückblick
+
+
+def test_backtest_compares_with_the_market():
+    """Aktie +30 %, Markt +20 % im selben Jahr -> Mehrrendite +10 %-Punkte."""
+    day = datetime(2023, 1, 16, tzinfo=UTC)
+    rows = [{"date": day, "fair_value": 110.0, "price": 100.0}]
+    prices = [{"date": day, "close": 100.0}, {"date": day + timedelta(days=365), "close": 130.0}]
+    market = [{"date": day - timedelta(days=1), "close": 4_000.0}, {"date": day + timedelta(days=365), "close": 4_800.0}]
+    point = backtest(rows, prices, market)[0]
+    assert point["market"] == pytest.approx(0.20)
+    assert point["excess"] == pytest.approx(0.10)

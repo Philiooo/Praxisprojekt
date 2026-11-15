@@ -3,7 +3,8 @@
 import pandas as pd
 import streamlit as st
 
-from app.domain.valuation import BETA_STABLE, EXCESS_RETURN_CAP, MAX_START_GROWTH, ValuationError, terminal_value_without_growth
+from app.domain.valuation import (BETA_STABLE, EXCESS_RETURN_CAP, MAX_START_GROWTH, NORMALIZATION_YEARS, RD_LIFE_YEARS,
+                                  ValuationError, terminal_value_without_growth)
 from app.views.charts import de, signed
 from app.views.state import compute, require_database
 
@@ -68,7 +69,7 @@ x, c, t, b, src = collected.inputs, v.computed, v.terminal, v.bridge, collected.
 tk, fcff = v.ticker, v.path == "FCFF"
 start_year = request["day"].year
 files = {"IS": f"{tk}_IncomeStatement.json", "CF": f"{tk}_CashflowStatement.json", "BS": f"{tk}_BalanceSheet.json",
-         "PR": f"{tk}_eod_prices.json", "RF": "RiskFreeRate_1960-2026.xlsx", "ERP": "ERP-Excel (1960-2025).xlsx",
+         "PR": f"{tk}_eod_prices.json", "RF": "RiskFreeRate (1960-2026).xlsx", "ERP": "ERP-Excel (1960-2025).xlsx",
          "ICR": "ICR_Tabellen (1999-2026).xlsx"}
 period = f"Summe 4 Quartale ({src.get('base_period')})"
 discount_name = "WACC" if fcff else "Eigenkapitalkosten"
@@ -86,20 +87,21 @@ chain([("Rohdaten", mrd(x.revenue if fcff else x.net_income)), (discount_name, p
 with st.container(border=True):
     section(1, "Rohdaten: Was wir aus den Dateien lesen",
             "Das Programm liest alle Zahlen, die die Bewertung braucht, und nimmt jeweils den letzten Stand, der am "
-            "Stichtag schon veröffentlicht war (Quartalsende mindestens 45 Tage vor dem Stichtag). Bei Gewinn- und "
-            "Cashflow-Größen sind das die letzten 4 Quartale zusammen, bei der Bilanz das letzte Quartal.",
+            "Stichtag schon bekannt war (der Quartalsbericht war bei der Börsenaufsicht SEC eingereicht). Bei "
+            "Gewinn- und Cashflow-Größen sind das die letzten 4 Quartale zusammen, bei der Bilanz das letzte Quartal.",
             "Alles danach wird nur noch aus diesen Zahlen berechnet. Stimmt hier etwas nicht, ist das ganze "
             "Ergebnis falsch.")
     beta_text = src.get("beta", "")
     beta_file = (f"{files['PR']} + ^GSPC.json" if beta_text.startswith("Regression") else
                  files["PR"].replace("eod_prices", "Profile") if "Profil" in beta_text else "–")
-    market = [["Aktienkurs", f"{de(x.share_price, 2)} $", files["PR"], src.get("price")],
+    market = [["Letztes bekanntes Quartal", "", files["IS"], src.get("known")],
+              ["Aktienkurs", f"{de(x.share_price, 2)} $", files["PR"], src.get("price")],
               ["Aktien (verwässert)", f"{de(x.diluted_shares / 1e9, 2)} Mrd.", files["IS"], "letztes Quartal"],
               ["Beta", de(x.beta, 3), beta_file, beta_text.split(" (")[0]],
               ["Risikoloser Zins", pct(x.risk_free_rate), files["RF"], src.get("risk_free_rate")],
               ["Marktrisikoprämie", pct(x.equity_risk_premium), files["ERP"], src.get("equity_risk_premium")]]
     if "(" in beta_text:                              # Standardfehler und R² der Regression in eigener Zeile
-        market.insert(3, ["Beta: Güte der Schätzung", "", "", beta_text[beta_text.find("(") + 1:-1]])
+        market.insert(4, ["Beta: Güte der Schätzung", "", "", beta_text[beta_text.find("(") + 1:-1]])
     if fcff:
         rows = [["Umsatz", mrd(x.revenue), files["IS"], period],
                 ["Umsatz Vorjahr", mrd(x.revenue_prev), files["IS"], "die 4 Quartale davor"],
@@ -110,6 +112,10 @@ with st.container(border=True):
                 ["Abschreibungen", mrd(x.depreciation_amortization), files["IS"], period],
                 ["Investitionen (CapEx)", mrd(x.capex), files["CF"], period],
                 ["Veränderung Working Capital", mrd(x.delta_working_capital), files["CF"], period],
+                ["Forschung und Entwicklung (F&E)", mrd(x.rd_expense), files["IS"], period],
+                ["Abschreibung kapitalisierte F&E", mrd(x.rd_amortization), files["IS"], src.get("rd")],
+                ["Kapitalisierte F&E (Vorjahr)", mrd(x.rd_asset_prev), files["IS"], src.get("rd")],
+                ["Gesetzlicher Steuersatz", pct(x.marginal_tax_rate), "feste Regel", src.get("marginal_tax_rate")],
                 ["Eigenkapital (Vorjahr)", mrd(x.equity_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
                 ["Schulden (Vorjahr)", mrd(x.debt_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
                 ["Kasse (Vorjahr)", mrd(x.cash_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
@@ -150,8 +156,8 @@ with st.container(border=True):
             ["Rating und Aufschlag", "aus der Bonitätstabelle",
              "höchste Stufe (Ersatzregel)" if c["icr"] is None else f"Zinsdeckung {de(c['icr'], 1)}",
              f"{c['rating']} · {pct(c['default_spread'])}"],
-            ["Fremdkapitalkosten nach Steuern", "(Zins + Aufschlag) × (1 − Steuersatz)",
-             f"({pct(x.risk_free_rate)} + {pct(c['default_spread'])}) × (1 − {pct(c['tax_rate'])})",
+            ["Fremdkapitalkosten nach Steuern", "(Zins + Aufschlag) × (1 − gesetzlicher Steuersatz)",
+             f"({pct(x.risk_free_rate)} + {pct(c['default_spread'])}) × (1 − {pct(c['tax_rate_stable'])})",
              pct(c["cost_of_debt"])],
             ["Anteil Eigenkapital", "Börsenwert ÷ (Börsenwert + Schulden)",
              f"{mrd(x.market_cap, 0)} ÷ ({mrd(x.market_cap, 0)} + {mrd(x.debt)})", pct(c["equity_weight"], 1)],
@@ -184,7 +190,7 @@ with st.container(border=True):
                 "Übrig bleibt der Free Cashflow to Firm (FCFF).",
                 "Der FCFF ist der Ausgangspunkt der Bewertung: Ein Unternehmen ist so viel wert, wie es in Zukunft an "
                 "freiem Geld erwirtschaftet.")
-        table([
+        rows = [
             ["Steuersatz", "Steueraufwand ÷ Gewinn vor Steuern",
              f"{mrd(x.income_tax_expense)} ÷ {mrd(x.income_before_tax)}", pct(c["tax_rate"])],
             ["EBIT nach Steuern", "EBIT × (1 − Steuersatz)", f"{mrd(x.ebit)} × (1 − {pct(c['tax_rate'])})",
@@ -194,8 +200,21 @@ with st.container(border=True):
              mrd(c["reinvestment"])],
             ["FCFF", "EBIT nach Steuern − Netto-Reinvestition",
              f"{mrd(c['after_tax_ebit'])} − ({mrd(c['reinvestment'])})", mrd(c["fcff"])],
-        ])
-        remember("Ist die Netto-Reinvestition negativ, wurde weniger investiert als abgeschrieben – das erhöht den FCFF."
+        ]
+        if c["rd_net"]:                 # Forschung als Investition (Damodaran): ändert Gewinn und Reinvestition
+            rows += [
+                ["Forschung: Netto-Investition", "F&E-Aufwand − Abschreibung der kapitalisierten F&E",
+                 f"{mrd(x.rd_expense)} − {mrd(x.rd_amortization)}", mrd(c["rd_net"])],
+                ["EBIT nach Steuern inkl. Forschung", "EBIT nach Steuern + Netto-Investition Forschung",
+                 f"{mrd(c['after_tax_ebit'])} + {mrd(c['rd_net'])}", mrd(c["after_tax_ebit_adjusted"])],
+                ["Reinvestition inkl. Forschung", "Netto-Reinvestition + Netto-Investition Forschung",
+                 f"{mrd(c['reinvestment'])} + {mrd(c['rd_net'])}", mrd(c["reinvestment_adjusted"])],
+            ]
+        table(rows)
+        remember(f"Forschung wird wie eine Investition behandelt und über {RD_LIFE_YEARS} Jahre abgeschrieben. Gewinn "
+                 "und Reinvestition steigen dadurch um denselben Betrag – der FCFF bleibt gleich, aber Wachstum und "
+                 "Kapitalrendite werden richtig gemessen." if c["rd_net"] else
+                 "Ist die Netto-Reinvestition negativ, wurde weniger investiert als abgeschrieben – das erhöht den FCFF."
                  if c["reinvestment"] < 0 else
                  "Je mehr reinvestiert wird, desto weniger bleibt heute frei – dafür wächst das Unternehmen.")
     else:
@@ -217,29 +236,56 @@ with st.container(border=True):
 # --------------------------------------------------------------------------- 4 Wachstum
 
 with st.container(border=True):
+    normalized = c["normalized_years"] > 0
+    past = (x.past_years or [])[:NORMALIZATION_YEARS]
     section(4, "Wachstum: Wie schnell wächst das Unternehmen?",
-            "Das Modell schätzt das Wachstum zuerst aus den Fundamentaldaten: Wer viel und rentabel reinvestiert, "
-            "wächst. Ist dieser Wert nicht positiv, nimmt es das Wachstum des letzten Jahres.",
+            ("Das Modell schätzt das Wachstum aus den Fundamentaldaten: Wer viel und rentabel reinvestiert, wächst. "
+             f"Damit ein einzelnes Ausnahmejahr nicht alles bestimmt, werden Reinvestitionsquote und Rendite über "
+             f"{len(past)} Jahre gemittelt (normalisiertes Basisjahr nach Damodaran).") if normalized else
+            ("Das Modell schätzt das Wachstum zuerst aus den Fundamentaldaten: Wer viel und rentabel reinvestiert, "
+             "wächst. Ist dieser Wert nicht positiv, nimmt es das Wachstum des letzten Jahres."),
             "Das Wachstum bestimmt, wie sich der Cashflow in den nächsten 10 Jahren entwickelt. Langfristig darf es "
             "nicht über dem risikolosen Zins liegen.")
     used_fundamental = c["g_source"].startswith("fundamental")
     mark = lambda used: "✓ verwendet" if used else "nicht verwendet"
+    earnings_name = "EBIT n. St. inkl. Forschung" if fcff else "Jahresüberschuss"
+    capital_name = "Investiertes Kapital (Vorjahr)" if fcff else "Eigenkapital (Vorjahr)"
+    return_name = "Kapitalrendite" if fcff else "Eigenkapitalrendite"
+    if normalized:                                   # die Jahre, aus denen der Durchschnitt gebildet wird
+        sums = [sum(y.earnings for y in past), sum(y.reinvestment for y in past), sum(y.capital for y in past)]
+        table([[y.label, mrd(y.earnings), mrd(y.reinvestment), mrd(y.capital),
+                pct(y.earnings / y.capital, 1) if y.capital > 0 else "–",
+                pct(y.reinvestment / y.earnings, 1) if y.earnings > 0 else "–"] for y in past]
+              + [["Summe", mrd(sums[0]), mrd(sums[1]), mrd(sums[2]), pct(sums[0] / sums[2], 1),
+                  pct(sums[1] / sums[0], 1)]],
+              ("Jahr (4 Quartale)", earnings_name, "Reinvestition", capital_name, return_name, "Reinvestitionsquote"))
     if fcff:
         rows = [
-            ["Investiertes Kapital", "Eigenkapital + Schulden − Kasse (Vorjahr)",
-             f"{mrd(x.equity_prev)} + {mrd(x.debt_prev)} − {mrd(x.cash_prev)}", mrd(c["invested_capital"])],
-            ["Kapitalrendite (ROC)", "EBIT nach Steuern ÷ investiertes Kapital",
-             f"{mrd(c['after_tax_ebit'])} ÷ {mrd(c['invested_capital'])}", pct(c["roc"], 1)],
-            ["Reinvestitionsquote", "Netto-Reinvestition ÷ EBIT nach Steuern",
-             f"{mrd(c['reinvestment'])} ÷ {mrd(c['after_tax_ebit'])}", pct(c["reinvestment_rate"], 1)],
+            ["Investiertes Kapital", "Eigenkapital + Schulden − Kasse + kapitalisierte F&E (Vorjahr)",
+             f"{mrd(x.equity_prev)} + {mrd(x.debt_prev)} − {mrd(x.cash_prev)} + {mrd(x.rd_asset_prev)}",
+             mrd(c["invested_capital"])],
+            ["Kapitalrendite (ROC) im Basisjahr", "EBIT nach Steuern inkl. Forschung ÷ investiertes Kapital",
+             f"{mrd(c['after_tax_ebit_adjusted'])} ÷ {mrd(c['invested_capital'])}", pct(c["roc_base"], 1)],
+            ["Reinvestitionsquote im Basisjahr", "Reinvestition inkl. Forschung ÷ EBIT nach Steuern inkl. Forschung",
+             f"{mrd(c['reinvestment_adjusted'])} ÷ {mrd(c['after_tax_ebit_adjusted'])}",
+             pct(c["reinvestment_rate_base"], 1)],
+        ]
+        if normalized:
+            rows += [
+                ["Kapitalrendite (ROC) normalisiert", "Summe Gewinn ÷ Summe Kapital",
+                 f"{mrd(sums[0])} ÷ {mrd(sums[2])}", pct(c["roc"], 1)],
+                ["Reinvestitionsquote normalisiert", "Summe Reinvestition ÷ Summe Gewinn",
+                 f"{mrd(sums[1])} ÷ {mrd(sums[0])}", pct(c["reinvestment_rate"], 1)],
+            ]
+        rows += [
             ["Fundamentales Wachstum", "ROC × Reinvestitionsquote",
              f"{pct(c['roc'], 1)} × {pct(c['reinvestment_rate'], 1)}",
              f"{pct(c['g_fundamental'])} · {mark(used_fundamental)}"],
             ["Historisches Wachstum", "Umsatz ÷ Umsatz Vorjahr − 1", f"{mrd(x.revenue)} ÷ {mrd(x.revenue_prev)} − 1",
              f"{pct(c['g_historical'])} · {mark(not used_fundamental)}"],
-            ["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Ausreißer dämpfen)",
+            ["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Sicherheitsnetz)",
              f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])],
-            ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum",
+            ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
              f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
             ["Kapitalrendite stabil", f"höchstens WACC + {de(EXCESS_RETURN_CAP * 100)} %-Punkte",
              f"min({pct(c['roc'], 1)}; {pct(c['wacc'])} + {de(EXCESS_RETURN_CAP * 100)} %)", pct(c["roc_stable"], 1)],
@@ -248,19 +294,28 @@ with st.container(border=True):
         ]
     else:
         rows = [
-            ["Eigenkapitalrendite (ROE)", "Jahresüberschuss ÷ Eigenkapital Vorjahr",
-             f"{mrd(x.net_income)} ÷ {mrd(x.equity_prev)}", pct(c["roe"], 1)],
-            ["Reinvestitionsquote", "EK-Reinvestition ÷ Jahresüberschuss",
-             f"{mrd(c['equity_reinvestment'])} ÷ {mrd(x.net_income)}", pct(c["equity_reinvestment_rate"], 1)],
+            ["Eigenkapitalrendite (ROE) im Basisjahr", "Jahresüberschuss ÷ Eigenkapital Vorjahr",
+             f"{mrd(x.net_income)} ÷ {mrd(x.equity_prev)}", pct(c["roe_base"], 1)],
+            ["Reinvestitionsquote im Basisjahr", "EK-Reinvestition ÷ Jahresüberschuss",
+             f"{mrd(c['equity_reinvestment'])} ÷ {mrd(x.net_income)}", pct(c["equity_reinvestment_rate_base"], 1)],
+        ]
+        if normalized:
+            rows += [
+                ["Eigenkapitalrendite (ROE) normalisiert", "Summe Gewinn ÷ Summe Eigenkapital",
+                 f"{mrd(sums[0])} ÷ {mrd(sums[2])}", pct(c["roe"], 1)],
+                ["Reinvestitionsquote normalisiert", "Summe einbehaltener Gewinn ÷ Summe Gewinn",
+                 f"{mrd(sums[1])} ÷ {mrd(sums[0])}", pct(c["equity_reinvestment_rate"], 1)],
+            ]
+        rows += [
             ["Fundamentales Wachstum", "ROE × Reinvestitionsquote",
              f"{pct(c['roe'], 1)} × {pct(c['equity_reinvestment_rate'], 1)}",
              f"{pct(c['g_fundamental'])} · {mark(used_fundamental)}"],
             ["Historisches Wachstum", "Jahresüberschuss ÷ Vorjahr − 1",
              f"{mrd(x.net_income)} ÷ {mrd(x.net_income_prev)} − 1",
              f"{pct(c['g_historical'])} · {mark(not used_fundamental)}"],
-            ["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Ausreißer dämpfen)",
+            ["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Sicherheitsnetz)",
              f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])],
-            ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum",
+            ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
              f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
             ["Eigenkapitalrendite stabil", f"höchstens EK-Kosten stabil + {de(EXCESS_RETURN_CAP * 100)} %-Punkte",
              f"min({pct(c['roe'], 1)}; {pct(c['cost_of_equity_stable'])} + {de(EXCESS_RETURN_CAP * 100)} %)",
@@ -278,16 +333,21 @@ with st.container(border=True):
     base_name = "Umsatz" if fcff else "Jahresüberschuss"
     section(5, "Die nächsten 10 Jahre: Projektion und Abzinsung",
             f"Für jedes Jahr wird der {base_name} mit dem Wachstum fortgeschrieben und daraus der Free Cashflow "
-            f"berechnet" + (f" (Umsatz × EBIT-Marge {pct(c['ebit_margin'], 1)} × (1 − Steuersatz) × "
-                            "(1 − Reinvestitionsquote))" if fcff else " (Jahresüberschuss × (1 − Reinvestitionsquote))")
+            f"berechnet" + (f" (Umsatz × EBIT-Marge {pct(c['ebit_margin'], 1)} × (1 − Steuersatz), plus "
+                            "Netto-Investition Forschung, × (1 − Reinvestitionsquote)). Der Steuersatz läuft dabei "
+                            f"vom tatsächlichen ({pct(c['tax_rate'], 1)}) zum gesetzlichen Satz "
+                            f"({pct(c['tax_rate_stable'], 1)})" if fcff else
+                            " (Jahresüberschuss × (1 − Reinvestitionsquote))")
             + f". Dann wird er mit dem {discount_name} auf heute abgezinst.",
             "Es gibt keine Prognosedaten – jedes Jahr ist eine Fortschreibung aus dem Basisjahr. Der Abzinsfaktor "
             "zeigt, wie stark ein Dollar aus diesem Jahr heute „schrumpft“.")
-    rows = [[str(start_year + p.year), pct(p.growth), mrd(p.base), pct(p.reinvestment_rate, 1), mrd(p.cash_flow),
-             de(p.discount_factor, 3), mrd(p.present_value)] for p in v.projection]
-    rows.append(["Summe", "", "", "", mrd(sum(p.cash_flow for p in v.projection)), "", mrd(b["pv_cash_flows"])])
-    table(rows, ("Jahr", "Wachstum", base_name, "Reinv.-Quote", "Free Cashflow", f"Abzinsfaktor (1 + {discount_name})ⁿ",
-                 "Wert heute"))
+    tax = lambda p: [pct(p.tax_rate, 1)] if fcff else []          # Steuersatz-Spalte nur im FCFF-Pfad
+    rows = [[str(start_year + p.year), pct(p.growth), mrd(p.base), *tax(p), pct(p.reinvestment_rate, 1),
+             mrd(p.cash_flow), de(p.discount_factor, 3), mrd(p.present_value)] for p in v.projection]
+    rows.append(["Summe", "", "", *([""] if fcff else []), "", mrd(sum(p.cash_flow for p in v.projection)), "",
+                 mrd(b["pv_cash_flows"])])
+    table(rows, ("Jahr", "Wachstum", base_name, *(["Steuersatz"] if fcff else []), "Reinv.-Quote", "Free Cashflow",
+                 f"Abzinsfaktor (1 + {discount_name})ⁿ", "Wert heute"))
     p1 = v.projection[0]
     remember(f"Wert heute = Free Cashflow ÷ Abzinsfaktor. Beispiel {start_year + 1}: {mrd(p1.cash_flow)} ÷ "
              f"{de(p1.discount_factor, 3)} = {mrd(p1.present_value)}.")

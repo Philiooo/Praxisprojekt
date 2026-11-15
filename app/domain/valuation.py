@@ -2,6 +2,13 @@
 
 Reine Rechenlogik ohne Datenbank. Zinssätze und Quoten als Dezimalzahl (4,02 % = 0.0402).
 Formelnummern in den Kommentaren beziehen sich auf das WI-Projekt.
+
+Weiterentwicklung gegenüber dem WI-Projekt (Modell 2.0, nach Damodaran):
+- Normalisiertes Basisjahr: Reinvestitionsquote und Rendite als Durchschnitt über fünf Jahre (PastYear).
+- Forschung und Entwicklung wird kapitalisiert (research_asset).
+- Der Steuersatz läuft vom effektiven auf den gesetzlichen Satz (marginal_tax_rate).
+Fehlen diese Angaben in den Eingaben, rechnen value_fcff und value_fcfe exakt wie im WI-Projekt – so bleibt der
+Abgleich mit den WI-Tabellen (check_valuation.py) gültig.
 """
 
 from dataclasses import dataclass
@@ -10,10 +17,14 @@ FORECAST_YEARS = 10           # Prognosezeitraum, Kap. 5.1.3
 EXCESS_RETURN_CAP = 0.05      # stabile Rendite höchstens Kapitalkosten + 5 Prozentpunkte (3.17, 3.22)
 BETA_STABLE = 1.0             # Beta in der stabilen Phase, Kap. 3.4
 SIGNAL_THRESHOLD = 0.20       # Grenze der vierstufigen Indikation, Tab. 6.3
-REPORT_DELAY_DAYS = 45        # Quartalszahlen gelten erst 45 Tage nach Quartalsende als veröffentlicht
-MAX_START_GROWTH = 0.15       # Obergrenze für das Startwachstum (einzelne Ausreißerjahre dämpfen)
+REPORT_DELAY_DAYS = 45        # Ersatzregel ohne Einreichungsdatum: Quartal gilt 45 Tage nach Quartalsende als bekannt
+MAX_START_GROWTH = 0.15       # Obergrenze für das Startwachstum (Sicherheitsnetz gegen Ausreißer)
 MIN_STABLE_GROWTH = 0.0       # Untergrenze für das Dauerwachstum: kein Schrumpfen bis in alle Ewigkeit
-MODEL_VERSION = "1.3.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+NORMALIZATION_YEARS = 5       # Basisjahr normalisieren: Durchschnitt über so viele Jahre (Damodaran: 5 bis 10)
+MIN_NORMALIZATION_YEARS = 3   # mit weniger Jahren wird nicht normalisiert (einzelnes Basisjahr wie im WI-Projekt)
+RD_LIFE_YEARS = 5             # Nutzungsdauer kapitalisierter Forschung und Entwicklung (Annahme, für alle Branchen)
+US_TAX_RATES = ((2018, 0.21), (1993, 0.35))   # gesetzlicher US-Körperschaftsteuersatz (Bund): (gültig ab Jahr, Satz)
+MODEL_VERSION = "2.0.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 
 
 class ValuationError(ValueError):
@@ -111,15 +122,43 @@ def effective_tax_rate(income_tax_expense: float, income_before_tax: float) -> t
     return min(max(rate, 0.0), 0.99), f"Steuersatz {rate:.1%} unplausibel – auf 0–99 % begrenzt"
 
 
+def marginal_tax_rate(year: int) -> float:
+    """Gesetzlicher US-Körperschaftsteuersatz (Bund) im Jahr des Stichtags: 21 % seit 2018 (Tax Cuts and Jobs
+    Act), davor 35 %. Damodaran: Auf Dauer nähert sich der effektive Satz dem gesetzlichen."""
+    for since, rate in US_TAX_RATES:
+        if year >= since:
+            return rate
+    return US_TAX_RATES[-1][1]
+
+
+def research_asset(rd_by_year: list[float], life: int = RD_LIFE_YEARS) -> tuple[float, float]:
+    """Forschung und Entwicklung kapitalisieren (Damodaran): F&E wird wie eine Investition behandelt und linear
+    über `life` Jahre abgeschrieben. rd_by_year: F&E-Aufwand je Jahr, neuestes zuerst.
+    Rückgabe: (Vermögenswert am Ende des neuesten Jahres, Abschreibung im neuesten Jahr).
+    Das neueste Jahr ist noch nicht abgeschrieben; fehlende ältere Jahre zählen als 0."""
+    asset = sum(rd * (life - age) / life for age, rd in enumerate(rd_by_year[:life]))
+    amortization = sum(rd / life for rd in rd_by_year[1:life + 1])
+    return asset, amortization
+
+
 def free_cash_flow_to_firm(ebit: float, income_tax_expense: float, income_before_tax: float, capex: float,
-                           depreciation_amortization: float, delta_working_capital: float) -> dict:
+                           depreciation_amortization: float, delta_working_capital: float,
+                           rd_net: float = 0.0, loss_without_tax: bool = False) -> dict:
     """FCFF aus den Basisgrößen – die EINZIGE Stelle mit dieser Formel (Bewertung, Verlauf und Branche nutzen sie).
-    capex und delta_working_capital mit Vorzeichen „Ausgabe/Zunahme = positiv“."""
-    tax_rate, tax_note = effective_tax_rate(income_tax_expense, income_before_tax)
+    capex und delta_working_capital mit Vorzeichen „Ausgabe/Zunahme = positiv“.
+    rd_net = F&E-Aufwand − Abschreibung der kapitalisierten F&E: erhöht Gewinn und Reinvestition um denselben
+    Betrag, der FCFF bleibt gleich (Damodaran). loss_without_tax: Verlustjahre mit Steuersatz 0 rechnen statt
+    abzubrechen (nur für die Vorjahre der Normalisierung)."""
+    if loss_without_tax and income_before_tax <= 0:
+        tax_rate, tax_note = 0.0, None
+    else:
+        tax_rate, tax_note = effective_tax_rate(income_tax_expense, income_before_tax)
     after_tax_ebit = ebit * (1 - tax_rate)                                           # (3.3)
     reinvestment = capex - depreciation_amortization + delta_working_capital         # Tab. 5.2
     return {"tax_rate": tax_rate, "tax_note": tax_note, "after_tax_ebit": after_tax_ebit,
-            "reinvestment": reinvestment, "fcff": after_tax_ebit - reinvestment}      # (3.6)
+            "reinvestment": reinvestment, "fcff": after_tax_ebit - reinvestment,      # (3.6)
+            "rd_net": rd_net, "after_tax_ebit_adjusted": after_tax_ebit + rd_net,
+            "reinvestment_adjusted": reinvestment + rd_net}
 
 
 def shareholder_payout(dividends_paid: float, net_share_repurchases: float) -> float:
@@ -143,11 +182,35 @@ def terminal_value_without_growth(v: "Valuation") -> float:
     Ohne Wachstum ist keine Reinvestition nötig: ausgeschüttet wird der volle Gewinn
     (FCFF: EBIT nach Steuern, FCFE: Jahresüberschuss)."""
     last, c = v.projection[-1], v.computed
-    earnings = last.base * c["ebit_margin"] * (1 - c["tax_rate"]) if v.path == "FCFF" else last.base
+    earnings = (last.base * (c["ebit_margin"] * (1 - c["tax_rate_stable"]) + c["rd_margin"]) if v.path == "FCFF"
+                else last.base)
     return earnings / v.terminal["discount_rate"] / last.discount_factor
 
 
 # --------------------------------------------------------------------------- Ergebnis
+
+
+@dataclass(frozen=True)
+class PastYear:
+    """Ein Jahr für die Normalisierung des Basisjahres (Damodaran: nicht ein Ausnahmejahr bewerten, sondern ein
+    normales). FCFF-Pfad: Gewinn = EBIT nach Steuern, Kapital = investiertes Kapital des Vorjahres (beide inkl.
+    kapitalisierter F&E). FCFE-Pfad: Gewinn = Jahresüberschuss, Kapital = Eigenkapital des Vorjahres."""
+    label: str
+    earnings: float
+    reinvestment: float
+    capital: float
+
+
+def normalized_base(years: list[PastYear] | None) -> tuple[float, float] | None:
+    """Normalisierte Reinvestitionsquote und Rendite: Summen über die letzten NORMALIZATION_YEARS Jahre
+    (Summe Reinvestition ÷ Summe Gewinn, Summe Gewinn ÷ Summe Kapital). Die Summen gewichten große Jahre stärker
+    und vertragen einzelne Verlustjahre. Rückgabe None, wenn zu wenige Jahre vorliegen oder die Summen nicht
+    positiv sind – dann gilt das einzelne Basisjahr."""
+    years = (years or [])[:NORMALIZATION_YEARS]
+    earnings, capital = sum(y.earnings for y in years), sum(y.capital for y in years)
+    if len(years) < MIN_NORMALIZATION_YEARS or earnings <= 0 or capital <= 0:
+        return None
+    return sum(y.reinvestment for y in years) / earnings, earnings / capital
 
 
 @dataclass
@@ -160,6 +223,7 @@ class ProjectionYear:
     cash_flow: float            # FCFF bzw. FCFE des Jahres
     discount_factor: float
     present_value: float
+    tax_rate: float | None = None   # nur FCFF: Steuersatz des Jahres (läuft vom effektiven zum gesetzlichen)
 
 
 @dataclass
@@ -216,6 +280,12 @@ class FcffInputs:
     risk_free_rate: float
     equity_risk_premium: float
     debt_ratio_stable: float    # FK-Quote der stabilen Phase, Branchenmedian (3.20)
+    # --- Weiterentwicklung nach Damodaran (Modell 2.0). Ohne diese Angaben rechnet value_fcff wie im WI-Projekt.
+    marginal_tax_rate: float | None = None      # gesetzlicher Steuersatz: Ziel in Jahr 10, Steuervorteil der Schulden
+    rd_expense: float = 0.0                     # F&E-Aufwand des Basisjahres
+    rd_amortization: float = 0.0                # Abschreibung der kapitalisierten F&E im Basisjahr
+    rd_asset_prev: float = 0.0                  # kapitalisierte F&E ein Jahr zuvor (Teil des investierten Kapitals)
+    past_years: list[PastYear] | None = None    # Basisjahr und Vorjahre für die Normalisierung, neuestes zuerst
 
 
 def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float = 0.0,
@@ -230,28 +300,38 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         raise ValuationError("Aktienanzahl oder Kurs fehlt")
 
     # --- 1. Kennzahlen des Basisjahres (Tab. 7.2)
+    rd_net = x.rd_expense - x.rd_amortization            # Netto-Investition in Forschung (0 ohne F&E-Angaben)
     base = free_cash_flow_to_firm(x.ebit, x.income_tax_expense, x.income_before_tax, x.capex,
-                                  x.depreciation_amortization, x.delta_working_capital)
+                                  x.depreciation_amortization, x.delta_working_capital, rd_net)
     tax_rate, after_tax_ebit = base["tax_rate"], base["after_tax_ebit"]           # (3.3)
     if base["tax_note"]:
         notes.append(base["tax_note"])
-    invested_capital = x.equity_prev + x.debt_prev - x.cash_prev                   # (3.5)
-    if invested_capital <= 0 or after_tax_ebit <= 0:
+    after_tax_ebit_adjusted = base["after_tax_ebit_adjusted"]                      # inkl. kapitalisierter F&E
+    invested_capital = x.equity_prev + x.debt_prev - x.cash_prev + x.rd_asset_prev # (3.5) + Forschungsvermögen
+    if invested_capital <= 0 or after_tax_ebit_adjusted <= 0:
         raise ValuationError("Investiertes Kapital oder EBIT nach Steuern <= 0: FCFF-Modell nicht anwendbar")
-    roc = after_tax_ebit / invested_capital                                         # (3.1)
+    roc_base = after_tax_ebit_adjusted / invested_capital                           # (3.1)
     reinvestment = base["reinvestment"]                                             # Tab. 5.2
-    reinvestment_rate = reinvestment / after_tax_ebit                               # (3.4)
+    reinvestment_rate_base = base["reinvestment_adjusted"] / after_tax_ebit_adjusted  # (3.4)
     fcff = base["fcff"]                                                             # (3.6)
 
-    # --- 2. Wachstum: fundamental, sonst historisch (Kap. 3.2)
-    g_fundamental = reinvestment_rate * roc                                         # (3.2)
+    # --- 2. Wachstum (Kap. 3.2). Mit Vorjahren: normalisiert (Damodaran). Ohne: Basisjahr, sonst historisch (WI).
     g_historical = x.revenue / x.revenue_prev - 1 if x.revenue_prev else None
-    if g_fundamental > 0:
-        g_start, g_source = g_fundamental, "fundamental"
-    elif g_historical is not None:
-        g_start, g_source = g_historical, "historisches Umsatzwachstum"
+    normalized = normalized_base(x.past_years)
+    if normalized:
+        reinvestment_rate, roc = normalized
+        years_used = min(len(x.past_years), NORMALIZATION_YEARS)
+        g_fundamental = reinvestment_rate * roc                                     # (3.2)
+        g_start, g_source = g_fundamental, f"fundamental, normalisiert über {years_used} Jahre"
     else:
-        raise ValuationError("Weder fundamentales noch historisches Wachstum bestimmbar")
+        reinvestment_rate, roc, years_used = reinvestment_rate_base, roc_base, 0
+        g_fundamental = reinvestment_rate * roc                                     # (3.2)
+        if g_fundamental > 0:
+            g_start, g_source = g_fundamental, "fundamental"
+        elif g_historical is not None:
+            g_start, g_source = g_historical, "historisches Umsatzwachstum"
+        else:
+            raise ValuationError("Weder fundamentales noch historisches Wachstum bestimmbar")
     g_start, g_source = cap_start_growth(g_start, g_source, notes)
 
     # --- 3. Kapitalkosten (Kap. 3.3)
@@ -259,7 +339,9 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     icr, icr_note = interest_coverage(x.ebit, x.interest_expense, x.interest_income)
     rating, spread, rating_note = synthetic_rating(icr, rating_table)
     notes += [n for n in (icr_note, rating_note) if n]
-    cost_of_debt = (x.risk_free_rate + spread) * (1 - tax_rate)                     # (3.13)
+    # Steuersatz der stabilen Phase: gesetzlicher Satz, wenn angegeben – sonst bleibt es beim effektiven (WI)
+    tax_rate_stable = x.marginal_tax_rate if x.marginal_tax_rate is not None else tax_rate
+    cost_of_debt = (x.risk_free_rate + spread) * (1 - tax_rate_stable)              # (3.13)
     equity_weight = x.market_cap / (x.market_cap + x.debt)                          # (3.15)
     debt_weight = 1 - equity_weight                                                 # (3.16)
     wacc = equity_weight * cost_of_equity + debt_weight * cost_of_debt + wacc_shift # (2.4)
@@ -267,7 +349,7 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     # --- 4. Stabile Phase (Kap. 3.4)
     g_stable = floor_stable_growth(min(x.risk_free_rate, g_start), notes)          # (3.18)
     if g_stable_override is not None:
-        g_stable = g_stable_override                                      
+        g_stable = g_stable_override
     roc_stable = min(roc, wacc + EXCESS_RETURN_CAP)                                 # (3.17)
     reinvestment_rate_stable = g_stable / roc_stable                                # (3.19)
     cost_of_equity_stable = x.risk_free_rate + BETA_STABLE * x.equity_risk_premium
@@ -281,18 +363,20 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
 
     # --- 5. Projektion über 10 Jahre (Tab. 5.3)
     margin = x.ebit / x.revenue
+    rd_margin = rd_net / x.revenue                       # Netto-Forschungsinvestition je Dollar Umsatz
     revenue = x.revenue
     projection = []
     for year in range(1, FORECAST_YEARS + 1):
         growth = interpolate(g_start, g_stable, year)
         rr = interpolate(reinvestment_rate, reinvestment_rate_stable, year)
+        tax_year = interpolate(tax_rate, tax_rate_stable, year)                    # effektiv -> gesetzlich
         revenue = revenue * (1 + growth)
-        fcff_year = revenue * margin * (1 - tax_rate) * (1 - rr)
+        fcff_year = revenue * (margin * (1 - tax_year) + rd_margin) * (1 - rr)
         factor = (1 + wacc) ** year
-        projection.append(ProjectionYear(year, growth, rr, revenue, fcff_year, factor, fcff_year / factor))
+        projection.append(ProjectionYear(year, growth, rr, revenue, fcff_year, factor, fcff_year / factor, tax_year))
 
     # --- 6. Terminal Value (Tab. 5.4)
-    after_tax_ebit_11 = projection[-1].base * margin * (1 - tax_rate) * (1 + g_stable)
+    after_tax_ebit_11 = projection[-1].base * (margin * (1 - tax_rate_stable) + rd_margin) * (1 + g_stable)
     fcff_11 = after_tax_ebit_11 * (1 - reinvestment_rate_stable)
     terminal_value = fcff_11 / (wacc_stable - g_stable)                             # (3.24)
     pv_terminal = terminal_value / (1 + wacc) ** FORECAST_YEARS
@@ -313,6 +397,10 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         "g_stable": g_stable, "roc_stable": roc_stable, "reinvestment_rate_stable": reinvestment_rate_stable,
         "cost_of_equity_stable": cost_of_equity_stable, "debt_ratio_stable": x.debt_ratio_stable,
         "wacc_stable": wacc_stable, "ebit_margin": margin,
+        # Weiterentwicklung: roc / reinvestment_rate oben sind die VERWENDETEN Werte (normalisiert, falls möglich)
+        "roc_base": roc_base, "reinvestment_rate_base": reinvestment_rate_base, "normalized_years": years_used,
+        "rd_net": rd_net, "rd_margin": rd_margin, "after_tax_ebit_adjusted": after_tax_ebit_adjusted,
+        "reinvestment_adjusted": base["reinvestment_adjusted"], "tax_rate_stable": tax_rate_stable,
     }
     terminal = {"cash_flow_next": fcff_11, "discount_rate": wacc_stable, "growth": g_stable,
                 "terminal_value": terminal_value, "present_value": pv_terminal,
@@ -343,6 +431,7 @@ class FcfeInputs:
     beta: float
     risk_free_rate: float
     equity_risk_premium: float
+    past_years: list[PastYear] | None = None    # Modell 2.0: Basisjahr und Vorjahre für die Normalisierung
 
 
 def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float | None = None) -> Valuation:
@@ -356,22 +445,30 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
         raise ValuationError("Aktienanzahl oder Kurs fehlt")
 
     # --- 1. Kennzahlen des Basisjahres (Tab. 8.2)
-    roe = x.net_income / x.equity_prev                                              # (3.8)
+    roe_base = x.net_income / x.equity_prev                                         # (3.8)
     payout = shareholder_payout(x.dividends_paid, x.net_share_repurchases)          # Dividenden + Rückkäufe
     equity_reinvestment = x.net_income - payout                                     # (3.9)
-    equity_reinvestment_rate = equity_reinvestment / x.net_income                   # (3.10)
+    equity_reinvestment_rate_base = equity_reinvestment / x.net_income              # (3.10)
     fcfe = x.net_income - equity_reinvestment                                       # (3.7)
     payout_ratio = x.dividends_paid / x.net_income                                  # (3.11)
 
-    # --- 2. Wachstum: fundamental, sonst historisch
-    g_fundamental = equity_reinvestment_rate * roe
+    # --- 2. Wachstum. Mit Vorjahren: normalisiert (Damodaran). Ohne: Basisjahr, sonst historisch (WI).
     g_historical = x.net_income / x.net_income_prev - 1 if x.net_income_prev > 0 else None
-    if g_fundamental > 0:
-        g_start, g_source = g_fundamental, "fundamental"
-    elif g_historical is not None:
-        g_start, g_source = g_historical, "historisches Gewinnwachstum"
+    normalized = normalized_base(x.past_years)
+    if normalized:
+        equity_reinvestment_rate, roe = normalized
+        years_used = min(len(x.past_years), NORMALIZATION_YEARS)
+        g_fundamental = equity_reinvestment_rate * roe
+        g_start, g_source = g_fundamental, f"fundamental, normalisiert über {years_used} Jahre"
     else:
-        raise ValuationError("Weder fundamentales noch historisches Wachstum bestimmbar")
+        equity_reinvestment_rate, roe, years_used = equity_reinvestment_rate_base, roe_base, 0
+        g_fundamental = equity_reinvestment_rate * roe
+        if g_fundamental > 0:
+            g_start, g_source = g_fundamental, "fundamental"
+        elif g_historical is not None:
+            g_start, g_source = g_historical, "historisches Gewinnwachstum"
+        else:
+            raise ValuationError("Weder fundamentales noch historisches Wachstum bestimmbar")
     g_start, g_source = cap_start_growth(g_start, g_source, notes)
 
     # --- 3. Eigenkapitalkosten und stabile Phase
@@ -410,6 +507,9 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
         "g_fundamental": g_fundamental, "g_historical": g_historical, "g_start": g_start, "g_source": g_source,
         "cost_of_equity": cost_of_equity, "g_stable": g_stable, "cost_of_equity_stable": cost_of_equity_stable,
         "roe_stable": roe_stable, "equity_reinvestment_rate_stable": equity_reinvestment_rate_stable,
+        # Weiterentwicklung: roe / equity_reinvestment_rate oben sind die VERWENDETEN Werte (normalisiert)
+        "roe_base": roe_base, "equity_reinvestment_rate_base": equity_reinvestment_rate_base,
+        "normalized_years": years_used,
     }
     terminal = {"cash_flow_next": fcfe_11, "discount_rate": cost_of_equity_stable, "growth": g_stable,
                 "terminal_value": terminal_value, "present_value": pv_terminal,

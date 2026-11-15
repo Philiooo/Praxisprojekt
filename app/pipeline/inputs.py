@@ -1,8 +1,11 @@
 """Phase 1 der Bewertung: Rohdaten eines Unternehmens zum Stichtag aus der Datenbank zusammenstellen.
 
 Stichtagsregeln (bewusste Entscheidungen, in der Doku begründen):
-- Basisjahr: die letzten vier Quartale, die am Stichtag veröffentlicht waren (Quartalsende mindestens 
-  45 Tage vor dem Stichtag, TTM), Vorjahr: die vier davor.
+- Ein Quartal zählt ab dem Tag, an dem der Bericht bei der SEC eingereicht wurde (filing_date). Fehlt das Datum
+  oder ist es unplausibel, gilt die Ersatzregel: 45 Tage nach Quartalsende (known_at).
+- Basisjahr: die letzten vier bekannten Quartale (TTM), Vorjahr: die vier davor.
+- Normalisierung: bis zu fünf Jahresblöcke aus den letzten 20 bekannten Quartalen; für die Kapitalisierung von
+  Forschung und Entwicklung der F&E-Aufwand von bis zu zehn Jahren.
 - Bilanz: letztes Quartal (n) und das Quartal ein Jahr davor (n-1).
 - Kurs: Schlusskurs am Stichtag bzw. letzter Handelstag davor.
 - Marktkapitalisierung: Kurs x verwässerte Aktienanzahl des letzten Quartals.
@@ -28,8 +31,9 @@ from app.db.repository import (get_all_quarters, get_company, get_daily_value, g
 from app.domain.beta import BETA_MONTHS, estimate_beta
 from app.domain.fiscal_year import FiscalYear, IncompleteYear, combine_quarters
 from app.domain.index_membership import members_at
-from app.domain.valuation import (REPORT_DELAY_DAYS, FcfeInputs, FcffInputs, RatingClass, Valuation,
-                                  ValuationError, classify, free_cash_flow_to_firm, shareholder_payout,
+from app.domain.valuation import (MIN_NORMALIZATION_YEARS, NORMALIZATION_YEARS, RD_LIFE_YEARS, REPORT_DELAY_DAYS, FcfeInputs, FcffInputs,
+                                  PastYear, RatingClass, Valuation, ValuationError, classify,
+                                  free_cash_flow_to_firm, marginal_tax_rate, research_asset, shareholder_payout,
                                   value_fcfe, value_fcff)
 
 RISK_FREE = "risk_free_rate"
@@ -38,6 +42,10 @@ ICR = "icr_table"
 MAX_PRICE_AGE_DAYS = 10     # älterer Kurs -> Aktie wurde vermutlich nicht mehr gehandelt
 MARKET_INDEX = "^GSPC"      # S&P 500 als Marktportfolio für die Beta-Regression (app/importer/index_prices.py)
 MIN_PEERS = 5               # weniger Vergleichsunternehmen -> eigene FK-Quote
+MIN_FILING_LAG_DAYS = 10    # Einreichung früher als 10 Tage nach Quartalsende ist unplausibel -> Ersatzregel
+SPARE_QUARTERS = 3          # so viele neueste Quartale können am Stichtag noch nicht eingereicht sein
+RD_FIELD = "researchAndDevelopmentExpenses"
+INCOME_QUARTERS = 4 * (NORMALIZATION_YEARS + RD_LIFE_YEARS)     # 5 Jahre Normalisierung + 5 Jahre F&E davor
 
 
 @dataclass
@@ -62,8 +70,10 @@ def value(year: FiscalYear | dict, name: str, required: bool = True) -> float:
 
 # --------------------------------------------------------------------------- gemeinsame Bausteine
 
-def fcff_from_statements(income: FiscalYear | dict, cash: FiscalYear | dict) -> dict:
-    """FCFF-Bausteine direkt aus GuV und Cashflow-Rechnung (FMP-Vorzeichen werden hier umgedreht)."""
+def fcff_from_statements(income: FiscalYear | dict, cash: FiscalYear | dict, rd_net: float = 0.0,
+                         loss_without_tax: bool = False) -> dict:
+    """FCFF-Bausteine direkt aus GuV und Cashflow-Rechnung (FMP-Vorzeichen werden hier umgedreht).
+    rd_net und loss_without_tax: siehe free_cash_flow_to_firm."""
     return free_cash_flow_to_firm(
         ebit=value(income, "operatingIncome"),
         income_tax_expense=value(income, "incomeTaxExpense"),
@@ -71,6 +81,7 @@ def fcff_from_statements(income: FiscalYear | dict, cash: FiscalYear | dict) -> 
         capex=-value(cash, "capitalExpenditure"),                        # FMP negativ -> Ausgabe positiv
         depreciation_amortization=value(income, "depreciationAndAmortization"),
         delta_working_capital=-value(cash, "changeInWorkingCapital"),   # Vorzeichen umdrehen (WI 3.1, Punkt 10)
+        rd_net=rd_net, loss_without_tax=loss_without_tax,
     )
 
 
@@ -81,30 +92,113 @@ def net_share_repurchases(cash: FiscalYear | dict) -> float:
     return max(repurchased - issued, 0.0)
 
 
-def reported_until(day: datetime) -> datetime:
-    """Letztes Quartalsende, dessen Zahlen am Stichtag schon veröffentlicht waren (kein Look-ahead).
-    Annahme: Veröffentlichung 45 Tage nach Quartalsende (SEC-Frist 10-Q: 40 Tage, 10-K: 60 Tage)."""
-    return day - timedelta(days=REPORT_DELAY_DAYS)
+def known_at(quarter: dict) -> datetime:
+    """Tag, ab dem die Zahlen eines Quartals öffentlich bekannt waren (kein Look-ahead): das Einreichungsdatum
+    des Berichts bei der SEC. Fehlt es oder ist es unplausibel (weniger als 10 Tage nach Quartalsende, etwa bei
+    sehr alten Datensätzen), gilt die Ersatzregel 45 Tage nach Quartalsende (SEC-Frist 10-Q: 40 Tage)."""
+    filed = quarter.get("filing_date")
+    if filed is None or (filed - quarter["period_end"]).days < MIN_FILING_LAG_DAYS:
+        return quarter["period_end"] + timedelta(days=REPORT_DELAY_DAYS)
+    return filed
+
+
+def known_quarters(db: Database, ticker: str, statement_type: str, day: datetime, count: int) -> list[dict]:
+    """Die letzten `count` Quartale, die am Stichtag bekannt waren, chronologisch."""
+    candidates = get_last_quarters(db, ticker, statement_type, day, count=count + SPARE_QUARTERS)
+    return [q for q in candidates if known_at(q) <= day][-count:]
 
 
 def load_statements(db: Database, ticker: str, day: datetime) -> dict:
-    """TTM und Vorjahr (GuV), TTM Cashflow, Bilanz n und n-1 – nur Quartale, die am Stichtag bekannt waren."""
-    known = reported_until(day)
+    """TTM und Vorjahr (GuV), TTM Cashflow, Bilanz n und n-1 – nur Quartale, die am Stichtag bekannt waren.
+    Dazu die Jahresblöcke für die Normalisierung ("blocks") und der F&E-Aufwand je Jahr ("rd_by_year")."""
     try:
-        income_8 = get_last_quarters(db, ticker, "income_statement", known, count=8)
-        cash_4 = get_last_quarters(db, ticker, "cash_flow_statement", known, count=4)
-        balance_5 = get_last_quarters(db, ticker, "balance_sheet", known, count=5)
-        if len(income_8) < 8 or len(balance_5) < 5:
+        income_all = known_quarters(db, ticker, "income_statement", day, count=INCOME_QUARTERS)
+        if len(income_all) < 8:
             raise IncompleteYear("zu wenige Quartale bis zum Stichtag (benötigt: 8 GuV, 5 Bilanz)")
-        income = combine_quarters(income_8[4:], "TTM GuV")
-        income_prev = combine_quarters(income_8[:4], "Vorjahr GuV")
-        cash = combine_quarters(cash_4, "TTM Cashflow")
+        # Cashflow und Bilanz bis zum selben Quartal wie die GuV (alle drei stehen im selben Bericht)
+        last_end = income_all[-1]["period_end"]
+        cash_all = get_last_quarters(db, ticker, "cash_flow_statement", last_end, count=4 * NORMALIZATION_YEARS)
+        balance_all = get_last_quarters(db, ticker, "balance_sheet", last_end, count=4 * NORMALIZATION_YEARS + 1)
+        if len(balance_all) < 5:
+            raise IncompleteYear("zu wenige Quartale bis zum Stichtag (benötigt: 8 GuV, 5 Bilanz)")
+        income = combine_quarters(income_all[-4:], "TTM GuV")
+        income_prev = combine_quarters(income_all[-8:-4], "Vorjahr GuV")
+        cash = combine_quarters(cash_all[-4:], "TTM Cashflow")
     except IncompleteYear as exc:
         raise ValuationError(str(exc)) from exc
     if cash.period_end != income.period_end:
         raise ValuationError("GuV und Cashflow enden nicht im selben Quartal")
-    return {"income": income, "income_prev": income_prev, "cash": cash,
-            "balance": balance_5[-1], "balance_prev": balance_5[0], "last_income_quarter": income_8[-1]}
+    statements = {"income": income, "income_prev": income_prev, "cash": cash, "balance": balance_all[-1],
+                  "balance_prev": balance_all[-5], "last_income_quarter": income_all[-1]}
+    statements["blocks"], statements["rd_by_year"] = year_blocks(income_all, cash_all, balance_all, statements)
+    return statements
+
+
+def year_blocks(income_all: list[dict], cash_all: list[dict], balance_all: list[dict],
+                base: dict) -> tuple[list[dict], list[float]]:
+    """Zerlegt die bekannten Quartale rückwärts in Jahresblöcke (je vier Quartale), neuester zuerst.
+    Rückgabe: (Blöcke mit GuV, Cashflow und Bilanz des Vorjahres – höchstens NORMALIZATION_YEARS,
+    F&E-Aufwand je Jahr – so weit die Quartale lückenlos reichen). Block 0 ist das Basisjahr."""
+    cash_by_end = {q["period_end"]: q for q in cash_all}
+    balance_by_end = {q["period_end"]: q for q in balance_all}
+    blocks, rd_by_year = [], []
+    for i in range(len(income_all) // 4):
+        end = len(income_all) - 4 * i
+        quarters = income_all[end - 4:end]
+        try:
+            income = combine_quarters(quarters, f"Jahr bis {quarters[-1]['period_end']:%m/%Y}")
+        except IncompleteYear:
+            break                                       # Lücke in den Quartalen: ältere Jahre nicht mehr verwenden
+        rd_by_year.append(value(income, RD_FIELD, required=False))
+        if i == 0:                                      # Basisjahr: dieselben Objekte wie in der Bewertung
+            blocks.append({"income": base["income"], "cash": base["cash"], "balance_prev": base["balance_prev"]})
+            continue
+        if len(blocks) != i or i >= NORMALIZATION_YEARS or end - 5 < 0:
+            continue                                    # nur noch F&E sammeln
+        balance_prev = balance_by_end.get(income_all[end - 5]["period_end"])       # Quartal vor Beginn des Blocks
+        cash_quarters = [cash_by_end.get(q["period_end"]) for q in quarters]
+        if balance_prev is None or None in cash_quarters:
+            continue
+        try:
+            cash = combine_quarters(cash_quarters, "Cashflow")
+        except IncompleteYear:
+            continue
+        blocks.append({"income": income, "cash": cash, "balance_prev": balance_prev})
+    return blocks, rd_by_year
+
+
+def fcff_past_years(statements: dict) -> list[PastYear]:
+    """Je Jahresblock Gewinn, Reinvestition und Kapital für die Normalisierung im FCFF-Pfad – mit kapitalisierter
+    F&E, sonst dieselben Formeln wie im Basisjahr. Verlustjahre zählen mit Steuersatz 0."""
+    rd, years = statements["rd_by_year"], []
+    for i, block in enumerate(statements["blocks"]):
+        rd_net = rd[i] - research_asset(rd[i:])[1]
+        try:
+            base = fcff_from_statements(block["income"], block["cash"], rd_net, loss_without_tax=True)
+            balance = block["balance_prev"]
+            capital = (value(balance, "totalStockholdersEquity") + value(balance, "totalDebt")
+                       - value(balance, "cashAndCashEquivalents") + research_asset(rd[i + 1:])[0])
+        except ValuationError:
+            break                                       # Wert fehlt: ältere Jahre nicht mehr verwenden
+        years.append(PastYear(f"{block['income'].period_start:%m/%Y}–{block['income'].period_end:%m/%Y}",
+                              base["after_tax_ebit_adjusted"], base["reinvestment_adjusted"], capital))
+    return years
+
+
+def fcfe_past_years(statements: dict) -> list[PastYear]:
+    """Je Jahresblock Jahresüberschuss, einbehaltener Gewinn und Eigenkapital des Vorjahres (FCFE-Pfad)."""
+    years = []
+    for block in statements["blocks"]:
+        income, cash = block["income"], block["cash"]
+        try:
+            net_income = value(income, "netIncome")
+            payout = shareholder_payout(-value(cash, "dividendsPaid", required=False), net_share_repurchases(cash))
+            capital = value(block["balance_prev"], "totalStockholdersEquity")
+        except ValuationError:
+            break
+        years.append(PastYear(f"{income.period_start:%m/%Y}–{income.period_end:%m/%Y}", net_income,
+                              net_income - payout, capital))
+    return years
 
 
 def load_market(db: Database, ticker: str, day: datetime, company: dict, beta: float | None) -> dict:
@@ -146,8 +240,8 @@ def load_market(db: Database, ticker: str, day: datetime, company: dict, beta: f
 
 def market_debt_ratio(db: Database, ticker: str, day: datetime) -> float | None:
     """FK-Quote = Schulden / (Marktkapitalisierung + Schulden) zum Stichtag (3.20); None, wenn Daten fehlen."""
-    balance = get_last_quarters(db, ticker, "balance_sheet", reported_until(day), count=1)
-    income = get_last_quarters(db, ticker, "income_statement", reported_until(day), count=1)
+    income = known_quarters(db, ticker, "income_statement", day, count=1)
+    balance = get_last_quarters(db, ticker, "balance_sheet", income[0]["period_end"], count=1) if income else []
     price = get_price_on_or_before(db, ticker, day)
     if not balance or not income or price is None or (day - price["date"]).days > MAX_PRICE_AGE_DAYS:
         return None
@@ -179,6 +273,19 @@ def sector_median_debt_ratio(db: Database, sector: str | None, day: datetime) ->
 # --------------------------------------------------------------------------- FCFF und FCFE
 
 
+def known_source(quarter: dict) -> str:
+    """Quellenangabe: letztes verwendetes Quartal und seit wann es bekannt war."""
+    rule = "eingereicht" if known_at(quarter) == quarter.get("filing_date") else "Ersatzregel 45 Tage:"
+    return f"Quartal bis {quarter['period_end']:%d.%m.%Y}, {rule} {known_at(quarter):%d.%m.%Y}"
+
+
+def normalization_source(past_years: list[PastYear]) -> str:
+    if len(past_years) < MIN_NORMALIZATION_YEARS:
+        return "nicht normalisiert (zu wenige Jahre)"
+    used = past_years[:NORMALIZATION_YEARS]
+    return f"Summen über {len(used)} Jahre ({used[-1].label.split('–')[0]}–{used[0].label.split('–')[1]})"
+
+
 def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict, beta: float | None,
                         debt_ratio_stable: float | None) -> CollectedInputs:
     s = load_statements(db, ticker, day)
@@ -205,6 +312,13 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
             notes.append("Zu wenige Vergleichsunternehmen – eigene FK-Quote statt Branchenmedian")
 
     income, cash, balance, balance_prev = s["income"], s["cash"], s["balance"], s["balance_prev"]
+    # Weiterentwicklung nach Damodaran: F&E kapitalisieren, Basisjahr normalisieren, gesetzlicher Steuersatz
+    rd = s["rd_by_year"]
+    past_years = fcff_past_years(s)
+    if len(past_years) < MIN_NORMALIZATION_YEARS:
+        notes.append(f"Nur {len(past_years)} Jahr(e) Daten – Basisjahr nicht normalisiert")
+    if rd[0] > 0 and len(rd) <= RD_LIFE_YEARS:
+        notes.append(f"F&E-Aufwand nur für {len(rd)} Jahr(e) vorhanden – kapitalisierte Forschung unterschätzt")
     inputs = FcffInputs(
         ticker=ticker,
         sector=company.get("sector"),
@@ -232,10 +346,19 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         risk_free_rate=m["risk_free_rate"],
         equity_risk_premium=m["equity_risk_premium"],
         debt_ratio_stable=debt_ratio_stable,
+        marginal_tax_rate=marginal_tax_rate(day.year),
+        rd_expense=rd[0],
+        rd_amortization=research_asset(rd)[1],
+        rd_asset_prev=research_asset(rd[1:])[0],
+        past_years=past_years,
     )
     table = [RatingClass(c["min_icr"], c["rating"], c["spread"]) for c in icr["classes"]]
     sources = {"base_period": f"{income.period_start:%m/%Y}–{income.period_end:%m/%Y}", **m["sources"],
-               "icr_table": f"Damodaran {icr['year']}", "debt_ratio_stable": debt_ratio_source}
+               "icr_table": f"Damodaran {icr['year']}", "debt_ratio_stable": debt_ratio_source,
+               "known": known_source(s["last_income_quarter"]),
+               "marginal_tax_rate": f"US-Körperschaftsteuer (Bund) {day.year}",
+               "rd": f"F&E-Aufwand aus {len(rd)} Jahren, Nutzungsdauer {RD_LIFE_YEARS} Jahre",
+               "normalization": normalization_source(past_years)}
     return CollectedInputs("FCFF", inputs, table, sources, notes)
 
 
@@ -244,6 +367,9 @@ def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
     s = load_statements(db, ticker, day)
     m = load_market(db, ticker, day, company, beta)
     cash = s["cash"]
+    past_years = fcfe_past_years(s)
+    notes = ([f"Nur {len(past_years)} Jahr(e) Daten – Basisjahr nicht normalisiert"]
+             if len(past_years) < MIN_NORMALIZATION_YEARS else [])
     inputs = FcfeInputs(
         ticker=ticker,
         sector=company.get("sector"),
@@ -257,10 +383,12 @@ def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
         beta=m["beta"],
         risk_free_rate=m["risk_free_rate"],
         equity_risk_premium=m["equity_risk_premium"],
+        past_years=past_years,
     )
     sources = {"base_period": f"{s['income'].period_start:%m/%Y}–{s['income'].period_end:%m/%Y}",
-               **m["sources"]}
-    return CollectedInputs("FCFE", inputs, None, sources, [])
+               **m["sources"], "known": known_source(s["last_income_quarter"]),
+               "normalization": normalization_source(past_years)}
+    return CollectedInputs("FCFE", inputs, None, sources, notes)
 
 
 # --------------------------------------------------------------------------- Einstieg
@@ -312,9 +440,9 @@ def sensitivity(collected: CollectedInputs, base: Valuation, wacc_steps=(-0.02, 
 def cash_flow_history(db: Database, ticker: str, day: datetime, path: str, years: int = 10) -> list[dict]:
     """Free Cashflow der letzten 12 Monate zu jedem Quartalsende vor dem Stichtag – mit denselben Formeln
     wie im Basisjahr. Rückgabe chronologisch: [{"period_end": datetime, "value": float}, ...]."""
-    known = reported_until(day)                     # nur Quartale, die am Stichtag veröffentlicht waren
-    income = {q["period_end"]: q for q in get_all_quarters(db, ticker, "income_statement") if q["period_end"] <= known}
-    cash = {q["period_end"]: q for q in get_all_quarters(db, ticker, "cash_flow_statement") if q["period_end"] <= known}
+    # nur Quartale, die am Stichtag bekannt waren (Cashflow steht im selben Bericht wie die GuV)
+    income = {q["period_end"]: q for q in get_all_quarters(db, ticker, "income_statement") if known_at(q) <= day}
+    cash = {q["period_end"]: q for q in get_all_quarters(db, ticker, "cash_flow_statement") if q["period_end"] in income}
     ends = sorted(set(income) & set(cash))          # nur Quartale, für die beide Berichte vorliegen
     cutoff = datetime(day.year - years, day.month, min(day.day, 28), tzinfo=day.tzinfo)
     history = []

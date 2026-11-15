@@ -18,7 +18,7 @@ from app.domain.valuation import (MAX_START_GROWTH, MIN_STABLE_GROWTH, Valuation
                                   effective_tax_rate, free_cash_flow_to_firm, investment_signal, value_fcfe,
                                   value_fcff)
 from app.pipeline.history import backtest
-from app.pipeline.inputs import reported_until
+from app.pipeline.inputs import known_at
 
 UTC = timezone.utc
 
@@ -113,12 +113,19 @@ def test_investment_signal_four_levels():
 
 
 def test_apple_quarter_unknown_on_valuation_date():
-    """Das Apple-Quartal bis 28.09.2024 (veröffentlicht 31.10.2024) gilt am 16.10.2024 als unbekannt,
-    das Quartal bis 29.06.2024 als bekannt; am 15.11.2024 ist auch das September-Quartal bekannt."""
-    known = reported_until(datetime(2024, 10, 16, tzinfo=UTC))
-    assert datetime(2024, 9, 28, tzinfo=UTC) > known
-    assert datetime(2024, 6, 29, tzinfo=UTC) <= known
-    assert datetime(2024, 9, 28, tzinfo=UTC) <= reported_until(datetime(2024, 11, 15, tzinfo=UTC))
+    """Das Apple-Quartal bis 28.09.2024 (Bericht eingereicht am 01.11.2024) gilt am 16.10.2024 als unbekannt,
+    das Quartal bis 29.06.2024 (eingereicht am 02.08.2024) als bekannt. Ohne Einreichungsdatum oder bei einem
+    unplausiblen Datum gilt die Ersatzregel: 45 Tage nach Quartalsende."""
+    day = datetime(2024, 10, 16, tzinfo=UTC)
+    september = {"period_end": datetime(2024, 9, 28, tzinfo=UTC), "filing_date": datetime(2024, 11, 1, tzinfo=UTC)}
+    june = {"period_end": datetime(2024, 6, 29, tzinfo=UTC), "filing_date": datetime(2024, 8, 2, tzinfo=UTC)}
+    assert known_at(september) > day
+    assert known_at(june) <= day
+    assert known_at(september) <= datetime(2024, 11, 15, tzinfo=UTC)
+    without_date = {"period_end": datetime(2024, 9, 28, tzinfo=UTC), "filing_date": None}
+    assert known_at(without_date) == datetime(2024, 11, 12, tzinfo=UTC)          # 28.09. + 45 Tage
+    same_day = {"period_end": datetime(1990, 9, 30, tzinfo=UTC), "filing_date": datetime(1990, 9, 30, tzinfo=UTC)}
+    assert known_at(same_day) == datetime(1990, 11, 14, tzinfo=UTC)              # unplausibel -> Ersatzregel
 
 
 # --------------------------------------------------------------------------- Beta-Regression
@@ -171,7 +178,6 @@ def test_backtest_uses_price_one_year_after_valuation_date():
     assert len(points) == 1
     assert points[0]["model"] == pytest.approx(0.10)
     assert points[0]["next_year"] == pytest.approx(0.30)
-
 
 # --------------------------------------------------------------------------- Untergrenze Dauerwachstum
 

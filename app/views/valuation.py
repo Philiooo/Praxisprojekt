@@ -3,14 +3,14 @@
 Unternehmen und Stichtag werden auf der Seite „Investment-Check“ gewählt (session_state.request)."""
 
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import streamlit as st
 
 from app.domain.valuation import ValuationError
 from app.pipeline.history import backtest, load_history, price_series
-from app.pipeline.inputs import evaluate, sensitivity
+from app.pipeline.inputs import MARKET_INDEX, evaluate, sensitivity
 from app.views import charts
 from app.views.charts import MIO, de
 from app.views.state import cash_history, company_list, compute, require_database
@@ -19,7 +19,8 @@ PERCENT = {"risk_free_rate", "equity_risk_premium", "debt_ratio_stable", "tax_ra
            "g_fundamental", "g_historical", "g_start", "cost_of_equity", "default_spread", "cost_of_debt",
            "equity_weight", "debt_weight", "wacc", "g_stable", "roc_stable", "reinvestment_rate_stable",
            "cost_of_equity_stable", "wacc_stable", "ebit_margin", "roe", "equity_reinvestment_rate",
-           "payout_ratio", "roe_stable", "equity_reinvestment_rate_stable"}
+           "payout_ratio", "roe_stable", "equity_reinvestment_rate_stable", "roc_base", "reinvestment_rate_base",
+           "tax_rate_stable", "marginal_tax_rate", "rd_margin", "roe_base", "equity_reinvestment_rate_base"}
 
 
 def pct(x: float, digits: int = 2) -> str:
@@ -114,6 +115,10 @@ with st.container(border=True):
                     if c["reinvestment"] < 0 else f"Davon werden {mrd(c['reinvestment'])} wieder investiert")
         say(f"Von **{mrd(x.revenue)}** Umsatz bleiben nach Kosten und Steuern **{mrd(c['after_tax_ebit'])}**. "
             f"{reinvest}: Frei verfügbar sind **{mrd(c['fcff'])}**.")
+        if c["rd_net"]:
+            st.caption(f"Für Wachstum und Kapitalrendite zählt Forschung und Entwicklung zusätzlich als Investition "
+                       f"({mrd(c['rd_net'])} netto). Der FCFF ändert sich dadurch nicht – Details im Rechenweg, "
+                       "Abschnitt 3.".replace("$", "\\$"))
     else:
         say(f"Vom Jahresüberschuss von **{mrd(x.net_income)}** fließen **{mrd(c['fcfe'])}** als Dividenden und "
             f"Aktienrückkäufe an die Aktionäre. Der Rest ({mrd(c['equity_reinvestment'])}) bleibt im Unternehmen.")
@@ -131,11 +136,14 @@ with st.container(border=True):
     if len(history) >= 4:
         past = [h["value"] for h in history]
         years_back = request["day"].year - history[0]["period_end"].year
+        steady = c["fcff" if fcff else "fcfe"] * (1 + c["g_stable"]) ** 10
+        compare = ("Das Modell liegt darunter, weil es mit mehr Reinvestition" + (" und höheren Steuern" if fcff else "")
+                   + " rechnet." if last.cash_flow < steady else
+                   "Das Modell liegt darüber, weil es in den ersten Jahren mit mehr Wachstum rechnet.")
         say(f"In den letzten **{years_back} Jahren** lag der {v.path} zwischen **{mrd(min(past))}** und "
             f"**{mrd(max(past))}**. Das Modell nimmt für {start_year + 10} **{mrd(last.cash_flow)}** an. "
-            f"Die gepunktete Linie schreibt den heutigen Cashflow nur mit {pct(c['g_stable'])} fort, ohne dass mehr "
-            f"reinvestiert wird ({mrd(c['fcff' if fcff else 'fcfe'] * (1 + c['g_stable']) ** 10)}). Das Modell liegt "
-            f"darunter, weil die Reinvestitionsquote auf den Wert der stabilen Phase steigt.")
+            f"Die gepunktete Linie schreibt den heutigen Cashflow nur mit {pct(c['g_stable'])} fort, ohne dass sich "
+            f"sonst etwas ändert ({mrd(steady)}). {compare}")
     growth = (f"Das Wachstum bleibt bei **{pct(c['g_stable'])}**" if abs(c["g_start"] - c["g_stable"]) < 1e-6
               else f"Das Wachstum läuft von **{pct(c['g_start'])}** auf **{pct(c['g_stable'])}**")
     say(f"{growth}, die Reinvestitionsquote "
@@ -202,24 +210,29 @@ with st.container(border=True):
 
 with st.container(border=True):
     st.subheader("5 · Hat das Modell früher gestimmt?")
-    st.caption("Jeder Punkt ist eine frühere Quartalsbewertung: was das Modell damals sagte (links/rechts) und was der "
-               "Kurs im Jahr danach wirklich machte (oben/unten).")
+    st.caption("Jeder Punkt ist eine frühere Quartalsbewertung: was das Modell damals sagte (links/rechts) und ob die "
+               "Aktie im Jahr danach besser oder schlechter lief als der S&P 500 (oben/unten).")
     history = load_history(db, v.ticker)
-    prices = price_series(db, v.ticker, history[0]["date"], datetime.now(timezone.utc)) if history else []
-    points = backtest(history, prices)
+    now = datetime.now(timezone.utc)
+    prices = price_series(db, v.ticker, history[0]["date"], now) if history else []
+    market = price_series(db, MARKET_INDEX, history[0]["date"] - timedelta(days=10), now) if history else []
+    points = backtest(history, prices, market)
     if len(points) < 4:
         st.caption("Dafür fehlen noch die Quartalsbewertungen – auf der Seite **Investment-Check** in Abschnitt 1 "
                    "„Verlauf jetzt berechnen“ klicken.")
     else:
         st.plotly_chart(charts.backtest_chart(points), width="stretch", config=plotly_config)
-        rose = sum(p["next_year"] > 0 for p in points)
-        right = sum((p["model"] > 0) == (p["next_year"] > 0) for p in points)
-        say(f"Der Kurs stieg nach **{rose} von {len(points)}** Stichtagen. Die Richtung des Modells (günstig → steigt, "
-            f"teuer → fällt) traf in **{right} von {len(points)}** Fällen zu.")
+        beat = sum(p["excess"] > 0 for p in points)
+        right = sum((p["model"] > 0) == (p["excess"] > 0) for p in points)
+        say(f"Die Aktie lief nach **{beat} von {len(points)}** Stichtagen besser als der S&P 500. Die Richtung des "
+            f"Modells (günstig → besser als der Markt, teuer → schlechter) traf in **{right} von {len(points)}** "
+            "Fällen zu.")
         help_box("Rechts von der Mitte fand das Modell die Aktie günstig (fairer Wert über dem Kurs), links teuer. "
-                 "Oben ist der Kurs im Jahr danach gestiegen, unten gefallen. Grün: Die Richtung des Modells stimmte "
-                 "(rechts oben oder links unten), rot: Sie stimmte nicht. Der Rückblick nutzt alle gespeicherten "
-                 "Quartalsbewertungen, auch die nach dem gewählten Stichtag.")
+                 "Oben lief die Aktie im Jahr danach besser als der S&P 500, unten schlechter (Kursänderung der Aktie "
+                 "minus Kursänderung des Index). So zählt nicht, dass in guten Börsenjahren fast alles steigt. Grün: "
+                 "Die Richtung des Modells stimmte (rechts oben oder links unten), rot: Sie stimmte nicht. Der "
+                 "Rückblick nutzt alle gespeicherten Quartalsbewertungen, auch die nach dem gewählten Stichtag. Er "
+                 "ist eine Einordnung, kein statistischer Test.")
 
 # --------------------------------------------------------------------------- Alle Zahlen
 
@@ -227,7 +240,7 @@ with st.expander("Alle Zahlen anzeigen (Rohdaten, Kennzahlen, Quellen)"):
     if request.get("run_id"):
         st.caption(f"Gespeichert, run_id {request['run_id']}")
     tab1, tab2, tab3 = st.tabs(["Rohdaten", "Kennzahlen", "Projektion"])
-    rows = [(k, fmt(k, val)) for k, val in asdict(x).items() if k not in ("ticker", "sector")]
+    rows = [(k, fmt(k, val)) for k, val in asdict(x).items() if k not in ("ticker", "sector", "past_years")]
     tab1.dataframe(pd.DataFrame(rows, columns=["Größe", "Wert"]), hide_index=True, width="stretch")
     tab1.dataframe(pd.DataFrame(src.items(), columns=["Größe", "Quelle"]), hide_index=True, width="stretch")
     tab2.dataframe(pd.DataFrame([(k, fmt(k, val)) for k, val in c.items()], columns=["Größe", "Wert"]),

@@ -3,9 +3,11 @@
 Praxisprojekt · Technische Hochschule Köln · Philipp Eichner (Matr.-Nr. 11249269) · Betreuung: Prof. Johann Schaible · 7. Semester
 
 Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit einem
-Discounted-Cashflow-Modell nach Aswath Damodaran bewertet. Sie zeigt den Rechenweg vollständig, rechnet
-dieselbe Bewertung für jedes Quartal der letzten zehn Jahre nach und vergleicht das Unternehmen mit seiner
-Branche. Das Bewertungsmodell selbst wurde im vorangegangenen WI-Projekt konzipiert. Diese Arbeit setzt es
+Discounted-Cashflow-Modell nach Aswath Damodaran bewertet und daraus die Frage beantwortet: **Lohnt es sich,
+in dieses Unternehmen zu investieren?** Dazu stellt sie dem fairen Wert fünf Qualitätskriterien (Wachstum,
+Profitabilität, finanzielle Stabilität, Ausschüttung, Branche) gegenüber, zeigt den Rechenweg vollständig,
+rechnet dieselbe Bewertung für jedes Quartal der letzten zehn Jahre nach und vergleicht das Unternehmen mit
+seiner Branche. Das Bewertungsmodell selbst wurde im vorangegangenen WI-Projekt konzipiert. Diese Arbeit setzt es
 um und legt dabei besonderes Gewicht auf **stichtagsgenaue Daten**: Eine Bewertung zum 16.10.2024 verwendet nur
 Informationen, die an diesem Tag öffentlich bekannt waren.
 
@@ -28,6 +30,7 @@ Informationen, die an diesem Tag öffentlich bekannt waren.
    4. [Kapitalkosten und Beta](#34-kapitalkosten-und-beta)
    5. [Wachstum, Konvergenz und Terminal Value](#35-wachstum-konvergenz-und-terminal-value)
    6. [Modellindikation](#36-modellindikation)
+   7. [Investment-Check](#37-investment-check)
 4. [Entwurf und Implementierung](#4-entwurf-und-implementierung)
    1. [Architektur](#41-architektur)
    2. [Verzeichnisstruktur](#42-verzeichnisstruktur)
@@ -72,6 +75,10 @@ Daraus ergeben sich drei Probleme:
   treffsicherer, als sie es zum Stichtag hätte sein können.
 - **Einzelwerte statt Entwicklung.** Ein einzelner fairer Wert sagt wenig. Aussagekräftig wird er erst im
   zeitlichen Verlauf und im Vergleich mit der Branche.
+- **Preis ist nicht gleich Qualität.** Ob sich eine Investition lohnt, hängt nicht nur davon ab, ob eine
+  Aktie günstig ist, sondern auch davon, ob das Unternehmen wächst, mehr als seine Kapitalkosten verdient und
+  solide finanziert ist. Ein günstiger Kurs kann ebenso ein Warnsignal sein wie ein hoher Kurs ein Zeichen
+  von Qualität.
 
 ### 1.2 Zielsetzung und Abgrenzung
 
@@ -83,11 +90,14 @@ Ziel ist eine Anwendung, die
    öffentlich waren,
 3. den Rechenweg **lückenlos offenlegt**: jede Zahl mit Quelle, Formel und Rechnung,
 4. jede Bewertung mit ihren Eingaben **unveränderlich speichert**, sodass sie später reproduzierbar ist,
-5. den fairen Wert **im Zeitverlauf** und **im Branchenvergleich** darstellt.
+5. den fairen Wert **im Zeitverlauf** und **im Branchenvergleich** darstellt,
+6. die Frage „**Soll ich investieren?**“ auf einer Seite mit wenigen, aussagekräftigen Diagrammen beantwortet
+   (Investment-Check, [3.7](#37-investment-check)).
 
-**Nicht Teil der Arbeit** sind Echtzeitdaten, eine Kursprognose, eine Anlageempfehlung und eine statistische
-Prüfung der Prognosegüte des Modells. Die angezeigte Einstufung („Kaufen“ … „Nicht kaufen“) ist eine
-Modellindikation nach Tab. 6.3 des WI-Projekts, keine Empfehlung. Die Anwendung ist ein Prototyp für den
+**Nicht Teil der Arbeit** sind Echtzeitdaten, eine Kursprognose, eine Anlageempfehlung, qualitative
+Informationen wie Nachrichten und eine statistische Prüfung der Prognosegüte des Modells. Die angezeigte
+Einstufung („Kaufen“ … „Nicht kaufen“) und das Gesamturteil des Investment-Checks sind Modellindikationen auf
+Basis von Finanzzahlen, keine Empfehlung. Die Anwendung ist ein Prototyp für den
 lokalen Betrieb.
 
 ---
@@ -130,18 +140,36 @@ $$
 
 - **Risikoloser Zins $r_f$:** Rendite zehnjähriger US-Staatsanleihen (FRED-Reihe DGS10).
 - **Marktrisikoprämie (ERP):** Mehrrendite, die Anleger für Aktien gegenüber Staatsanleihen verlangen; hier
-  die implizite Prämie nach Damodaran (o. J. b), jährlich zum Jahresende veröffentlicht.
+  die implizite Prämie nach Damodaran (o. J. a), jährlich zum Jahresende veröffentlicht.
 - **Beta $\beta$:** Maß dafür, wie stark eine Aktie mit dem Gesamtmarkt schwankt. Ein Beta von 1,24 bedeutet,
   dass die Aktie im Mittel um 1,24 % steigt oder fällt, wenn der Markt um 1 % steigt oder fällt.
 
 **Synthetisches Rating.** Für die Fremdkapitalkosten wird das Verhältnis von EBIT zu Zinsaufwand
-(Zinsdeckungsgrad, ICR) einer Ratingklasse zugeordnet. Zu jeder Klasse veröffentlicht Damodaran (o. J. c) einen
+(Zinsdeckungsgrad, ICR) einer Ratingklasse zugeordnet. Zu jeder Klasse veröffentlicht Damodaran (o. J. b) einen
 Risikoaufschlag (Default Spread) auf den risikolosen Zins.
 
 **Terminal Value.** Restwert aller Cashflows nach dem Prognosezeitraum als ewige Rente mit konstantem
 Wachstum (Gordon-Growth-Modell). Er macht bei reifen Unternehmen typischerweise den größten Teil des
 Gesamtwerts aus, weshalb seine Annahmen (Dauerwachstum, Kapitalkosten der stabilen Phase) besonders kritisch
 sind.
+
+**Wertschaffung.** Wachstum erhöht den Wert eines Unternehmens nur, wenn die Rendite auf das investierte
+Kapital (ROC) über den Kapitalkosten (WACC) liegt; liegt sie darunter, vernichtet jeder reinvestierte Dollar
+Wert (vgl. Koller et al. 2020; Damodaran 2024). Bei Banken tritt an diese Stelle der Vergleich von
+Eigenkapitalrendite (ROE) und Eigenkapitalkosten.
+
+**Durchschnittliche Wachstumsrate (CAGR).** Gleichmäßiges jährliches Wachstum, das von einem Anfangs- zu einem
+Endwert führt:
+
+$$
+\text{CAGR} = \left(\frac{\text{Endwert}}{\text{Anfangswert}}\right)^{1/n} - 1
+$$
+
+Sie ist nur für positive Anfangs- und Endwerte definiert.
+
+**Ausschüttung an die Aktionäre.** Dividenden plus Netto-Aktienrückkäufe. Rückkäufe geben ebenfalls Geld an
+die Aktionäre zurück, weil jede verbleibende Aktie danach einen größeren Anteil am Unternehmen hat. Dauerhaft
+tragfähig ist eine Ausschüttung, die aus dem Free Cashflow bezahlt wird.
 
 **Unternehmenstypen.** Damodaran unterscheidet Unternehmen nach ihrer Lebenszyklusphase. Das WI-Projekt
 ordnet jedes Unternehmen anhand von Branche, Umsatzwachstum, EBIT und FCFF einem Typ zu (Financial, Young
@@ -189,7 +217,7 @@ verschuldetes Unternehmen soll die Zielkapitalstruktur nicht verschieben.
 | **Python** | gesamte Anwendung | verbreitet im Finanz- und Datenbereich; mit `pymongo`, `pandas` und `pytest` stehen alle benötigten Bibliotheken bereit |
 | **MongoDB** | Datenhaltung | Die Rohdaten liegen als JSON vor; ein dokumentorientiertes Schema übernimmt sie ohne Umbau. Bewertungen mit verschachtelten Ergebnissen (Projektion, Terminal Value) lassen sich als ein Dokument speichern |
 | **Streamlit** | Oberfläche | Webanwendung direkt aus Python, ohne eigenes Frontend; geeignet für einen Prototyp, bei dem Rechenlogik und Erklärung im Vordergrund stehen |
-| **Plotly** | Diagramme | interaktiv (Zoom, Tooltip, Klick auf Punkte), Wasserfall-, Sankey- und Heatmap-Diagramme ohne Zusatzbibliothekenn |
+| **Plotly** | Diagramme | interaktiv (Zoom, Tooltip, Klick auf Punkte); Wasserfall-, Tornado-, Punkt- und kombinierte Diagramme ohne Zusatzbibliotheken |
 | **Docker / Docker Compose** | Betrieb | Anwendung und Datenbank laufen in Containern mit festen Versionen; ein Befehl startet beides auf jedem Rechner gleich |
 | **pytest** | Tests | Standardwerkzeug für automatisierte Tests in Python |
 
@@ -379,8 +407,39 @@ $$
 | −20 bis 0 % | Beobachten/Halten – leicht überbewertet |
 | < −20 % | Nicht kaufen – deutlich überbewertet |
 
-Wertband, Kennzahlenkacheln, Ampel-Zonen im Verlauf und gespeichertes Ergebnis verwenden dieselbe Formel und
-dieselbe Grenze (`SIGNAL_THRESHOLD = 0.20`).
+Wertband und Verlauf auf dem Investment-Check, die Kennzahlen der Herleitung und das gespeicherte Ergebnis
+verwenden dieselbe Formel und dieselbe Grenze (`SIGNAL_THRESHOLD = 0.20`).
+
+### 3.7 Investment-Check
+
+Der faire Wert beantwortet nur, ob eine Aktie **günstig** ist. Ob sich eine Investition lohnt, hängt auch von
+der **Qualität** des Unternehmens ab. Die Startseite prüft deshalb sechs Kriterien und vergibt je Kriterium eine
+Ampel. Alle Grenzen sind Annahmen dieser Arbeit und an einer Stelle gesammelt (`domain/scorecard.py`):
+
+| Kriterium | Frage | Grün | Rot | Grundlage |
+|---|---|---|---|---|
+| Bewertung | Ist die Aktie günstig? | Abweichung ≥ +20 % | Abweichung < −20 % | Tab. 6.3 des WI-Projekts |
+| Wachstum | Wächst das Unternehmen? | Umsatz-CAGR (5 J.) ≥ Dauerwachstum + 2 %-Punkte und Cashflow-CAGR ≥ Dauerwachstum | Umsatz schrumpft | Wachstum über der Gesamtwirtschaft |
+| Profitabilität | Verdient es gut? | ROC ≥ WACC + 2 %-Punkte (Banken: ROE gegen Eigenkapitalkosten) | ROC < WACC | Wertschaffung, [2.1](#21-finanzwirtschaftliche-grundlagen) |
+| Finanzielle Stabilität | Ist es solide finanziert? | synthetisches Rating A− oder besser | schlechter als BBB | Damodaran (o. J. b); bei Banken nicht bewertet |
+| Ausschüttung | Was kommt bei den Aktionären an? | Ausschüttung der letzten 5 Jahre ≤ Free Cashflow | > 125 % des Free Cashflows oder Free Cashflow negativ | Tragfähigkeit der Ausschüttung |
+| Branche | Wie steht es im Vergleich? | in ≥ 60 % der Kennzahlen besser als der Branchenmedian | < 40 % | S&P-500-Mitglieder des Sektors am Stichtag |
+
+Alles dazwischen ist gelb. Fehlen Daten oder ist ein Kriterium nicht anwendbar, wird es grau und nicht
+gewertet.
+
+**Gesamturteil.** Preis und Qualität werden getrennt betrachtet, denn ein ausgezeichnetes Unternehmen ist zu
+einem überhöhten Preis kein gutes Investment. Als *stark* gilt die Qualität, wenn mindestens die Hälfte der
+bewerteten Qualitätskriterien grün und keines rot ist. Daraus ergeben sich sechs Urteile:
+
+| Bewertung | Qualität stark | Qualität mit Schwächen |
+|---|---|---|
+| grün | Attraktiv: gutes Unternehmen zu einem günstigen Preis. | Günstig bewertet – aber das Unternehmen zeigt Schwächen. |
+| gelb | Gutes Unternehmen zu einem fairen Preis – ohne Sicherheitsabstand. | Fair bewertet, mit Schwächen – eher abwarten. |
+| rot | Ausgezeichnetes Unternehmen – aber zum aktuellen Kurs zu teuer. | Zu teuer und mit Schwächen – kein Kauf. |
+
+Auch die Kennzahlen des Investment-Checks folgen dem Stichtagsprinzip: Es zählen nur Geschäftsjahre und
+Quartale, die am Stichtag veröffentlicht waren.
 
 ---
 
@@ -397,14 +456,14 @@ flowchart TB
         V["views<br/>Streamlit-Seiten, Diagramme"]
     end
     subgraph Ablaufsteuerung
-        P["pipeline<br/>Daten zum Stichtag sammeln,<br/>bewerten, speichern, Verlauf, Branche"]
+        P["pipeline<br/>Daten zum Stichtag sammeln,<br/>bewerten, speichern, Verlauf, Branche,<br/>Kennzahlen je Geschäftsjahr"]
         I["importer<br/>Dateien → MongoDB"]
     end
     subgraph Datenzugriff
         R["db<br/>Verbindung, Collection-Namen,<br/>Abfragen"]
     end
     subgraph Rechenlogik
-        D["domain<br/>Bewertung, Beta, Geschäftsjahre,<br/>Indexmitgliedschaft"]
+        D["domain<br/>Bewertung, Beta, Geschäftsjahre,<br/>Indexmitgliedschaft, Ampeln"]
     end
     V --> P
     V --> D
@@ -415,7 +474,7 @@ flowchart TB
     R --> M[("MongoDB")]
 ```
 
-*Abb. 2: Schichten und Abhängigkeiten. Gestrichelt: einfache Leseabfragen der Seiten Datenbestand, Cashflow Statement und Verlauf. Quelle: eigene Darstellung.*
+*Abb. 2: Schichten und Abhängigkeiten. Gestrichelt: einfache Leseabfrage der Unternehmensliste (`views/state.py`). Quelle: eigene Darstellung.*
 
 | Schicht | Aufgabe | darf nicht |
 |---|---|---|
@@ -448,6 +507,7 @@ dcf/
     ├── config.py             Einstellungen aus Umgebungsvariablen
     ├── domain/
     │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation
+    │   ├── scorecard.py      Investment-Check: Ampelgrenzen und Gesamturteil
     │   ├── beta.py           Beta-Regression
     │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
     │   ├── index_membership.py   S&P-500-Mitglieder an einem Tag
@@ -470,17 +530,18 @@ dcf/
     │   ├── __main__.py       Bewertung über die Kommandozeile
     │   ├── inputs.py         Eingaben zum Stichtag inkl. Quellenangaben
     │   ├── run.py            Bewertung ausführen und speichern
-    │   └── history.py        Verlauf je Quartal, Rückblick, Branchenkennzahlen
+    │   ├── history.py        Verlauf je Quartal, Rückblick, Branchenkennzahlen
+    │   └── check.py          Kennzahlen je Geschäftsjahr für den Investment-Check
     ├── views/
-    │   ├── valuation.py      Seite Bewertung
+    │   ├── check.py          Seite Investment-Check (Startseite)
+    │   ├── valuation.py      Seite Herleitung
     │   ├── calculation.py    Seite Rechenweg
-    │   ├── history.py        Seite Verlauf
     │   ├── sector.py         Seite Branche
-    │   ├── cashflow.py       Seite Cashflow Statement
-    │   ├── overview.py       Seite Datenbestand
     │   ├── charts.py         alle Diagramme
     │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
-    └── tests/test_model.py   automatische Tests (18)
+    └── tests/
+        ├── test_model.py     automatische Tests des Modells (18)
+        └── test_scorecard.py automatische Tests des Investment-Checks (5)
 ```
 
 ### 4.3 Datenfluss
@@ -583,8 +644,8 @@ erDiagram
 
 **Append-only.** Bewertungen werden nie überschrieben. Jede trägt Zeitstempel und Modellversion
 (`MODEL_VERSION`). Ändert sich eine Formel, wird die Version erhöht; alte Ergebnisse bleiben mit ihren
-damaligen Eingaben erhalten und nachvollziehbar. Bewertungen der Seite Verlauf tragen zusätzlich
-`series = "verlauf"`, damit sie sich von Einzelbewertungen unterscheiden lassen.
+damaligen Eingaben erhalten und nachvollziehbar. Bewertungen des Verlaufs (Investment-Check, Abschnitt 1)
+tragen zusätzlich `series = "verlauf"`, damit sie sich von Einzelbewertungen unterscheiden lassen.
 
 ### 4.5 Module im Einzelnen
 
@@ -594,6 +655,10 @@ Stelle (`free_cash_flow_to_firm`) und wird von Bewertung, Verlauf und Branchenve
 dasselbe gilt für die Ausschüttung im FCFE-Pfad (`shareholder_payout`). Unplausible Eingaben (negatives
 Ergebnis vor Steuern, negatives investiertes Kapital, Kapitalkosten ≤ Dauerwachstum) führen zu einem
 `ValuationError` mit verständlicher Meldung, nicht zu einer falschen Zahl.
+
+**`domain/scorecard.py`** enthält die sechs Kriterien des Investment-Checks als reine Funktionen
+(`rate_valuation`, `rate_growth`, …) und das Gesamturteil (`verdict`). Alle Grenzen stehen als Konstanten am
+Dateianfang, damit sie sich begründen und ändern lassen ([3.7](#37-investment-check)).
 
 **`domain/beta.py`** bildet Monatsschlusskurse, Monatsrenditen und die Regression ([3.4](#34-kapitalkosten-und-beta)).
 
@@ -610,6 +675,12 @@ wird je Sektor und Stichtag nur einmal berechnet und zwischengespeichert.
 
 **`pipeline/history.py`** erzeugt für jedes Quartal der letzten zehn Jahre einen Stichtag (Quartalsende +
 45 Tage), bewertet nur die noch fehlenden und liefert die Daten für Verlauf, Rückblick und Branchenvergleich.
+
+**`pipeline/check.py`** stellt für den Investment-Check je Geschäftsjahr (die letzten zehn, die am Stichtag
+bekannt waren) plus die letzten vier Quartale (TTM) Umsatz, Free Cashflow, Kapital- und Eigenkapitalrendite,
+Kasse, Schulden und Ausschüttung zusammen. Es verwendet dieselbe Stichtagsregel (`reported_until`) und dieselbe
+FCFF-Formel wie die Bewertung. Die Kapitalkosten früherer Jahre stammen aus den gespeicherten
+Quartalsbewertungen.
 
 **`views/`** enthält je Seite eine Datei. Alle Diagramme liegen in `charts.py`, damit Farben und Beschriftungen
 einheitlich sind. Aufwendige Abfragen (Branche: rund 80 Unternehmen je Sektor) werden mit `st.cache_data`
@@ -642,7 +713,7 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 18 Tests in `app/tests/test_model.py`):
+**Automatische Tests** (`pytest`, 23 Tests: 18 in `app/tests/test_model.py`, 5 in `app/tests/test_scorecard.py`):
 
 | Bereich | Geprüft wird |
 |---|---|
@@ -657,6 +728,7 @@ dem dort dokumentierten Wert verglichen.
 | Dauerwachstum | negatives Startwachstum wird nicht als ewiges Schrumpfen übernommen (Untergrenze 0 %) |
 | Geschäftsjahre | Umsatz wird summiert, Aktienanzahl nicht; fehlendes Quartal wird abgelehnt |
 | Indexmitglieder | Mitgliedschaft vor Aufnahme, dazwischen und nach Entfernung |
+| Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
 
 Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
 
@@ -697,53 +769,58 @@ Ergebnis der Umsetzung.
 
 ### 5.3 Dashboard
 
-Die Oberfläche besteht aus sechs Seiten. Alle Seiten erklären ihre Diagramme in einem Satz direkt darüber und
-in einem ausklappbaren Hilfetext.
+Die Oberfläche besteht aus vier Seiten mit klarer Rolle: Eine Seite gibt die Antwort, zwei begründen sie,
+eine zeigt die Details. Jedes Diagramm wird in einem Satz darüber eingeordnet, darunter fasst ein Satz mit den
+konkreten Zahlen das Ergebnis zusammen, und ein ausklappbarer Hilfetext erklärt, wie man es liest.
 
-**Bewertung.** Unternehmen und Stichtag wählen; optional Beta oder Ziel-FK-Quote vorgeben. Das Ergebnis wird in
-sechs Schritten erzählt:
+**Investment-Check (Startseite): Soll ich investieren?** Unternehmen und Stichtag wählen, optional Beta oder
+Ziel-FK-Quote vorgeben. Oben stehen das Gesamturteil und sechs Kacheln mit Ampel ([3.7](#37-investment-check)),
+darunter je Kriterium ein Diagramm:
 
-1. *Auf einen Blick*: Wertband – fairer Wert, Spanne bei geänderten Annahmen, Kurs und die Zonen aus Tab. 6.3
-   auf einer Dollar-Achse, dazu vier Kennzahlen
-2. *Wie viel freies Geld erwirtschaftet das Unternehmen heute?*: Wasserfall vom Umsatz zum Free Cashflow
-3. *Wie entwickelt sich der Cashflow?*: Ist-Werte der letzten zehn Jahre und Projektion des Modells
-4. *Was ist Geld aus der Zukunft heute wert?*: je Jahr der Cashflow, aufgeteilt in Barwert und Abzinsungsverlust
-5. *Woraus besteht der Wert, und wem gehört er?*: Sankey von vier Wertquellen über den Unternehmenswert zu
-   Aktionären und Gläubigern
-6. *Wie sicher ist diese Zahl?*: Tornado, Sensitivitätstabelle (Kapitalkosten × Dauerwachstum) und ein Regler,
-   mit dem sich die Kapitalkosten frei wählen lassen
+1. *Ist die Aktie günstig?* Wertband (fairer Wert, Spanne bei geänderten Annahmen, Kurs, Zonen aus Tab. 6.3)
+   und Verlauf des fairen Werts je Quartal gegen den Kurs mit Kauf- und Verkaufszone. Fehlende
+   Quartalsbewertungen werden per Knopf nachgerechnet.
+2. *Wächst das Unternehmen?* Umsatz und Free Cashflow je Geschäftsjahr (Balken)
+3. *Verdient es gut?* Kapitalrendite gegen WACC; die Fläche dazwischen zeigt die Wertschaffung
+4. *Ist es finanziell solide?* Kasse und Wertpapiere gegen Schulden je Geschäftsjahr (bei Banken ausgeblendet)
+5. *Was kommt bei mir als Aktionär an?* Dividenden und Aktienrückkäufe (gestapelt) gegen den Free Cashflow
+6. *Wie steht es im Vergleich zur Konkurrenz?* Platz in der Branche je Kennzahl
 
-![Seite Bewertung]
-*Abb. 5: Seite Bewertung. Quelle: eigene Anwendung.* 
+![Seite Investment-Check](docs/img/investment-check.jpeg)
+*Abb. 5: Seite Investment-Check. Quelle: eigene Anwendung.*
+
+**Herleitung: Wie entsteht der faire Wert, und wie sicher ist er?** Das DCF-Ergebnis in fünf Schritten:
+
+1. *Wie viel freies Geld erwirtschaftet das Unternehmen heute?* Wasserfall vom Umsatz zum Free Cashflow
+2. *Wie entwickelt sich der Cashflow?* Ist-Werte der letzten zehn Jahre und Projektion des Modells
+3. *Vom Cashflow zum Wert je Aktie:* Barwerte der Jahre 1–10 und des Terminal Value, Kasse, Schulden und
+   Eigenkapital als Kennzahlen
+4. *Wie sicher ist diese Zahl?* Tornado (welche Annahme bewegt den Wert am stärksten), Auswertung der
+   Sensitivitätstabelle (Kapitalkosten × Dauerwachstum) und ein Regler für die Kapitalkosten
+5. *Hat das Modell früher gestimmt?* Rückblick: Urteil des Modells an jedem früheren Stichtag gegen die
+   tatsächliche Kursentwicklung im Jahr danach
+
+![Seite Herleitung](docs/img/herleitung.jpeg)
+*Abb. 6: Seite Herleitung. Quelle: eigene Anwendung.*
 
 **Rechenweg.** Jede Zahl der aktuellen Bewertung als Tabelle mit Spalten *Größe · Quelle bzw. Formel · Rechnung ·
 Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl bis zur Rohdatei zurückverfolgen.
 
-![Seite Rechenweg]
-*Abb. 6: Seite Rechenweg. Quelle: eigene Anwendung.* 
-
-**Verlauf.** Fairer Wert je Quartal gegenüber dem Tageskurs über bis zu zehn Jahre, darunter die Abweichung als
-Balken; alternativ als Ampel-Zonen nach Tab. 6.3. Fehlende Stichtage werden per Knopf nachgerechnet. Ein
-Rückblick stellt das Urteil des Modells am Stichtag der tatsächlichen Kursentwicklung im Jahr danach gegenüber;
-grün markiert sind Stichtage, an denen die Richtung des Modells stimmte, rot die übrigen.
-
-![Seite Verlauf]
-*Abb. 7: Seite Verlauf. Quelle: eigene Anwendung.* 
+![Seite Rechenweg](docs/img/rechenweg.jpeg)
+*Abb. 7: Seite Rechenweg. Quelle: eigene Anwendung.*
 
 **Branche.** Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren, als Punktwolke (EBIT-Marge gegen
 FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien. Ein Klick auf einen
-Punkt öffnet dessen Bewertung. Darunter zeigt „Platz in der Branche“ alle Kennzahlen auf einer gemeinsamen Skala
-(besser als … % der Branche), ergänzt um die genauen Werte.
+Punkt öffnet dessen Investment-Check. Darunter zeigt „Platz in der Branche“ alle Kennzahlen auf einer
+gemeinsamen Skala (besser als … % der Branche), ergänzt um die genauen Werte.
 
-![Seite Branche]
-*Abb. 8: Seite Branche. Quelle: eigene Anwendung.* 
+![Seite Branche](docs/img/branche.jpeg)
+*Abb. 8: Seite Branche. Quelle: eigene Anwendung.*
 
-**Cashflow Statement.** Kapitalflussrechnung je Geschäftsjahr mit CSV-Export. Das Diagramm stapelt die drei
-Cashflow-Bereiche (Zufluss nach oben, Abfluss nach unten); ihre Summe, die Veränderung der Liquidität, steht als
-Linie darüber. Der dort gezeigte „Free Cashflow laut FMP“ (operativer Cashflow − Investitionen) ist ausdrücklich vom FCFF der Bewertung
-unterschieden.
-
-**Datenbestand.** Umfang der Datenbank je Collection und Unternehmen je Sektor.
+**Bewusst entfernt** wurden nach Rücksprache mit dem Betreuer Diagramme, die die Investitionsfrage nicht
+direkt beantworten: Abzinsung je Jahr, Sankey der Wertquellen, Sensitivitäts-Heatmap sowie die Seiten
+Cashflow Statement, Datenbestand und eine eigene Verlaufsseite (deren Inhalte stehen jetzt im
+Investment-Check bzw. in der Herleitung).
 
 ### 5.4 Performance
 
@@ -755,7 +832,7 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsbericht
 | Import aller Rohdaten (einmalig) | ca. 7 min |
 | Einzelbewertung (inkl. Branchenmedian) | 0,9 s |
 | Einzelbewertung, Branchenmedian bereits berechnet | < 1 s |
-| Verlauf: alle Quartale eines Unternehmens (40 Stichtage) | ca. 35 s |
+| Verlauf: alle Quartale eines Unternehmens (40 Stichtage, Knopf „Verlauf jetzt berechnen“) | ca. 35 s |
 | Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ca. 2 s / < 1 s |  
 
 Maßnahmen für kurze Antwortzeiten:
@@ -808,6 +885,9 @@ Maßnahmen für kurze Antwortzeiten:
 - **Unternehmenstypen** werden erkannt, aber mit Standardparametern bewertet.
 - **Beta-Schätzung** mit einem Standardfehler von typischerweise 0,1 bis 0,2; der Kursindex enthält keine
   Dividenden.
+- **Ampelgrenzen des Investment-Checks sind Annahmen.** Die Grenzen (z. B. 2 %-Punkte Abstand zu den
+  Kapitalkosten, 125 % Ausschüttung) sind begründet, aber nicht empirisch kalibriert. Das Gesamturteil
+  verdichtet sechs Kriterien zu einem Satz und ersetzt keine eigene Prüfung.
 - **Rückblick ist kein Test.** Ein einzelnes Unternehmen, überlappende Zeiträume und absolute statt
   marktbereinigte Renditen erlauben keine Aussage über die Prognosegüte.
 
@@ -820,7 +900,8 @@ stichtagsgenaue Anwendung. Die Rechenlogik gibt die Werte des WI-Projekts bis au
 und ist durch automatische Tests abgesichert. Jede Bewertung verwendet ausschließlich Daten, die am Stichtag bekannt waren,
 weist für jede Eingabe ihre Herkunft aus und wird unveränderlich gespeichert. Das Dashboard erklärt das
 Ergebnis in Schritten, macht die Unsicherheit sichtbar und ordnet das Unternehmen zeitlich und innerhalb
-seiner Branche ein.
+seiner Branche ein. Der Investment-Check verdichtet dies zu einer Antwort auf die Frage, ob sich eine
+Investition lohnt, und trennt dabei Preis und Qualität des Unternehmens.
 
 Das wichtigste fachliche Ergebnis ist die Wirkung des Stichtagsprinzips: Allein die korrekte Abgrenzung der
 verfügbaren Informationen verschiebt den fairen Wert von Apple zum 16.10.2024 von 92,71 \$ auf 117,31 \$. Wer
@@ -904,8 +985,10 @@ zwischengespeicherte Werte neu berechnet werden.
 
 <http://localhost:8501>
 
-Auf der Seite **Bewertung** Unternehmen und Stichtag wählen und **Bewerten** klicken. Die Seiten Rechenweg,
-Verlauf und Branche beziehen sich auf diese Auswahl.
+Auf der Startseite **Investment-Check** Unternehmen und Stichtag wählen und **Bewerten** klicken. Die Seiten
+Herleitung, Rechenweg und Branche beziehen sich auf diese Auswahl. Beim ersten Aufruf eines Unternehmens
+berechnet der Knopf **Verlauf jetzt berechnen** einmalig alle Quartalsbewertungen (Verlauf, Kapitalkosten
+früherer Jahre und Rückblick).
 
 Bewertung über die Kommandozeile:
 
@@ -925,7 +1008,8 @@ docker compose run --rm app python -m pytest app/tests -q -p no:cacheprovider   
 ## 9 Hinweis zur Nutzung von KI
 
 > Bei der Programmierung wurde der KI-Assistent Claude (Anthropic) eingesetzt, unter anderem für
-> Codevorschläge, Fehlersuche, Diagrammentwürfe und die Durchsicht der Dokumentation. Alle Vorschläge wurden
+> Codevorschläge, Fehlersuche, den Entwurf der Diagramme und der Seite Investment-Check (teils als
+> vollständige Dateien) sowie für Entwürfe und die Durchsicht dieser Dokumentation. Alle Vorschläge wurden
 > von mir geprüft, angepasst, selbst eingefügt und getestet. Fachliche Entscheidungen (Bewertungsmodell,
 > Stichtagsregeln, Annahmen) habe ich selbst getroffen und in dieser Dokumentation begründet.
 
@@ -942,10 +1026,10 @@ Damodaran, A. (2024): *The Little Book of Valuation.* Updated Edition. Hoboken: 
 
 Damodaran, A. (2025): *Investment Valuation.* 4. Aufl. Hoboken: John Wiley & Sons.
 
-Damodaran, A. (o. J. b): *Implied Equity Risk Premiums.* NYU Stern.
+Damodaran, A. (o. J. a): *Implied Equity Risk Premiums.* NYU Stern.
 <https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implprem.html>.
 
-Damodaran, A. (o. J. c): *Ratings, Interest Coverage Ratios and Default Spreads.* NYU Stern.
+Damodaran, A. (o. J. b): *Ratings, Interest Coverage Ratios and Default Spreads.* NYU Stern.
 <https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html>.
 
 Docker Inc. (o. J.): *Docker Documentation.* <https://docs.docker.com/>.

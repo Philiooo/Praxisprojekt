@@ -53,8 +53,8 @@ stabilen Phase, ergänzt um die Kapitalisierung von Forschung und Entwicklung ([
 9. [Hinweis zur Nutzung von KI](#9-hinweis-zur-nutzung-von-ki)
 10. [Literaturverzeichnis](#10-literaturverzeichnis)
 
-Ergänzend beschreibt [docs/methodik.md](docs/methodik.md) jede Annahme und jede Abweichung vom WI-Konzept im
-Detail.
+Annahmen und Abweichungen vom WI-Konzept sind in [3.2](#32-stichtagsprinzip),
+[3.8](#38-verfeinerungen-des-modells) und [6](#6-grenzen-des-modells) beschrieben.
 
 ---
 
@@ -250,10 +250,14 @@ verschuldetes Unternehmen soll die Zielkapitalstruktur nicht verschieben.
 | **Docker / Docker Compose** | Betrieb | Anwendung und Datenbank laufen in Containern mit festen Versionen; ein Befehl startet beides auf jedem Rechner gleich |
 | **pytest** | Tests | Standardwerkzeug für automatisierte Tests in Python |
 
+Einrichtung und Verwendung folgen den Dokumentationen der Hersteller (vgl. Docker Inc. o. J.; MongoDB, Inc. o. J.;
+Snowflake Inc. o. J.).
+
 ### 2.4 Datengrundlage
 
-Alle Daten liegen als Dateien vor. Die Anwendung ruft keine API auf; der Datenstand ist damit fest und jede
-Bewertung reproduzierbar.
+Alle Daten liegen als Dateien vor (vgl. Financial Modeling Prep o. J.; Federal Reserve Bank of St. Louis o. J.;
+Damodaran o. J. a, b). Die Anwendung ruft keine API auf; der Datenstand ist damit fest und jede Bewertung
+reproduzierbar.
 
 | Quelle | Datei(en) | Inhalt | Verwendung |
 |---|---|---|---|
@@ -277,6 +281,7 @@ Auszug aus einem Quartalsdokument der GuV (Apple, Quartal bis 29.06.2024, gekür
   "revenue": 85777000000, "operatingIncome": 25352000000,
   "incomeBeforeTax": 25494000000, "incomeTaxExpense": 4046000000,
   "interestExpense": 0, "depreciationAndAmortization": 2850000000,
+  "researchAndDevelopmentExpenses": 8006000000,
   "weightedAverageShsOutDil": 15348175000
 }
 ```
@@ -468,8 +473,10 @@ verwenden dieselbe Formel und dieselbe Grenze (`SIGNAL_THRESHOLD = 0.20`).
 ### 3.7 Investment-Check
 
 Der faire Wert beantwortet nur, ob eine Aktie **günstig** ist. Ob sich eine Investition lohnt, hängt auch von
-der **Qualität** des Unternehmens ab. Die Startseite prüft deshalb sechs Kriterien und vergibt je Kriterium eine
-Ampel. Alle Grenzen sind Annahmen dieser Arbeit und an einer Stelle gesammelt (`domain/scorecard.py`):
+der **Qualität** des Unternehmens ab. Bei Damodaran steckt diese Qualität bereits in den Eingaben der Bewertung
+(Wachstum, Kapitalrendite, Risiko); er verlangt aber, dass hinter jeder Zahl eine schlüssige „Geschichte“ des
+Unternehmens steht und die Zahlen diese Geschichte stützen (vgl. Damodaran 2017). Die Startseite macht diese
+Verbindung sichtbar: Sie prüft sechs Kriterien und vergibt je Kriterium eine Ampel. Alle Grenzen sind Annahmen dieser Arbeit und an einer Stelle gesammelt (`domain/scorecard.py`):
 
 | Kriterium | Frage | Grün | Rot | Grundlage |
 |---|---|---|---|---|
@@ -589,7 +596,6 @@ dcf/
 ├── mongo/init/               legt beim ersten Start den App-Benutzer an
 ├── data/                     Rohdaten (nicht im Repository, Aufbau siehe Abschnitt 8)
 ├── docs/
-│   ├── methodik.md           Annahmen, Stichtagsregeln, Abweichungen vom WI-Konzept
 │   └── img/                  Screenshots für diese README
 └── app/
     ├── main.py               Einstieg, Seitennavigation
@@ -930,7 +936,7 @@ darunter je Kriterium ein Diagramm:
 5. *Was kommt bei mir als Aktionär an?* Dividenden und Aktienrückkäufe (gestapelt) gegen den Free Cashflow
 6. *Wie steht es im Vergleich zur Konkurrenz?* Platz in der Branche je Kennzahl
 
-![Seite Investment-Check](docs/img/investment-check.jpeg)
+![Seite Investment-Check](docs/img/investment-check.png)
 *Abb. 5: Seite Investment-Check. Quelle: eigene Anwendung.*
 
 **Herleitung: Wie entsteht der faire Wert, und wie sicher ist er?** Das DCF-Ergebnis in fünf Schritten:
@@ -944,7 +950,7 @@ darunter je Kriterium ein Diagramm:
 5. *Hat das Modell früher gestimmt?* Rückblick: Urteil des Modells an jedem früheren Stichtag gegen die
    Mehrrendite der Aktie gegenüber dem S&P 500 im Jahr danach
 
-![Seite Herleitung](docs/img/herleitung.jpeg)
+![Seite Herleitung](docs/img/herleitung.png)
 *Abb. 6: Seite Herleitung. Quelle: eigene Anwendung.*
 
 **Rechenweg.** Jede Zahl der aktuellen Bewertung als Tabelle mit Spalten *Größe · Quelle bzw. Formel · Rechnung ·
@@ -952,7 +958,7 @@ Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl
 einschließlich der fünf Jahre der Normalisierung, der Kapitalisierung der Forschung und des Steuersatzes je
 Projektionsjahr.
 
-![Seite Rechenweg](docs/img/rechenweg.jpeg)
+![Seite Rechenweg](docs/img/rechenweg.png)
 *Abb. 7: Seite Rechenweg. Quelle: eigene Anwendung.*
 
 **Branche.** Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren, als Punktwolke (EBIT-Marge gegen
@@ -960,7 +966,7 @@ FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit 
 Punkt öffnet dessen Investment-Check. Darunter zeigt „Platz in der Branche“ alle Kennzahlen auf einer
 gemeinsamen Skala (besser als … % der Branche), ergänzt um die genauen Werte.
 
-![Seite Branche](docs/img/branche.jpeg)
+![Seite Branche](docs/img/branche.png)
 *Abb. 8: Seite Branche. Quelle: eigene Anwendung.*
 
 **Bewusst entfernt** wurden nach Rücksprache mit dem Betreuer Diagramme, die die Investitionsfrage nicht

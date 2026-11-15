@@ -164,12 +164,13 @@ bevorzugt von Verhältniszahlen wie Kapitalrendite und Reinvestitionsquote (vgl.
 **Kapitalisierung von Forschung und Entwicklung (F&E).** In der Rechnungslegung ist F&E Aufwand des laufenden
 Jahres, wirtschaftlich aber eine Investition in künftiges Wachstum. Damodaran behandelt sie deshalb wie eine
 Sachinvestition: Der Aufwand wird über eine Nutzungsdauer von $n$ Jahren linear abgeschrieben. Der noch nicht
-abgeschriebene Teil ist ein Vermögenswert und gehört zum investierten Kapital (vgl. Damodaran 2025):
+abgeschriebene Teil ist ein Vermögenswert und gehört zum investierten Kapital (vgl. Damodaran 2025). Mit
+$R_{-k}$ als F&E-Aufwand von vor $k$ Jahren ($R_0$ = laufendes Jahr):
 
 $$
-\text{Forschungsvermögen} = \sum_{k=0}^{n-1} \text{F\&E}_{-k}\cdot\frac{n-k}{n},
+\text{Forschungsvermögen} = \sum_{k=0}^{n-1} R_{-k}\cdot\frac{n-k}{n},
 \qquad
-\text{Abschreibung} = \sum_{k=1}^{n} \frac{\text{F\&E}_{-k}}{n}
+\text{Abschreibung} = \sum_{k=1}^{n} \frac{R_{-k}}{n}
 $$
 
 Gewinn und Reinvestition steigen dadurch um denselben Betrag (F&E − Abschreibung); der Free Cashflow bleibt

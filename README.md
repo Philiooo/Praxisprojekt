@@ -8,8 +8,10 @@ in dieses Unternehmen zu investieren?** Dazu stellt sie dem fairen Wert fünf Qu
 Profitabilität, finanzielle Stabilität, Ausschüttung, Branche) gegenüber, zeigt den Rechenweg vollständig,
 rechnet dieselbe Bewertung für jedes Quartal der letzten zehn Jahre nach und vergleicht das Unternehmen mit
 seiner Branche. Das Bewertungsmodell selbst wurde im vorangegangenen WI-Projekt konzipiert. Diese Arbeit setzt es
-um und legt dabei besonderes Gewicht auf **stichtagsgenaue Daten**: Eine Bewertung zum 16.10.2024 verwendet nur
-Informationen, die an diesem Tag öffentlich bekannt waren.
+um, legt dabei besonderes Gewicht auf **stichtagsgenaue Daten** (eine Bewertung zum 16.10.2024 verwendet nur
+Informationen, die an diesem Tag öffentlich bekannt waren) und ergänzt die im WI-Projekt für das Praxisprojekt
+**geplanten Verfeinerungen** nach Damodaran: normalisiertes Basisjahr und gesetzlicher Steuersatz in der
+stabilen Phase, ergänzt um die Kapitalisierung von Forschung und Entwicklung ([3.8](#38-verfeinerungen-des-modells)).
 
 ---
 
@@ -31,6 +33,7 @@ Informationen, die an diesem Tag öffentlich bekannt waren.
    5. [Wachstum, Konvergenz und Terminal Value](#35-wachstum-konvergenz-und-terminal-value)
    6. [Modellindikation](#36-modellindikation)
    7. [Investment-Check](#37-investment-check)
+   8. [Verfeinerungen des Modells](#38-verfeinerungen-des-modells)
 4. [Entwurf und Implementierung](#4-entwurf-und-implementierung)
    1. [Architektur](#41-architektur)
    2. [Verzeichnisstruktur](#42-verzeichnisstruktur)
@@ -85,7 +88,8 @@ Daraus ergeben sich drei Probleme:
 Ziel ist eine Anwendung, die
 
 1. das im WI-Projekt entworfene Bewertungsmodell (FCFF-Pfad für Industrieunternehmen, FCFE-Pfad für
-   Finanzunternehmen) **exakt** umsetzt und gegen die Rechenbeispiele des WI-Projekts prüfbar ist,
+   Finanzunternehmen) **exakt** umsetzt und gegen die Rechenbeispiele des WI-Projekts prüfbar ist; darauf
+   aufbauend werden die im WI-Projekt (Kap. 9.5.6) für das Praxisprojekt vorgesehenen Verfeinerungen umgesetzt ([3.8](#38-verfeinerungen-des-modells)),
 2. jede Bewertung **stichtagsgenau** durchführt, also ausschließlich mit Informationen, die am Stichtag
    öffentlich waren,
 3. den Rechenweg **lückenlos offenlegt**: jede Zahl mit Quelle, Formel und Rechnung,
@@ -152,6 +156,30 @@ Risikoaufschlag (Default Spread) auf den risikolosen Zins.
 Wachstum (Gordon-Growth-Modell). Er macht bei reifen Unternehmen typischerweise den größten Teil des
 Gesamtwerts aus, weshalb seine Annahmen (Dauerwachstum, Kapitalkosten der stabilen Phase) besonders kritisch
 sind.
+
+**Normalisierung.** Weicht das letzte Jahr von einem normalen Jahr ab (Krise, Sondereffekt, ungewöhnlich hohe
+Investitionen), bewertet Damodaran nicht dieses Ausnahmejahr, sondern Durchschnitte über mehrere Jahre,
+bevorzugt von Verhältniszahlen wie Kapitalrendite und Reinvestitionsquote (vgl. Damodaran o. J. c; Damodaran 2025).
+
+**Kapitalisierung von Forschung und Entwicklung (F&E).** In der Rechnungslegung ist F&E Aufwand des laufenden
+Jahres, wirtschaftlich aber eine Investition in künftiges Wachstum. Damodaran behandelt sie deshalb wie eine
+Sachinvestition: Der Aufwand wird über eine Nutzungsdauer von $n$ Jahren linear abgeschrieben. Der noch nicht
+abgeschriebene Teil ist ein Vermögenswert und gehört zum investierten Kapital (vgl. Damodaran 2025):
+
+$$
+\text{Forschungsvermögen} = \sum_{k=0}^{n-1} \text{F\&E}_{-k}\cdot\frac{n-k}{n},
+\qquad
+\text{Abschreibung} = \sum_{k=1}^{n} \frac{\text{F\&E}_{-k}}{n}
+$$
+
+Gewinn und Reinvestition steigen dadurch um denselben Betrag (F&E − Abschreibung); der Free Cashflow bleibt
+gleich, aber Kapitalrendite, Reinvestitionsquote und damit das Wachstum werden richtig gemessen.
+
+**Effektiver und gesetzlicher Steuersatz.** Der effektive Steuersatz (Steueraufwand ÷ Ergebnis vor Steuern)
+liegt oft unter dem gesetzlichen, etwa durch Auslandsgewinne oder Verlustvorträge. Auf Dauer lassen sich solche
+Vorteile nicht halten; Damodaran lässt den Satz deshalb bis zur stabilen Phase auf den gesetzlichen (marginalen)
+Satz steigen (vgl. Damodaran 2025). In den USA beträgt der Körperschaftsteuersatz des Bundes seit 2018 21 %,
+davor 35 %.
 
 **Wertschaffung.** Wachstum erhöht den Wert eines Unternehmens nur, wenn die Rendite auf das investierte
 Kapital (ROC) über den Kapitalkosten (WACC) liegt; liegt sie darunter, vernichtet jeder reinvestierte Dollar
@@ -228,7 +256,7 @@ Bewertung reproduzierbar.
 
 | Quelle | Datei(en) | Inhalt | Verwendung |
 |---|---|---|---|
-| Financial Modeling Prep (FMP), ZIP-Export | `{Ticker}_IncomeStatement.json` | Gewinn- und Verlustrechnung je Quartal | Umsatz, EBIT, Steuern, Zinsen, Abschreibungen, Aktienanzahl |
+| Financial Modeling Prep (FMP), ZIP-Export | `{Ticker}_IncomeStatement.json` | Gewinn- und Verlustrechnung je Quartal | Umsatz, EBIT, Steuern, Zinsen, Abschreibungen, F&E-Aufwand, Aktienanzahl, Einreichungsdatum |
 | | `{Ticker}_CashflowStatement.json` | Kapitalflussrechnung je Quartal | CapEx, Working Capital, Dividenden, Aktienrückkäufe |
 | | `{Ticker}_BalanceSheet.json` | Bilanz je Quartal | Eigenkapital, Schulden, liquide Mittel, Wertpapiere |
 | | `{Ticker}_eod_prices.json` | Tagesschlusskurse | Kurs am Stichtag, Beta-Regression |
@@ -268,7 +296,9 @@ Darauf aufbauend folgten Datenimport, Stichtagsabfragen, Speicherung und schlie�
 Iteration wurden die WI-Werte erneut geprüft. Ein abschließendes Review deckte auf, dass die erste Fassung
 Informationen nach dem Stichtag verwendete; die daraus abgeleiteten Korrekturen sind in
 [3.2](#32-stichtagsprinzip) beschrieben und erhöhten die Modellversion auf 1.1.0; die genauere Aufteilung 
-des Terminal Value führte zu 1.2.0, die Untergrenze für das Dauerwachstum zu 1.3.0.
+des Terminal Value führte zu 1.2.0, die Untergrenze für das Dauerwachstum zu 1.3.0. Die Auswertung des Verlaufs
+zeigte anschließend, dass ein einzelnes Basisjahr den fairen Wert stark springen lässt. Damit wurden die im
+WI-Projekt bereits geplanten Verfeinerungen vordringlich; ihre Umsetzung ist Modellversion 2.0.0 ( [3.8](#38-verfeinerungen-des-modells)).
 
 ### 3.2 Stichtagsprinzip
 
@@ -278,7 +308,7 @@ bekannten Stand ersetzt.
 
 | Größe | Regel | Begründung |
 |---|---|---|
-| Quartalszahlen | Ein Quartal zählt erst **45 Tage nach Quartalsende** | SEC-Fristen 40 Tage (10-Q) bzw. 60 Tage (10-K); die meisten S&P-500-Unternehmen berichten deutlich früher |
+| Quartalszahlen | Ein Quartal zählt ab dem Tag, an dem der Bericht **bei der SEC eingereicht** wurde (`filing_date`). Fehlt das Datum oder ist es unplausibel (weniger als 10 Tage nach Quartalsende), gilt die Ersatzregel 45 Tage nach Quartalsende | Das Einreichungsdatum ist der späteste Zeitpunkt, zu dem die Zahlen öffentlich waren. Eine feste Frist wäre ungenau: Jahresberichte wurden in 70,6 % der Fälle später als 45 Tage nach Periodenende eingereicht (Auswertung von 40.451 Quartalen seit 2015) |
 | Aktienkurs | letzter Schlusskurs am oder vor dem Stichtag, höchstens 10 Tage alt | Wochenenden und Feiertage; ältere Kurse deuten auf eine nicht mehr gehandelte Aktie |
 | Risikoloser Zins | DGS10 am oder vor dem Stichtag | täglich veröffentlicht |
 | Marktrisikoprämie | Wert des **Vorjahres** | Der Wert „Jahr X“ beschreibt den Stand 31.12.X und erscheint erst im Januar X+1 |
@@ -286,23 +316,24 @@ bekannten Stand ersetzt.
 | Beta | Regression über die 60 Monate **vor** dem Stichtag | Das Beta im FMP-Profil ist ein heutiger Wert |
 | Vergleichsunternehmen | Mitglieder des S&P 500 **am Stichtag** | vermeidet Survivorship-Bias im Branchenmedian |
 
-Beispiel Apple zum 16.10.2024: Das Quartal bis 28.09.2024 wurde am 31.10.2024 veröffentlicht und bleibt
-deshalb außen vor. Das Basisjahr umfasst die vier Quartale 30.09.2023 bis 29.06.2024. Bei einer Bewertung zum
-15.11.2024 wäre das Quartal enthalten (28.09. + 45 Tage = 12.11.).
+Beispiel Apple zum 16.10.2024: Der Bericht für das Quartal bis 28.09.2024 wurde am 01.11.2024 eingereicht und
+bleibt deshalb außen vor. Das Basisjahr umfasst die vier Quartale 30.09.2023 bis 29.06.2024 (letzter Bericht
+eingereicht am 02.08.2024). Bei einer Bewertung ab dem 01.11.2024 ist das Quartal enthalten. Der Verlauf
+bewertet jedes Unternehmen genau an den Tagen, an denen ein neuer Bericht eingereicht wurde.
 
 ### 3.3 Bewertungsablauf
 
 ```mermaid
 flowchart TD
-    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden<br/>4 Quartale, Bilanz, Kurs, Zins, ERP, Kurse für Beta"]
+    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden<br/>Quartale (bis zu 10 Jahre), Bilanz, Kurs, Zins, ERP, Kurse für Beta"]
     B --> C{"Sektor = Finanzen?"}
     C -- nein --> D["FCFF-Pfad"]
     C -- ja --> E["FCFE-Pfad"]
-    D --> D1["Basisjahr: EBIT nach Steuern, Reinvestition,<br/>Kapitalrendite, FCFF"]
+    D --> D1["Basisjahr: EBIT nach Steuern, Reinvestition,<br/>Kapitalrendite, FCFF – mit kapitalisierter F&E"]
     D1 --> D2["Kapitalkosten: CAPM, synthetisches Rating, WACC"]
     E --> E1["Basisjahr: Jahresüberschuss, Ausschüttung,<br/>Eigenkapitalrendite, FCFE"]
     E1 --> E2["Eigenkapitalkosten: CAPM"]
-    D2 --> F["Startwachstum (max. 15 %)<br/>und stabile Phase (Dauerwachstum ≥ 0 %)"]
+    D2 --> F["Normalisierung über 5 Jahre,<br/>Startwachstum und stabile Phase (Dauerwachstum ≥ 0 %)"]
     E2 --> F
     F --> G["10 Jahre Projektion<br/>lineare Konvergenz"]
     G --> H["Terminal Value"]
@@ -317,15 +348,18 @@ Der Unternehmenstyp wird nach Abb. 4.1 des WI-Projekts bestimmt. Finanzunternehm
 bewertet, alle anderen im FCFF-Pfad. Für die Typen Growth, Young Growth, Declining und Unclassified verwendet
 die Anwendung die Standardparameter und weist darauf hin (siehe [Grenzen](#6-grenzen-des-modells)).
 
-Die Rechenschritte des FCFF-Pfads (Formelnummern aus dem WI-Projekt):
+Die Rechenschritte des FCFF-Pfads (Formelnummern aus dem WI-Projekt; *kursiv*: Verfeinerungen nach
+[3.8](#38-verfeinerungen-des-modells)):
 
 | Schritt | Formel | Nr. |
 |---|---|---|
-| Steuersatz | Steueraufwand ÷ Ergebnis vor Steuern, begrenzt auf 0–99 % | 3.3 |
-| Investiertes Kapital | Eigenkapital + Schulden − liquide Mittel (Vorjahr) | 3.5 |
-| Kapitalrendite (ROC) | EBIT (1 − t) ÷ investiertes Kapital | 3.1 |
-| Reinvestitionsquote | (CapEx − Abschreibungen + ΔWC) ÷ EBIT (1 − t) | 3.4 |
-| FCFF | EBIT (1 − t) × (1 − Reinvestitionsquote) | 3.6 |
+| Steuersatz | Steueraufwand ÷ Ergebnis vor Steuern, begrenzt auf 0–99 %; *läuft in zehn Schritten auf den gesetzlichen Satz* | 3.3 |
+| FCFF | EBIT (1 − t) − (CapEx − Abschreibungen + ΔWC) | 3.6 |
+| *Netto-Investition Forschung* | *F&E-Aufwand − Abschreibung der kapitalisierten F&E* | – |
+| Investiertes Kapital | Eigenkapital + Schulden − liquide Mittel (Vorjahr) *+ Forschungsvermögen* | 3.5 |
+| Kapitalrendite (ROC) | (EBIT (1 − t) *+ Netto-Investition Forschung*) ÷ investiertes Kapital | 3.1 |
+| Reinvestitionsquote | (CapEx − Abschreibungen + ΔWC *+ Netto-Investition Forschung*) ÷ Gewinn wie in der Zeile darüber | 3.4 |
+| *Normalisierung* | *ROC = Σ Gewinn ÷ Σ Kapital, Reinvestitionsquote = Σ Reinvestition ÷ Σ Gewinn über fünf Jahre* | – |
 | Fundamentales Wachstum | Reinvestitionsquote × ROC | 3.2 |
 | WACC | $w_E k_E + w_D k_D (1-t)$ mit Eigenkapital zum Börsenwert | 2.4, 3.15 |
 | Unternehmenswert | Σ Barwerte der FCFF + Barwert des Terminal Value | 3.25 |
@@ -347,7 +381,8 @@ Liegen weniger als 36 Monate vor (junge Börsennotierung), weicht die Anwendung 
 kennzeichnet dies im Rechenweg ausdrücklich. Beide Kursreihen sind Kursreihen ohne Dividenden, damit
 Aktien- und Marktrendite gleich gemessen werden.
 
-**Fremdkapitalkosten.** $(r_f + \text{Default Spread}) \cdot (1-t)$. Weist ein Unternehmen keinen Zinsaufwand aus, 
+**Fremdkapitalkosten.** $(r_f + \text{Default Spread}) \cdot (1-t)$ mit dem gesetzlichen Steuersatz $t$, denn
+Zinsen mindern die Steuer zum Grenzsteuersatz. Weist ein Unternehmen keinen Zinsaufwand aus, 
 wird die beste Ratingklasse angenommen (Ersatzregel aus Kap. 7.2 des WI-Projekts).
 
 **Kapitalstruktur der stabilen Phase.** Median der Fremdkapitalquote aller Unternehmen desselben Sektors, die
@@ -362,13 +397,32 @@ verwendet.
 
 ### 3.5 Wachstum, Konvergenz und Terminal Value
 
-**Startwachstum.** Fundamentales Wachstum (Reinvestitionsquote × Kapitalrendite); ist es nicht positiv, das
-historische Umsatzwachstum (FCFE: Gewinnwachstum) des letzten Jahres. Beide Größen stammen aus einem einzigen
-Basisjahr. Im Verlauf zeigte sich, dass ein Jahr mit ungewöhnlich hoher Reinvestition zu Sprüngen im fairen
-Wert führt (Apple 2021: Startwachstum 26,8 %). Das Startwachstum ist deshalb auf **15 %** begrenzt. Diese
-Grenze ist eine Annahme dieser Arbeit und wird bei Anwendung als Hinweis ausgegeben. Fällt das
-Startwachstum negativ aus, wird das Dauerwachstum auf **0 %** angehoben, damit ein Unternehmen im Modell
-nicht bis in alle Ewigkeit schrumpft (`MIN_STABLE_GROWTH`).
+**Startwachstum.** Fundamentales Wachstum = Reinvestitionsquote × Kapitalrendite (FCFE: einbehaltener Gewinn ×
+Eigenkapitalrendite). Beide Größen werden über die letzten **fünf Jahre** normalisiert (Summen über die letzten
+20 bekannten Quartale, in Jahresblöcken):
+
+$$
+\text{Reinvestitionsquote} = \frac{\sum \text{Reinvestition}}{\sum \text{Gewinn}},
+\qquad
+\text{Kapitalrendite} = \frac{\sum \text{Gewinn}}{\sum \text{Kapital des Vorjahres}}
+$$
+
+Die Summen gewichten große Jahre stärker und vertragen einzelne Verlustjahre (ein Verlustjahr zählt mit
+Steuersatz 0). Die *Höhe* des Gewinns stammt weiterhin aus den letzten vier Quartalen; normalisiert wird nur,
+wie viel davon reinvestiert wird und mit welcher Rendite. Liegen weniger als drei Jahre vor, rechnet das Modell
+wie im WI-Projekt mit dem einzelnen Basisjahr (und weicht bei nicht positivem Wachstum auf das historische
+Umsatz- bzw. Gewinnwachstum aus). Die Obergrenze von **15 %** bleibt als Sicherheitsnetz bestehen, greift nach
+der Normalisierung aber nur noch selten. Fällt das Startwachstum negativ aus, wird das Dauerwachstum auf
+**0 %** angehoben, damit ein Unternehmen im Modell nicht bis in alle Ewigkeit schrumpft (`MIN_STABLE_GROWTH`).
+
+**Projektion.** Je Jahr $t$ wird der Umsatz mit dem Wachstum fortgeschrieben; der Steuersatz läuft linear vom
+effektiven zum gesetzlichen Satz:
+
+$$
+\text{FCFF}_t = \text{Umsatz}_t \cdot \big(\text{EBIT-Marge}\cdot(1-t_t) + \text{F\&E-Marge}\big)\cdot(1-\text{Reinvestitionsquote}_t)
+$$
+
+Die F&E-Marge ist die Netto-Investition in Forschung je Dollar Umsatz im Basisjahr.
 
 **Stabile Phase.** Nach zehn Jahren wächst das Unternehmen mit der Gesamtwirtschaft:
 
@@ -380,8 +434,8 @@ g_{\text{stabil}} = \max\big(0,\ \min(r_f,\ g_{\text{start}})\big),
 \beta_{\text{stabil}} = 1
 $$
 
-**Lineare Konvergenz.** Wachstum und Reinvestitionsquote bewegen sich in zehn gleichen Schritten vom Start-
-auf den Zielwert (5.1). So entsteht kein Sprung zwischen Prognosezeitraum und Terminal Value.
+**Lineare Konvergenz.** Wachstum, Reinvestitionsquote und Steuersatz bewegen sich in zehn gleichen Schritten
+vom Start- auf den Zielwert (5.1). So entsteht kein Sprung zwischen Prognosezeitraum und Terminal Value.
 
 **Terminal Value.**
 
@@ -440,6 +494,40 @@ bewerteten Qualitätskriterien grün und keines rot ist. Daraus ergeben sich sec
 
 Auch die Kennzahlen des Investment-Checks folgen dem Stichtagsprinzip: Es zählen nur Geschäftsjahre und
 Quartale, die am Stichtag veröffentlicht waren.
+
+### 3.8 Verfeinerungen des Modells
+
+Das WI-Projekt bezeichnet seine Vereinfachungen ausdrücklich als vorläufig und nennt in Kap. 9.5.6 sechs
+Verfeinerungen, die für das Praxisprojekt vorgesehen sind. Dringlich wurden sie, als der Verlauf über zehn
+Jahre zeigte, dass der faire Wert mit einem einzigen Basisjahr von Quartal zu Quartal stark springt (Apple:
+elfmal um mehr als 25 %). Seit Modellversion 2.0.0 sind die beiden Verfeinerungen umgesetzt, die diese Sprünge
+betreffen; die übrigen sind für ein S&P-500-Modell von geringer Bedeutung oder offen:
+
+| Geplante Verfeinerung (WI 9.5.6) | Stand | Umsetzung bzw. Begründung |
+|---|---|---|
+| Konvergenz von effektivem und marginalem Steuersatz | umgesetzt | läuft in zehn Schritten auf den gesetzlichen Satz (21 %, vor 2018 35 %); Fremdkapitalkosten mit dem gesetzlichen Satz |
+| Glättung von ROC, Reinvestitionsrate und Wachstum über mehrere Jahre | umgesetzt | Summen über fünf Jahre ([3.5](#35-wachstum-konvergenz-und-terminal-value)) |
+| Normalisierung der Aktienrückkäufe im FCFE-Pfad | umgesetzt | über die Normalisierung: die Reinvestitionsquote im FCFE-Pfad ist Jahresüberschuss minus Dividenden und Rückkäufe, summiert über fünf Jahre |
+| ROC-Deckelung auf Basis des WACC der stabilen Phase | offen | ändert die stabile Rendite; als nächster Schritt vorgesehen ([7](#7-fazit-und-ausblick)) |
+| Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | das Modell bewertet S&P-500-Unternehmen; alle berichten in US-Dollar |
+| Größenabhängige ICR-Tabelle | nicht nötig | S&P-500-Unternehmen sind Large Caps; die Large-Cap-Tabelle ist sachgerecht (so auch WI 9.5.4) |
+
+Darüber hinaus wurden drei Punkte geändert, die das WI-Projekt nicht als Verfeinerung vorsieht:
+
+| Änderung | WI-Projekt | Modell 2.0.0 | Begründung |
+|---|---|---|---|
+| Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4: Nutzungsdauer je Branche nicht automatisch ableitbar) | als Investition behandelt, einheitlich über fünf Jahre abgeschrieben | Ohne sie unterschätzt die Normalisierung das Wachstum forschungsintensiver Unternehmen; bei Apple ergäbe sie ein Wachstum von null ([5.2](#52-fallbeispiel-apple-zum-16102024)) |
+| Stichtagsregel | – (das WI-Projekt bewertet nur einen Stichtag) | Einreichungsdatum des Berichts statt 45 Tage | exakt statt pauschal ([3.2](#32-stichtagsprinzip)) |
+| Rückblick | – | Kursänderung abzüglich S&P 500 | In guten Börsenjahren steigt fast jede Aktie; aussagekräftig ist nur der Vergleich mit dem Markt |
+
+**Annahmen der Verfeinerungen.** Nutzungsdauer der Forschung einheitlich fünf Jahre (Damodaran verwendet
+branchenabhängig zwei bis zehn Jahre); Normalisierung über fünf Jahre (Damodaran: fünf bis zehn);
+Körperschaftsteuersatz des Bundes ohne Steuern der Bundesstaaten.
+
+**Der WI-Rechenweg bleibt erhalten.** Die neuen Angaben sind optionale Eingaben der Rechenfunktionen. Fehlen
+sie, rechnet das Modell exakt wie im WI-Projekt. Der Abgleich mit den WI-Tabellen ([5.1](#51-validierung-gegen-das-wi-projekt))
+läuft deshalb unverändert und belegt weiterhin, dass die Grundformeln stimmen. Die Wirkung der Änderungen ist
+in [5.2](#52-fallbeispiel-apple-zum-16102024) gemessen.
 
 ---
 
@@ -506,7 +594,7 @@ dcf/
     ├── main.py               Einstieg, Seitennavigation
     ├── config.py             Einstellungen aus Umgebungsvariablen
     ├── domain/
-    │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation
+    │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation, Normalisierung, F&E, Steuersatz
     │   ├── scorecard.py      Investment-Check: Ampelgrenzen und Gesamturteil
     │   ├── beta.py           Beta-Regression
     │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
@@ -528,7 +616,7 @@ dcf/
     │   └── index_changes.py  Aufnahmen/Entfernungen im S&P 500 -> index_changes
     ├── pipeline/
     │   ├── __main__.py       Bewertung über die Kommandozeile
-    │   ├── inputs.py         Eingaben zum Stichtag inkl. Quellenangaben
+    │   ├── inputs.py         Eingaben zum Stichtag inkl. Quellenangaben, Jahresblöcke für die Normalisierung
     │   ├── run.py            Bewertung ausführen und speichern
     │   ├── history.py        Verlauf je Quartal, Rückblick, Branchenkennzahlen
     │   └── check.py          Kennzahlen je Geschäftsjahr für den Investment-Check
@@ -541,7 +629,8 @@ dcf/
     │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
     └── tests/
         ├── test_model.py     automatische Tests des Modells (18)
-        └── test_scorecard.py automatische Tests des Investment-Checks (5)
+        ├── test_scorecard.py automatische Tests des Investment-Checks (5)
+        └── test_damodaran.py automatische Tests der Verfeinerungen (12)
 ```
 
 ### 4.3 Datenfluss
@@ -586,8 +675,8 @@ Dokumente werden ersetzt (Upsert), nicht verdoppelt.
 
 **Bewertung.** Für einen Stichtag fragt `pipeline/inputs.py` gezielt die benötigten Dokumente ab, jeweils mit den
 Stichtagsregeln aus [3.2](#32-stichtagsprinzip). Zu jeder Eingabe wird ihre Herkunft festgehalten (z. B.
-„Schlusskurs vom 16.10.2024“, „Damodaran 2023“, „Regression 60 Monatsrenditen gegen S&P 500 (Standardfehler
-0,14, R² …)“). Diese Quellenangaben erscheinen auf der Seite Rechenweg.
+„Schlusskurs vom 16.10.2024“, „Damodaran 2023“, „Quartal bis 29.06.2024, eingereicht 02.08.2024“, „Summen über
+5 Jahre (09/2019–06/2024)“, „Regression 60 Monatsrenditen gegen S&P 500 (Standardfehler 0,14, R² …)“). Diese Quellenangaben erscheinen auf der Seite Rechenweg.
 
 **Speicherung in drei Phasen** (Kap. 6.2 des WI-Projekts): Rohdaten mit Quellen, berechnete Kennzahlen und
 Ergebnis werden getrennt gespeichert und über eine gemeinsame `run_id` verknüpft.
@@ -650,7 +739,9 @@ tragen zusätzlich `series = "verlauf"`, damit sie sich von Einzelbewertungen un
 ### 4.5 Module im Einzelnen
 
 **`domain/valuation.py`** enthält beide Bewertungspfade als reine Funktionen (`value_fcff`, `value_fcfe`). Jeder
-Rechenschritt ist mit der Formelnummer des WI-Projekts kommentiert. Die FCFF-Formel steht an genau einer
+Rechenschritt ist mit der Formelnummer des WI-Projekts kommentiert. Die Verfeinerungen bestehen aus drei
+kleinen Bausteinen: `normalized_base` (Summen über die Vorjahre, `PastYear`), `research_asset`
+(Forschungsvermögen und Abschreibung) und `marginal_tax_rate`. Die FCFF-Formel steht an genau einer
 Stelle (`free_cash_flow_to_firm`) und wird von Bewertung, Verlauf und Branchenvergleich gemeinsam genutzt;
 dasselbe gilt für die Ausschüttung im FCFE-Pfad (`shareholder_payout`). Unplausible Eingaben (negatives
 Ergebnis vor Steuern, negatives investiertes Kapital, Kapitalkosten ≤ Dauerwachstum) führen zu einem
@@ -669,17 +760,20 @@ summiert.
 **`domain/index_membership.py`** rekonstruiert aus dem Änderungsprotokoll, welche Unternehmen an einem Tag im
 S&P 500 waren.
 
-**`pipeline/inputs.py`** ist die einzige Stelle mit Stichtagslogik (`reported_until`). Hier werden auch die
-FMP-Vorzeichen umgedreht (`fcff_from_statements`, `net_share_repurchases`). Der Branchenmedian der FK-Quote
+**`pipeline/inputs.py`** ist die einzige Stelle mit Stichtagslogik (`known_at`: Einreichungsdatum bzw.
+Ersatzregel). Hier werden auch die FMP-Vorzeichen umgedreht (`fcff_from_statements`, `net_share_repurchases`)
+und die bekannten Quartale rückwärts in Jahresblöcke zerlegt (`year_blocks`), aus denen die Vorjahre für die
+Normalisierung und der F&E-Aufwand von bis zu zehn Jahren entstehen. Der Branchenmedian der FK-Quote
 wird je Sektor und Stichtag nur einmal berechnet und zwischengespeichert.
 
-**`pipeline/history.py`** erzeugt für jedes Quartal der letzten zehn Jahre einen Stichtag (Quartalsende +
-45 Tage), bewertet nur die noch fehlenden und liefert die Daten für Verlauf, Rückblick und Branchenvergleich.
+**`pipeline/history.py`** erzeugt für jedes Quartal der letzten zehn Jahre einen Stichtag (Tag der Einreichung
+des Berichts), bewertet nur die noch fehlenden und liefert die Daten für Verlauf, Rückblick (mit Vergleich zum
+S&P 500) und Branchenvergleich.
 
 **`pipeline/check.py`** stellt für den Investment-Check je Geschäftsjahr (die letzten zehn, die am Stichtag
 bekannt waren) plus die letzten vier Quartale (TTM) Umsatz, Free Cashflow, Kapital- und Eigenkapitalrendite,
-Kasse, Schulden und Ausschüttung zusammen. Es verwendet dieselbe Stichtagsregel (`reported_until`) und dieselbe
-FCFF-Formel wie die Bewertung. Die Kapitalkosten früherer Jahre stammen aus den gespeicherten
+Kasse, Schulden und Ausschüttung zusammen. Es verwendet dieselbe Stichtagsregel (`known_at`), dieselbe
+FCFF-Formel und dieselbe Kapitalisierung der Forschung wie die Bewertung. Die Kapitalkosten früherer Jahre stammen aus den gespeicherten
 Quartalsbewertungen.
 
 **`views/`** enthält je Seite eine Datei. Alle Diagramme liegen in `charts.py`, damit Farben und Beschriftungen
@@ -713,7 +807,8 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 23 Tests: 18 in `app/tests/test_model.py`, 5 in `app/tests/test_scorecard.py`):
+**Automatische Tests** (`pytest`, 35 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 12 in
+`test_damodaran.py`, alle unter `app/tests/`):
 
 | Bereich | Geprüft wird |
 |---|---|
@@ -722,12 +817,16 @@ dem dort dokumentierten Wert verglichen.
 | Grenzfälle | Steuersatz > 100 % und < 0 % wird begrenzt; Ergebnis vor Steuern ≤ 0 bricht ab |
 | Wachstum | Startwachstum von 50 % wird auf 15 % begrenzt und als Hinweis ausgegeben |
 | Indikation | alle vier Stufen nach Tab. 6.3 |
-| Stichtagsregel | das Apple-Quartal bis 28.09.2024 gilt am 16.10.2024 als unbekannt |
+| Stichtagsregel | das Apple-Quartal bis 28.09.2024 (eingereicht 01.11.2024) gilt am 16.10.2024 als unbekannt; ohne oder mit unplausiblem Einreichungsdatum greift die Ersatzregel |
 | Beta-Regression | bekanntes Beta 1,5 aus konstruierten Kursen exakt wiedergefunden; zu wenige Monate → kein Beta; keine Rendite über eine Monatslücke |
 | Rückblick | Kurs ein Jahr nach dem Stichtag wird korrekt zugeordnet |
 | Dauerwachstum | negatives Startwachstum wird nicht als ewiges Schrumpfen übernommen (Untergrenze 0 %) |
 | Geschäftsjahre | Umsatz wird summiert, Aktienanzahl nicht; fehlendes Quartal wird abgelehnt |
 | Indexmitglieder | Mitgliedschaft vor Aufnahme, dazwischen und nach Entfernung |
+| Normalisierung | Summen über die Jahre; mindestens drei, höchstens fünf Jahre; ein Ausreißerjahr bestimmt das Wachstum nicht mehr; ohne Vorjahre bleibt die WI-Rechnung unverändert |
+| Forschung und Entwicklung | Forschungsvermögen und Abschreibung; der FCFF bleibt gleich; Kapital und Reinvestition steigen |
+| Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
+| Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
 
 Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
@@ -745,27 +844,71 @@ Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
 
 Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
 Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
-verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet.
+verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet. Der
+Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.0.0
+unverändert durch.
 
 
 ### 5.2 Fallbeispiel Apple zum 16.10.2024
 
-Rechnet die Anwendung dieselbe Bewertung mit den Daten aus der Datenbank, ergibt sich ein anderer Wert. Der
-Unterschied geht vollständig auf das Stichtagsprinzip zurück:
+**Schritt 1: Wirkung des Stichtagsprinzips.** Rechnet die Anwendung den WI-Rechenweg mit den Daten aus der
+Datenbank, ergibt sich ein anderer Wert als im WI-Projekt. Der Unterschied geht vollständig auf das
+Stichtagsprinzip zurück:
 
-| Eingabe | WI-Projekt | Anwendung | Grund |
+| Eingabe | WI-Projekt | WI-Rechenweg mit Stichtagsdaten | Grund |
 |---|---|---|---|
-| Basisjahr | 12/2023–09/2024 | 09/2023–06/2024 | Quartal bis 28.09.2024 erst am 31.10.2024 veröffentlicht |
+| Basisjahr | 12/2023–09/2024 | 09/2023–06/2024 | Bericht für das Quartal bis 28.09.2024 erst am 01.11.2024 eingereicht |
 | Marktrisikoprämie | 4,33 % (Damodaran 2024) | 4,60 % (Damodaran 2023) | Wert 2024 erst im Januar 2025 veröffentlicht |
 | Beta | FMP-Profil (heutiger Wert) | 1,24 (Regression, SE 0,14) | Profilwert enthält Zukunftsinformation |
 | **Fairer Wert** | **92,71 \$** | **117,31 \$** | |
-| Kurs am 16.10.2024 | 231,78 \$ | 231,78 \$ | |
-| Abweichung | −60,0 % | −49,4 % | |
-| Indikation | Nicht kaufen | Nicht kaufen | |
 
-Die Einstufung bleibt gleich, der faire Wert verschiebt sich aber um rund ein Viertel. Das zeigt, wie stark ein
-DCF-Ergebnis von scheinbar kleinen Fragen der Datenabgrenzung abhängt, und ist das wichtigste fachliche
-Ergebnis der Umsetzung.
+**Schritt 2: Wirkung der Verfeinerungen.** Ausgehend von 117,31 \$ verändert jede Änderung aus
+[3.8](#38-verfeinerungen-des-modells) den Wert so:
+
+| Rechenweg | Startwachstum | Reinvestitionsquote | Kapitalrendite | Fairer Wert |
+|---|---|---|---|---|
+| WI-Rechenweg (einzelnes Basisjahr) | 4,63 % | 6,4 % | 72,1 % | 117,31 \$ |
+| nur gesetzlicher Steuersatz | 4,63 % | 6,4 % | 72,1 % | 111,78 \$ |
+| nur Normalisierung (ohne F&E) | −0,25 % | −0,4 % | 58,1 % | 76,40 \$ |
+| nur F&E (ohne Normalisierung) | 7,27 % | 14,0 % | 51,8 % | 138,21 \$ |
+| Normalisierung + F&E | 3,98 % | 8,5 % | 47,0 % | 123,25 \$ |
+| **Modell 2.0.0 (alle drei)** | **3,98 %** | **8,5 %** | **47,0 %** | **117,93 \$** |
+
+Die Tabelle zeigt, warum Normalisierung und F&E zusammengehören: Apple investiert kaum in Sachanlagen, über fünf
+Jahre summiert sich die klassische Netto-Reinvestition auf etwa null. Normalisierung allein ergäbe deshalb kein
+Wachstum und nur 76,40 \$. Apples eigentliche Investition ist die Forschung (30,9 Mrd. \$ im Basisjahr, davon
+9,0 Mrd. \$ über der Abschreibung früherer Jahre). Erst wenn sie als Investition zählt, ergibt sich ein
+plausibles Wachstum von 3,98 %. Zugleich sinkt die Kapitalrendite von 72 % auf 47 %, weil 72,6 Mrd. \$
+Forschungsvermögen zum investierten Kapital zählen.
+
+| | Modell 2.0.0 |
+|---|---|
+| Fairer Wert | 117,93 \$ |
+| Kurs am 16.10.2024 | 231,78 \$ |
+| Abweichung | −49,1 % |
+| Indikation | Nicht kaufen – deutlich überbewertet |
+
+Dass der Endwert fast dem des WI-Rechenwegs entspricht (117,93 \$ gegenüber 117,31 \$), ist für diesen Stichtag
+Zufall: Die Effekte heben sich hier auf. Der Unterschied zeigt sich im **Verlauf**. Verglichen werden die
+Quartalsbewertungen von Anfang 2016 bis Ende 2024 (je 36 Stichtage):
+
+| | Apple, bis 1.3.0 | Apple, 2.0.0 | JPMorgan, bis 1.3.0 | JPMorgan, 2.0.0 |
+|---|---|---|---|---|
+| Typische Änderung des fairen Werts je Quartal (Median) | 14,9 % | 6,2 % | 12,8 % | 7,2 % |
+| Größte Änderung | 77 % | 42 % | 182 % | 38 % |
+| Änderungen über 25 % | 11 | 1 | 11 | 4 |
+
+Die verbleibenden großen Änderungen haben nachvollziehbare Ursachen in den Eingaben und nicht mehr im
+Basisjahr: bei Apple der Jahreswechsel 2023/24 (Marktrisikoprämie 5,94 % → 4,60 %, risikoloser Zins 4,57 % →
+4,03 %; fairer Wert 79 \$ → 113 \$), bei JPMorgan vor allem der Gewinnanstieg 2021 (Jahresüberschuss der
+letzten vier Quartale 29 → 41 → 48 Mrd. \$). Der Einbruch von JPMorgan im Corona-Quartal (14.08.2020: 47 \$ bei
+einem Kurs von 102 \$) tritt nicht mehr auf (03.08.2020: 142 \$ bei einem Kurs von 96 \$).
+
+Für JPMorgan zum 16.10.2024 ergibt sich 302,34 \$ (WI-Rechenweg mit Stichtagsdaten: 317,84 \$) bei einem Kurs von
+223,64 \$, also +35,2 % (Kaufen).
+
+Das wichtigste fachliche Ergebnis der Umsetzung bleibt: Ein DCF-Ergebnis hängt stark von scheinbar kleinen
+Fragen der Datenabgrenzung und der Messung von Reinvestition ab.
 
 ### 5.3 Dashboard
 
@@ -798,13 +941,15 @@ darunter je Kriterium ein Diagramm:
 4. *Wie sicher ist diese Zahl?* Tornado (welche Annahme bewegt den Wert am stärksten), Auswertung der
    Sensitivitätstabelle (Kapitalkosten × Dauerwachstum) und ein Regler für die Kapitalkosten
 5. *Hat das Modell früher gestimmt?* Rückblick: Urteil des Modells an jedem früheren Stichtag gegen die
-   tatsächliche Kursentwicklung im Jahr danach
+   Mehrrendite der Aktie gegenüber dem S&P 500 im Jahr danach
 
 ![Seite Herleitung](docs/img/herleitung.jpeg)
 *Abb. 6: Seite Herleitung. Quelle: eigene Anwendung.*
 
 **Rechenweg.** Jede Zahl der aktuellen Bewertung als Tabelle mit Spalten *Größe · Quelle bzw. Formel · Rechnung ·
-Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl bis zur Rohdatei zurückverfolgen.
+Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl bis zur Rohdatei zurückverfolgen,
+einschließlich der fünf Jahre der Normalisierung, der Kapitalisierung der Forschung und des Steuersatzes je
+Projektionsjahr.
 
 ![Seite Rechenweg](docs/img/rechenweg.jpeg)
 *Abb. 7: Seite Rechenweg. Quelle: eigene Anwendung.*
@@ -827,7 +972,7 @@ Investment-Check bzw. in der Herleitung).
 Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsberichte und 5.433.115 Tageskurse
 (MongoDB-Collections `companies`, `statements`, `prices`).
 
-| Vorgang | gemessene Dauer |
+| Vorgang | gemessene Dauer (Modell 1.3.0) |
 |---|---|
 | Import aller Rohdaten (einmalig) | ca. 7 min |
 | Einzelbewertung (inkl. Branchenmedian) | 0,9 s |
@@ -850,37 +995,28 @@ Maßnahmen für kurze Antwortzeiten:
 
 ## 6 Grenzen des Modells
 
-- **Sprünge im Verlauf durch ein einziges Basisjahr.** Wachstum, Reinvestitionsquote und Steuersatz stammen
-  aus den letzten vier Quartalen. Einzelne Jahre verschieben den fairen Wert deshalb stark:
-
-  | Apple | Fairer Wert | Auslöser |
-  |---|---|---|
-  | 13.11.2018 → 12.02.2019 | 94,9 → 48,4 \$ | Startwachstum 15,0 % → 1,6 % |
-  | 10.08.2021 → 09.11.2021 | 168,1 → 116,7 \$ | Startwachstum 15,0 % → 3,1 % |
-  | 10.05.2022 → 09.08.2022 | 95,8 → 169,2 \$ | Startwachstum 0,9 % → 11,6 % |
-  | 13.08.2024 → 12.11.2024 | 115,6 → 80,2 \$ | Steuersatz 15,7 % → 24,1 % (einmalige Steuernachzahlung) |
-
-  Ist das fundamentale Wachstum nicht positiv, greift das historische Umsatzwachstum, auch wenn kaum
-  reinvestiert wird (Apple 2018: 10–15 % Wachstum bei negativer Reinvestitionsquote). Das entspricht dem
-  WI-Konzept, ist aber in sich nicht stimmig. Die Obergrenze von 15 % und die Untergrenze von 0 % für das
-  Dauerwachstum dämpfen nur die Extremfälle. Robuster wären Durchschnitte über drei bis fünf Jahre.
-- **45-Tage-Regel statt Einreichungsdatum.** Auswertung der Rohdaten (40.451 Quartale seit 2015):
-  Quartalsberichte (Q1–Q3) wurden nur in 1,8 % der Fälle später als 45 Tage nach Quartalsende eingereicht,
-  Jahresberichte (Q4) dagegen in 70,6 % (Median 52 Tage). Die Zahlen sind meist schon vorher per
-  Pressemitteilung bekannt; streng genommen kann die Regel beim Jahresbericht aber zu früh greifen.
+- **Normalisierung glättet, beseitigt Sprünge aber nicht.** Die Höhe des Gewinns stammt weiterhin aus den
+  letzten vier Quartalen, und Kapitalmarktdaten wirken unmittelbar ([5.2](#52-fallbeispiel-apple-zum-16102024)).
+  Die Marktrisikoprämie wechselt nur einmal im Jahr und erzeugt zum Jahreswechsel eine Stufe.
+- **Normalisierung schaut zurück.** Fünf Jahre Durchschnitt unterstellen, dass die Zukunft der jüngeren
+  Vergangenheit ähnelt. Ein Unternehmen, das sein Geschäftsmodell gerade ändert, wird damit falsch eingeschätzt.
+  Bei kaum reinvestierenden Unternehmen ergibt sich ein Startwachstum nahe null (Apple 2015 bis 2022), das dem
+  tatsächlichen Umsatzwachstum widerspricht.
+- **Einheitliche Annahmen der Verfeinerungen.** Fünf Jahre Nutzungsdauer der Forschung für alle Branchen
+  (für Pharma zu kurz, für Software eher zu lang); nur der Steuersatz des Bundes. Weitere von Damodaran
+  empfohlene Anpassungen fehlen: Leasing als Schulden, Marketing- und Vertriebsaufwand als Investition.
+- **Einreichungsdatum ist vorsichtig.** Die Zahlen sind meist schon Tage oder Wochen vor dem Bericht per
+  Pressemitteilung bekannt; die Regel nimmt sie also eher zu spät als zu früh auf.
 - **Nachträglich korrigierte Zahlen.** FMP liefert die jeweils neueste Fassung eines Berichts, nicht die am
   Stichtag veröffentlichte.
 - **Lückenhafter Zinsaufwand.** In rund 10 % aller Quartale fehlt der Zinsaufwand oder steht auf 0
   (Apple weist ihn seit Ende 2023 nicht mehr getrennt aus). Die Zinsdeckung und damit das synthetische
   Rating fallen dann zu gut aus.
-- **Krisenjahre.** Auch mit der 0-%-Untergrenze bleibt ein stark negatives Startwachstum zehn Jahre lang
-  im Modell (JPMorgan 14.08.2020: Startwachstum −26,6 %, fairer Wert 47 \$ bei einem Kurs von 102 \$).
+- **Krisenjahre.** Bricht der Gewinn der letzten vier Quartale ein, sinkt der faire Wert weiterhin, weil die
+  Projektion bei diesem Gewinn beginnt. Die Normalisierung verhindert nur, dass der Einbruch zusätzlich als
+  negatives Wachstum fortgeschrieben wird.
 - **Sektor aus dem heutigen Profil.** Änderungen der Branchenzuordnung (z. B. die GICS-Neuordnung 2018) werden
   nicht berücksichtigt.
-- **Keine Kapitalisierung von Forschung und Entwicklung oder Leasing**, wie Damodaran sie für
-  technologielastige Unternehmen empfiehlt; das EBIT forschungsintensiver Unternehmen wird dadurch
-  unterschätzt, die Kapitalrendite überschätzt.
-- **Effektiver statt marginaler Steuersatz**, auch in der stabilen Phase.
 - **Lineare Konvergenz** ohne Konjunkturzyklen, Produktwechsel oder Krisen.
 - **Unternehmenstypen** werden erkannt, aber mit Standardparametern bewertet.
 - **Beta-Schätzung** mit einem Standardfehler von typischerweise 0,1 bis 0,2; der Kursindex enthält keine
@@ -888,8 +1024,11 @@ Maßnahmen für kurze Antwortzeiten:
 - **Ampelgrenzen des Investment-Checks sind Annahmen.** Die Grenzen (z. B. 2 %-Punkte Abstand zu den
   Kapitalkosten, 125 % Ausschüttung) sind begründet, aber nicht empirisch kalibriert. Das Gesamturteil
   verdichtet sechs Kriterien zu einem Satz und ersetzt keine eigene Prüfung.
-- **Rückblick ist kein Test.** Ein einzelnes Unternehmen, überlappende Zeiträume und absolute statt
-  marktbereinigte Renditen erlauben keine Aussage über die Prognosegüte.
+- **Rückblick ist kein Test.** Er vergleicht inzwischen mit dem S&P 500, bleibt aber die Betrachtung eines
+  einzelnen Unternehmens mit überlappenden Zeiträumen und ohne Risikobereinigung. Bei Apple lag die Richtung
+  des Modells nur an 14 von 36 Stichtagen richtig (die Aktie schlug den Markt an 27 von 36), bei JPMorgan an
+  24 von 36. Ob das Modell 2.0.0 treffsicherer ist als der WI-Rechenweg, ist damit **nicht belegt**; belegt ist
+  nur, dass es stabiler ist.
 
 ---
 
@@ -903,17 +1042,28 @@ Ergebnis in Schritten, macht die Unsicherheit sichtbar und ordnet das Unternehme
 seiner Branche ein. Der Investment-Check verdichtet dies zu einer Antwort auf die Frage, ob sich eine
 Investition lohnt, und trennt dabei Preis und Qualität des Unternehmens.
 
-Das wichtigste fachliche Ergebnis ist die Wirkung des Stichtagsprinzips: Allein die korrekte Abgrenzung der
-verfügbaren Informationen verschiebt den fairen Wert von Apple zum 16.10.2024 von 92,71 \$ auf 117,31 \$. Wer
-historische DCF-Bewertungen auswertet, muss diese Abgrenzung deshalb ausdrücklich regeln.
+Zwei fachliche Ergebnisse stehen im Vordergrund. Erstens die Wirkung des Stichtagsprinzips: Allein die korrekte
+Abgrenzung der verfügbaren Informationen verschiebt den fairen Wert von Apple zum 16.10.2024 von 92,71 \$ auf
+117,31 \$. Zweitens die Wirkung des Basisjahres: Mit einem einzelnen Basisjahr änderte sich der faire Wert von
+Apple in neun Jahren elfmal um mehr als 25 % von einem Quartal zum nächsten. Mit normalisiertem Basisjahr und
+kapitalisierter Forschung nach Damodaran geschieht das noch einmal, und zwar durch geänderte Kapitalmarktdaten.
+Das Beispiel zeigt auch, dass die Bausteine zusammengehören: Normalisierung ohne Kapitalisierung der Forschung
+hätte Apple ein Wachstum von null unterstellt.
 
 Mögliche Erweiterungen:
 
-- **Exaktes Veröffentlichungsdatum.** Das Einreichungsdatum wird beim Import bereits als `filing_date` gespeichert. Damit
-  ließe sich die 45-Tage-Regel durch das tatsächliche Datum ersetzen.
+- **ROC-Deckelung auf den WACC der stabilen Phase.** Die letzte offene Verfeinerung aus WI 9.5.6. Heute
+  begrenzt das Modell die stabile Kapitalrendite auf den operativen WACC + 5 %-Punkte; da der Terminal Value
+  mit dem niedrigeren WACC der stabilen Phase abgezinst wird, liegt die tatsächlich unterstellte ewige
+  Überrendite etwas höher als beabsichtigt.
+- **Bottom-up-Beta.** Damodaran hält Regressions-Betas einzelner Aktien für zu ungenau und verwendet den
+  Durchschnitt der Branche, bereinigt um die Verschuldung. Kurse, Index und Indexmitglieder dafür liegen vor.
+- **Branchenabhängige Nutzungsdauer der Forschung** und weitere Anpassungen nach Damodaran (Leasing,
+  Marketingaufwand).
 - **Typabhängige Parameter** für Growth-, Young-Growth- und Declining-Unternehmen (längerer Prognosezeitraum,
   Margenpfade, Ausfallwahrscheinlichkeit), wie im WI-Projekt in Kap. 9.5 skizziert.
-- **Normalisiertes Basisjahr** (Mehrjahresdurchschnitt) und Kapitalisierung von Forschung und Entwicklung.
+- **Normalisierte Gewinnhöhe.** Bisher werden nur Quoten normalisiert; für zyklische Unternehmen wäre auch eine
+  normalisierte Marge sinnvoll.
 - **Systematischer Backtest** über alle Unternehmen des S&P 500 mit marktbereinigten Renditen, um die
   Prognosegüte des Modells statistisch zu prüfen.
 - **Bankspezifische Datenquellen** (regulatorisches Eigenkapital) für den FCFE-Pfad.
@@ -1008,8 +1158,9 @@ docker compose run --rm app python -m pytest app/tests -q -p no:cacheprovider   
 ## 9 Hinweis zur Nutzung von KI
 
 > Bei der Programmierung wurde der KI-Assistent Claude (Anthropic) eingesetzt, unter anderem für
-> Codevorschläge, Fehlersuche, den Entwurf der Diagramme und der Seite Investment-Check (teils als
-> vollständige Dateien) sowie für Entwürfe und die Durchsicht dieser Dokumentation. Alle Vorschläge wurden
+> Codevorschläge, Fehlersuche, den Entwurf der Diagramme, der Seite Investment-Check und der Verfeinerungen
+> nach Damodaran (teils als vollständige Dateien), für Testrechnungen sowie für Entwürfe und die Durchsicht
+> dieser Dokumentation. Alle Vorschläge wurden
 > von mir geprüft, angepasst, selbst eingefügt und getestet. Fachliche Entscheidungen (Bewertungsmodell,
 > Stichtagsregeln, Annahmen) habe ich selbst getroffen und in dieser Dokumentation begründet.
 
@@ -1031,6 +1182,9 @@ Damodaran, A. (o. J. a): *Implied Equity Risk Premiums.* NYU Stern.
 
 Damodaran, A. (o. J. b): *Ratings, Interest Coverage Ratios and Default Spreads.* NYU Stern.
 <https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html>.
+
+Damodaran, A. (o. J. c): *More on normalizing earnings.* NYU Stern.
+<https://pages.stern.nyu.edu/~adamodar/New_Home_Page/valquestions/normearn.htm>.
 
 Docker Inc. (o. J.): *Docker Documentation.* <https://docs.docker.com/>.
 

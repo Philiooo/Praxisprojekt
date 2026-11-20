@@ -1046,8 +1046,10 @@ Maßnahmen für kurze Antwortzeiten:
 - **Rückblick ist kein Test.** Er vergleicht inzwischen mit dem S&P 500, bleibt aber die Betrachtung eines
   einzelnen Unternehmens mit überlappenden Zeiträumen und ohne Risikobereinigung. Bei Apple lag die Richtung
   des Modells nur an 14 von 36 Stichtagen richtig (die Aktie schlug den Markt an 27 von 36), bei JPMorgan an
-  24 von 36. Ob das Modell 2.0.0 treffsicherer ist als der WI-Rechenweg, ist damit **nicht belegt**; belegt ist
-  nur, dass es stabiler ist.
+  24 von 36. Daraus folgt weder, dass das Modell falsch rechnet, noch, dass es Kursbewegungen vorhersagen
+  kann: Bei 36 überlappenden Jahresfenstern eines einzelnen Unternehmens sind die Beobachtungen nicht
+  unabhängig, und ein Ergebnis wie 14 von 36 kann ebenso Zufall sein wie 24 von 36. Ob das Modell 2.x
+  treffsicherer ist als der WI-Rechenweg, ist damit **nicht belegt**; belegt ist nur, dass es stabiler ist.
 
 ---
 
@@ -1069,6 +1071,20 @@ kapitalisierter Forschung nach Damodaran geschieht das noch einmal, und zwar dur
 Das Beispiel zeigt auch, dass die Bausteine zusammengehören: Normalisierung ohne Kapitalisierung der Forschung
 hätte Apple ein Wachstum von null unterstellt.
 
+Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der Rückblick zeigt, dass ein nach Damodaran
+korrekt umgesetztes Modell nicht zuverlässig anzeigt, welche Aktie im folgenden Jahr besser abschneidet als
+der Markt. Das ist kein Widerspruch zur Methode: Eine DCF-Bewertung schätzt den Wert eines Unternehmens aus
+seinen Cashflows, sie sagt aber nicht, wann sich der Kurs diesem Wert annähert (vgl. Damodaran 2025). Bei
+Apple stieg der faire Wert des Modells vom 16.10.2016 bis zum 16.10.2024 von 38,32 \$ auf 117,93 \$
+(× 3,1), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9; splitbereinigt). Das Modell stufte die Aktie 2016 als
+Kauf ein (+30 %) und lag damit über acht Jahre richtig; da der Kurs aber weit stärker stieg als der aus den
+Cashflows abgeleitete Wert, gilt sie seit einigen Jahren als überbewertet (2024: −49 %), und der Rückblick
+über jeweils ein Jahr zählt das als Fehler. Ob die Markteinschätzung oder das Modell langfristig recht
+behält, lässt sich mit einem Zeitraum von einem Jahr und zwei Unternehmen nicht entscheiden. Das Ergebnis
+ist deshalb als Befund zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal. Eine
+belastbare Aussage zur Treffsicherheit würde eine Auswertung über viele Unternehmen, nicht überlappende
+Zeiträume und längere Haltedauern erfordern; die Daten dafür liegen vor.
+
 Mögliche Erweiterungen:
 
 - **ROC-Deckelung auf den WACC der stabilen Phase.** Die letzte offene Verfeinerung aus WI 9.5.6. Heute
@@ -1078,6 +1094,9 @@ Mögliche Erweiterungen:
 - **Bottom-up-Beta.** Damodaran hält Regressions-Betas einzelner Aktien für zu ungenau und verwendet den
   Durchschnitt der Branche, bereinigt um die Verschuldung. Kurse, Index und Indexmitglieder dafür liegen vor.
 - **Weitere Anpassungen nach Damodaran** (Leasing, Marketingaufwand).
+- **Rückblick über alle Unternehmen.** Treffsicherheit des Modells über alle S&P-500-Mitglieder, mit nicht
+  überlappenden Zeiträumen und Haltedauern von einem bis fünf Jahren, gegen den Markt und gegen eine
+  einfache Vergleichsregel (z. B. Kurs-Gewinn-Verhältnis).
 - **Typabhängige Parameter** für Growth-, Young-Growth- und Declining-Unternehmen (längerer Prognosezeitraum,
   Margenpfade, Ausfallwahrscheinlichkeit), wie im WI-Projekt in Kap. 9.5 skizziert.
 - **Normalisierte Gewinnhöhe.** Bisher werden nur Quoten normalisiert; für zyklische Unternehmen wäre auch eine

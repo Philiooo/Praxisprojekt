@@ -3,7 +3,7 @@
 import pandas as pd
 import streamlit as st
 
-from app.domain.valuation import (BETA_STABLE, EXCESS_RETURN_CAP, MAX_START_GROWTH, NORMALIZATION_YEARS, RD_LIFE_YEARS,
+from app.domain.valuation import (BETA_STABLE, EXCESS_RETURN_CAP, MAX_START_GROWTH, NORMALIZATION_YEARS,
                                   ValuationError, terminal_value_without_growth)
 from app.views.charts import de, signed
 from app.views.state import compute, require_database
@@ -115,6 +115,7 @@ with st.container(border=True):
                 ["Forschung und Entwicklung (F&E)", mrd(x.rd_expense), files["IS"], period],
                 ["Abschreibung kapitalisierte F&E", mrd(x.rd_amortization), files["IS"], src.get("rd")],
                 ["Kapitalisierte F&E (Vorjahr)", mrd(x.rd_asset_prev), files["IS"], src.get("rd")],
+                ["Nutzungsdauer F&E", f"{x.rd_life} Jahre", "Damodaran, R&DConv.xls", src.get("rd_life")],
                 ["Gesetzlicher Steuersatz", pct(x.marginal_tax_rate), "feste Regel", src.get("marginal_tax_rate")],
                 ["Eigenkapital (Vorjahr)", mrd(x.equity_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
                 ["Schulden (Vorjahr)", mrd(x.debt_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
@@ -211,7 +212,7 @@ with st.container(border=True):
                  f"{mrd(c['reinvestment'])} + {mrd(c['rd_net'])}", mrd(c["reinvestment_adjusted"])],
             ]
         table(rows)
-        remember(f"Forschung wird wie eine Investition behandelt und über {RD_LIFE_YEARS} Jahre abgeschrieben. Gewinn "
+        remember(f"Forschung wird wie eine Investition behandelt und über {x.rd_life} Jahre abgeschrieben (Branche, nach Damodaran). Gewinn "
                  "und Reinvestition steigen dadurch um denselben Betrag – der FCFF bleibt gleich, aber Wachstum und "
                  "Kapitalrendite werden richtig gemessen." if c["rd_net"] else
                  "Ist die Netto-Reinvestition negativ, wurde weniger investiert als abgeschrieben – das erhöht den FCFF."

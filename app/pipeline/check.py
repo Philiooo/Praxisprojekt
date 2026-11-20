@@ -13,8 +13,8 @@ from pymongo.database import Database
 from app.db.repository import get_all_quarters
 from app.domain.fiscal_year import all_fiscal_years, combine_quarters
 from app.domain.valuation import ValuationError, research_asset, shareholder_payout
-from app.pipeline.inputs import (RD_FIELD, fcff_from_statements, fcff_past_years, known_at, load_statements,
-                                 net_share_repurchases, value)
+from app.pipeline.inputs import (RD_FIELD, company_rd_life, fcff_from_statements, fcff_past_years, known_at,
+                                 load_statements, net_share_repurchases, value)
 
 YEARS = 10
 FILING_WINDOW = timedelta(days=75)      # so lange nach Geschäftsjahresende ist der Jahresbericht eingereicht
@@ -34,6 +34,7 @@ def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) ->
     income_years, _ = all_fiscal_years(income_q)
     cash_by_end = {c.period_end: c for c in all_fiscal_years(cash_q)[0]}
     rd_years = [value(y, RD_FIELD, required=False) for y in income_years]          # chronologisch
+    life = company_rd_life(db, ticker)[0]                                          # Nutzungsdauer je Branche
     # (GuV, Cashflow, F&E-Aufwand je Jahr – neuestes zuerst)
     pairs = [(inc, cash_by_end[inc.period_end], rd_years[k::-1]) for k, inc in enumerate(income_years)
              if inc.period_end in cash_by_end][-YEARS:]
@@ -61,8 +62,8 @@ def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) ->
             roc = base_year.earnings / base_year.capital if base_year and base_year.capital > 0 else None
         elif base and b_prev:                        # Geschäftsjahr: F&E kapitalisieren wie in der Bewertung
             invested = (b_prev["totalStockholdersEquity"] + b_prev.get("totalDebt", 0)
-                        - b_prev.get("cashAndCashEquivalents", 0) + research_asset(rd[1:])[0])
-            earnings = base["after_tax_ebit"] + rd[0] - research_asset(rd)[1]
+                        - b_prev.get("cashAndCashEquivalents", 0) + research_asset(rd[1:], life)[0])
+            earnings = base["after_tax_ebit"] + rd[0] - research_asset(rd, life)[1]
             roc = earnings / invested if invested > 0 else None
         else:
             roc = None

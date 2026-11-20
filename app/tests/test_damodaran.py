@@ -1,5 +1,5 @@
-"""Tests der Weiterentwicklung nach Damodaran (Modell 2.0): normalisiertes Basisjahr, kapitalisierte Forschung
-und Entwicklung, gesetzlicher Steuersatz, marktbereinigter Rückblick."""
+"""Tests der Weiterentwicklung nach Damodaran (Modell 2.0/2.1): normalisiertes Basisjahr, kapitalisierte Forschung
+und Entwicklung (Nutzungsdauer je Branche), gesetzlicher Steuersatz, marktbereinigter Rückblick."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.domain.check_valuation import APPLE, ICR_2024, JPM
+from app.domain.rd_life import DAMODARAN_RD_GROUPS, DAMODARAN_RD_LIFE, FMP_TO_DAMODARAN, RD_LIFE_MAX, rd_life
 from app.domain.valuation import (PastYear, free_cash_flow_to_firm, marginal_tax_rate, normalized_base,
                                   research_asset, value_fcfe, value_fcff)
 from app.pipeline.history import backtest
@@ -78,6 +79,36 @@ def test_research_asset_and_amortization():
     assert amortization == pytest.approx(100)           # gleichbleibende F&E: Abschreibung = Aufwand
     asset, amortization = research_asset([200], life=5)  # keine Vorjahre bekannt
     assert (asset, amortization) == (200, 0)
+
+
+def test_research_asset_reproduces_damodarans_example():
+    """Beispiel aus Damodarans R&DConv.xls: Nutzungsdauer 10 Jahre, F&E des laufenden Jahres 4.755 und zehn Vorjahre."""
+    rd = [4755, 4434, 4819, 4207, 4116, 3737, 3562, 3840, 4006, 4248, 4083]
+    asset, amortization = research_asset(rd, life=10)
+    assert asset == pytest.approx(23_686.60)
+    assert amortization == pytest.approx(4_105.20)
+
+
+def test_rd_life_by_industry():
+    """Nutzungsdauer nach FMP-Branche (Damodaran, R&DConv.xls); Grobgruppe, wenn keine Einzelbranche passt."""
+    assert rd_life("Consumer Electronics")[0] == 5          # Apple -> Electronics
+    assert rd_life("Biotechnology")[0] == 10                # -> Drug
+    assert rd_life("Software - Application")[0] == 3        # -> Computer Software & Svcs
+    assert rd_life("Banks - Diversified")[0] == 2           # JPM -> Bank
+    years, source = rd_life("Personal Products & Services")
+    assert years == 2 and "Grobgruppe" in source
+
+
+def test_rd_life_falls_back_to_the_default():
+    assert rd_life(None) == (5, "Standardwert – keine Branche im Profil")
+    assert rd_life("Unbekannte Branche")[0] == 5
+
+
+def test_every_mapped_industry_exists_in_damodarans_table():
+    assert len(DAMODARAN_RD_LIFE) == 98                     # Zeilen 2 bis 99 der Tabelle
+    targets = set(DAMODARAN_RD_LIFE) | set(DAMODARAN_RD_GROUPS)
+    assert all(name in targets for name in FMP_TO_DAMODARAN.values())
+    assert RD_LIFE_MAX == 10
 
 
 def test_capitalizing_research_leaves_fcff_unchanged():

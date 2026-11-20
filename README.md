@@ -53,8 +53,8 @@ stabilen Phase, ergänzt um die Kapitalisierung von Forschung und Entwicklung ([
 9. [Hinweis zur Nutzung von KI](#9-hinweis-zur-nutzung-von-ki)
 10. [Literaturverzeichnis](#10-literaturverzeichnis)
 
-Annahmen und Abweichungen vom WI-Konzept sind in [3.2](#32-stichtagsprinzip),
-[3.8](#38-verfeinerungen-des-modells) und [6](#6-grenzen-des-modells) beschrieben.
+Ergänzend beschreibt [docs/methodik.md](docs/methodik.md) jede Annahme, jeden Parameter und jede Abweichung vom
+WI-Konzept im Detail, jeweils mit der Stelle im Code.
 
 ---
 
@@ -174,7 +174,9 @@ $$
 $$
 
 Gewinn und Reinvestition steigen dadurch um denselben Betrag (F&E − Abschreibung); der Free Cashflow bleibt
-gleich, aber Kapitalrendite, Reinvestitionsquote und damit das Wachstum werden richtig gemessen.
+gleich, aber Kapitalrendite, Reinvestitionsquote und damit das Wachstum werden richtig gemessen. Die
+Nutzungsdauer $n$ hängt von der Branche ab: Damodaran (o. J. d) ordnet jeder Branche 2, 3, 5 oder 10 Jahre zu,
+z. B. Software 3, Halbleiter 5 und Pharma 10 Jahre.
 
 **Effektiver und gesetzlicher Steuersatz.** Der effektive Steuersatz (Steueraufwand ÷ Ergebnis vor Steuern)
 liegt oft unter dem gesetzlichen, etwa durch Auslandsgewinne oder Verlustvorträge. Auf Dauer lassen sich solche
@@ -425,10 +427,10 @@ der Normalisierung aber nur noch selten. Fällt das Startwachstum negativ aus, w
 effektiven zum gesetzlichen Satz:
 
 $$
-\text{FCFF}_t = \text{Umsatz}_t \cdot \big(\text{EBIT-Marge}\cdot(1-t_t) + \text{F\&E-Marge}\big)\cdot(1-\text{Reinvestitionsquote}_t)
+\text{FCFF}_t = \text{Umsatz}_t \cdot \big(\text{EBIT-Marge}\cdot(1-t_t) + m_R\big)\cdot(1-\text{Reinvestitionsquote}_t)
 $$
 
-Die F&E-Marge ist die Netto-Investition in Forschung je Dollar Umsatz im Basisjahr.
+$m_R$ ist die Netto-Investition in Forschung und Entwicklung je Dollar Umsatz im Basisjahr (F&E-Marge).
 
 **Stabile Phase.** Nach zehn Jahren wächst das Unternehmen mit der Gesamtwirtschaft:
 
@@ -522,15 +524,17 @@ betreffen; die übrigen sind für ein S&P-500-Modell von geringer Bedeutung oder
 
 Darüber hinaus wurden drei Punkte geändert, die das WI-Projekt nicht als Verfeinerung vorsieht:
 
-| Änderung | WI-Projekt | Modell 2.0.0 | Begründung |
+| Änderung | WI-Projekt | Modell 2.x | Begründung |
 |---|---|---|---|
-| Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4: Nutzungsdauer je Branche nicht automatisch ableitbar) | als Investition behandelt, einheitlich über fünf Jahre abgeschrieben | Ohne sie unterschätzt die Normalisierung das Wachstum forschungsintensiver Unternehmen; bei Apple ergäbe sie ein Wachstum von null ([5.2](#52-fallbeispiel-apple-zum-16102024)) |
+| Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4: Nutzungsdauer je Branche nicht automatisch ableitbar) | als Investition behandelt, Nutzungsdauer je Branche 2–10 Jahre nach Damodarans Tabelle (seit 2.1.0; in 2.0.0 einheitlich fünf Jahre) | Ohne sie unterschätzt die Normalisierung das Wachstum forschungsintensiver Unternehmen; bei Apple ergäbe sie ein Wachstum von null ([5.2](#52-fallbeispiel-apple-zum-16102024)) |
 | Stichtagsregel | – (das WI-Projekt bewertet nur einen Stichtag) | Einreichungsdatum des Berichts statt 45 Tage | exakt statt pauschal ([3.2](#32-stichtagsprinzip)) |
 | Rückblick | – | Kursänderung abzüglich S&P 500 | In guten Börsenjahren steigt fast jede Aktie; aussagekräftig ist nur der Vergleich mit dem Markt |
 
-**Annahmen der Verfeinerungen.** Nutzungsdauer der Forschung einheitlich fünf Jahre (Damodaran verwendet
-branchenabhängig zwei bis zehn Jahre); Normalisierung über fünf Jahre (Damodaran: fünf bis zehn);
-Körperschaftsteuersatz des Bundes ohne Steuern der Bundesstaaten.
+**Annahmen der Verfeinerungen.** Nutzungsdauer der Forschung je Branche nach Damodaran (o. J. d); seine
+Branchennamen stammen aus Value Line, die Zuordnung der 141 FMP-Branchen ist eine eigene Entscheidung
+(vollständig in [docs/methodik.md](docs/methodik.md), Abschnitt 12), ohne Branche im Profil gelten fünf Jahre.
+Normalisierung über fünf Jahre (Damodaran: fünf bis zehn); Körperschaftsteuersatz des Bundes ohne Steuern der
+Bundesstaaten.
 
 **Der WI-Rechenweg bleibt erhalten.** Die neuen Angaben sind optionale Eingaben der Rechenfunktionen. Fehlen
 sie, rechnet das Modell exakt wie im WI-Projekt. Der Abgleich mit den WI-Tabellen ([5.1](#51-validierung-gegen-das-wi-projekt))
@@ -596,12 +600,14 @@ dcf/
 ├── mongo/init/               legt beim ersten Start den App-Benutzer an
 ├── data/                     Rohdaten (nicht im Repository, Aufbau siehe Abschnitt 8)
 ├── docs/
+│   ├── methodik.md           Annahmen, Parameter, Stichtagsregeln, Abweichungen vom WI-Konzept
 │   └── img/                  Screenshots für diese README
 └── app/
     ├── main.py               Einstieg, Seitennavigation
     ├── config.py             Einstellungen aus Umgebungsvariablen
     ├── domain/
     │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation, Normalisierung, F&E, Steuersatz
+    │   ├── rd_life.py        Nutzungsdauer der F&E je Branche (Damodaran, R&DConv.xls)
     │   ├── scorecard.py      Investment-Check: Ampelgrenzen und Gesamturteil
     │   ├── beta.py           Beta-Regression
     │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
@@ -748,7 +754,8 @@ tragen zusätzlich `series = "verlauf"`, damit sie sich von Einzelbewertungen un
 **`domain/valuation.py`** enthält beide Bewertungspfade als reine Funktionen (`value_fcff`, `value_fcfe`). Jeder
 Rechenschritt ist mit der Formelnummer des WI-Projekts kommentiert. Die Verfeinerungen bestehen aus drei
 kleinen Bausteinen: `normalized_base` (Summen über die Vorjahre, `PastYear`), `research_asset`
-(Forschungsvermögen und Abschreibung) und `marginal_tax_rate`. Die FCFF-Formel steht an genau einer
+(Forschungsvermögen und Abschreibung) und `marginal_tax_rate`. Die Nutzungsdauer der Forschung je Branche
+steht als Tabelle in `domain/rd_life.py` (`rd_life`). Die FCFF-Formel steht an genau einer
 Stelle (`free_cash_flow_to_firm`) und wird von Bewertung, Verlauf und Branchenvergleich gemeinsam genutzt;
 dasselbe gilt für die Ausschüttung im FCFE-Pfad (`shareholder_payout`). Unplausible Eingaben (negatives
 Ergebnis vor Steuern, negatives investiertes Kapital, Kapitalkosten ≤ Dauerwachstum) führen zu einem
@@ -770,7 +777,7 @@ S&P 500 waren.
 **`pipeline/inputs.py`** ist die einzige Stelle mit Stichtagslogik (`known_at`: Einreichungsdatum bzw.
 Ersatzregel). Hier werden auch die FMP-Vorzeichen umgedreht (`fcff_from_statements`, `net_share_repurchases`)
 und die bekannten Quartale rückwärts in Jahresblöcke zerlegt (`year_blocks`), aus denen die Vorjahre für die
-Normalisierung und der F&E-Aufwand von bis zu zehn Jahren entstehen. Der Branchenmedian der FK-Quote
+Normalisierung und der F&E-Aufwand von bis zu 15 Jahren entstehen. Der Branchenmedian der FK-Quote
 wird je Sektor und Stichtag nur einmal berechnet und zwischengespeichert.
 
 **`pipeline/history.py`** erzeugt für jedes Quartal der letzten zehn Jahre einen Stichtag (Tag der Einreichung
@@ -831,7 +838,8 @@ dem dort dokumentierten Wert verglichen.
 | Geschäftsjahre | Umsatz wird summiert, Aktienanzahl nicht; fehlendes Quartal wird abgelehnt |
 | Indexmitglieder | Mitgliedschaft vor Aufnahme, dazwischen und nach Entfernung |
 | Normalisierung | Summen über die Jahre; mindestens drei, höchstens fünf Jahre; ein Ausreißerjahr bestimmt das Wachstum nicht mehr; ohne Vorjahre bleibt die WI-Rechnung unverändert |
-| Forschung und Entwicklung | Forschungsvermögen und Abschreibung; der FCFF bleibt gleich; Kapital und Reinvestition steigen |
+| Forschung und Entwicklung | Forschungsvermögen und Abschreibung; der FCFF bleibt gleich; Kapital und Reinvestition steigen; Damodarans Rechenbeispiel (10 Jahre: 23.686,60 / 4.105,20) exakt nachgerechnet |
+| Nutzungsdauer je Branche | Apple 5, Biotech 10, Software 3, Banken 2 Jahre; Grobgruppe und Standardwert; jede zugeordnete Branche steht in Damodarans Tabelle |
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
@@ -852,7 +860,7 @@ Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
 Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
 Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
 verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet. Der
-Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.0.0
+Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.1.0
 unverändert durch.
 
 
@@ -880,6 +888,9 @@ Stichtagsprinzip zurück:
 | nur F&E (ohne Normalisierung) | 7,27 % | 14,0 % | 51,8 % | 138,21 \$ |
 | Normalisierung + F&E | 3,98 % | 8,5 % | 47,0 % | 123,25 \$ |
 | **Modell 2.0.0 (alle drei)** | **3,98 %** | **8,5 %** | **47,0 %** | **117,93 \$** |
+
+Version 2.1.0 (Nutzungsdauer je Branche) ändert bei Apple nichts: „Consumer Electronics“ ist Damodarans
+„Electronics“ zugeordnet, also fünf Jahre wie zuvor.
 
 Die Tabelle zeigt, warum Normalisierung und F&E zusammengehören: Apple investiert kaum in Sachanlagen, über fünf
 Jahre summiert sich die klassische Netto-Reinvestition auf etwa null. Normalisierung allein ergäbe deshalb kein
@@ -1009,8 +1020,9 @@ Maßnahmen für kurze Antwortzeiten:
   Vergangenheit ähnelt. Ein Unternehmen, das sein Geschäftsmodell gerade ändert, wird damit falsch eingeschätzt.
   Bei kaum reinvestierenden Unternehmen ergibt sich ein Startwachstum nahe null (Apple 2015 bis 2022), das dem
   tatsächlichen Umsatzwachstum widerspricht.
-- **Einheitliche Annahmen der Verfeinerungen.** Fünf Jahre Nutzungsdauer der Forschung für alle Branchen
-  (für Pharma zu kurz, für Software eher zu lang); nur der Steuersatz des Bundes. Weitere von Damodaran
+- **Vereinfachte Annahmen der Verfeinerungen.** Die Nutzungsdauer der Forschung gilt je Branche, nicht je
+  Unternehmen, und folgt einer einzigen Tabelle ohne Datum; die Zuordnung der FMP-Branchen ist eine eigene
+  Entscheidung. Nur der Steuersatz des Bundes. Weitere von Damodaran
   empfohlene Anpassungen fehlen: Leasing als Schulden, Marketing- und Vertriebsaufwand als Investition.
 - **Einreichungsdatum ist vorsichtig.** Die Zahlen sind meist schon Tage oder Wochen vor dem Bericht per
   Pressemitteilung bekannt; die Regel nimmt sie also eher zu spät als zu früh auf.
@@ -1065,8 +1077,7 @@ Mögliche Erweiterungen:
   Überrendite etwas höher als beabsichtigt.
 - **Bottom-up-Beta.** Damodaran hält Regressions-Betas einzelner Aktien für zu ungenau und verwendet den
   Durchschnitt der Branche, bereinigt um die Verschuldung. Kurse, Index und Indexmitglieder dafür liegen vor.
-- **Branchenabhängige Nutzungsdauer der Forschung** und weitere Anpassungen nach Damodaran (Leasing,
-  Marketingaufwand).
+- **Weitere Anpassungen nach Damodaran** (Leasing, Marketingaufwand).
 - **Typabhängige Parameter** für Growth-, Young-Growth- und Declining-Unternehmen (längerer Prognosezeitraum,
   Margenpfade, Ausfallwahrscheinlichkeit), wie im WI-Projekt in Kap. 9.5 skizziert.
 - **Normalisierte Gewinnhöhe.** Bisher werden nur Quoten normalisiert; für zyklische Unternehmen wäre auch eine
@@ -1192,6 +1203,9 @@ Damodaran, A. (o. J. b): *Ratings, Interest Coverage Ratios and Default Spreads.
 
 Damodaran, A. (o. J. c): *More on normalizing earnings.* NYU Stern.
 <https://pages.stern.nyu.edu/~adamodar/New_Home_Page/valquestions/normearn.htm>.
+
+Damodaran, A. (o. J. d): *R&D Converter* (R&DConv.xls). NYU Stern.
+<https://pages.stern.nyu.edu/~adamodar/pc/R&DConv.xls>.
 
 Docker Inc. (o. J.): *Docker Documentation.* <https://docs.docker.com/>.
 

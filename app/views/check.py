@@ -210,7 +210,7 @@ with st.container(border=True):
              "Kapitalkosten liegt. Die grüne Fläche ist dieser Vorsprung. Die Kapitalkosten früherer Jahre stammen "
              "aus den gespeicherten Quartalsbewertungen."
              + ("" if financial else " Zum eingesetzten Kapital zählt auch die Forschung und Entwicklung der letzten "
-                                     "fünf Jahre – wie in der Bewertung."))
+                                     "Jahre – je nach Branche 2 bis 10 Jahre (Damodaran), wie in der Bewertung."))
 
 # --------------------------------------------------------------------------- 4 Stabilität
 

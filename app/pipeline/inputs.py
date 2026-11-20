@@ -5,7 +5,8 @@ Stichtagsregeln (bewusste Entscheidungen, in der Doku begründen):
   oder ist es unplausibel, gilt die Ersatzregel: 45 Tage nach Quartalsende (known_at).
 - Basisjahr: die letzten vier bekannten Quartale (TTM), Vorjahr: die vier davor.
 - Normalisierung: bis zu fünf Jahresblöcke aus den letzten 20 bekannten Quartalen; für die Kapitalisierung von
-  Forschung und Entwicklung der F&E-Aufwand von bis zu zehn Jahren.
+  Forschung und Entwicklung der F&E-Aufwand von bis zu 15 Jahren (5 Jahre Normalisierung + bis zu 10 Jahre
+  Nutzungsdauer). Die Nutzungsdauer hängt von der Branche ab (Damodaran, rd_life.py).
 - Bilanz: letztes Quartal (n) und das Quartal ein Jahr davor (n-1).
 - Kurs: Schlusskurs am Stichtag bzw. letzter Handelstag davor.
 - Marktkapitalisierung: Kurs x verwässerte Aktienanzahl des letzten Quartals.
@@ -31,7 +32,8 @@ from app.db.repository import (get_all_quarters, get_company, get_daily_value, g
 from app.domain.beta import BETA_MONTHS, estimate_beta
 from app.domain.fiscal_year import FiscalYear, IncompleteYear, combine_quarters
 from app.domain.index_membership import members_at
-from app.domain.valuation import (MIN_NORMALIZATION_YEARS, NORMALIZATION_YEARS, RD_LIFE_YEARS, REPORT_DELAY_DAYS, FcfeInputs, FcffInputs,
+from app.domain.rd_life import RD_LIFE_MAX, rd_life
+from app.domain.valuation import (MIN_NORMALIZATION_YEARS, NORMALIZATION_YEARS, REPORT_DELAY_DAYS, FcfeInputs, FcffInputs,
                                   PastYear, RatingClass, Valuation, ValuationError, classify,
                                   free_cash_flow_to_firm, marginal_tax_rate, research_asset, shareholder_payout,
                                   value_fcfe, value_fcff)
@@ -45,7 +47,7 @@ MIN_PEERS = 5               # weniger Vergleichsunternehmen -> eigene FK-Quote
 MIN_FILING_LAG_DAYS = 10    # Einreichung früher als 10 Tage nach Quartalsende ist unplausibel -> Ersatzregel
 SPARE_QUARTERS = 3          # so viele neueste Quartale können am Stichtag noch nicht eingereicht sein
 RD_FIELD = "researchAndDevelopmentExpenses"
-INCOME_QUARTERS = 4 * (NORMALIZATION_YEARS + RD_LIFE_YEARS)     # 5 Jahre Normalisierung + 5 Jahre F&E davor
+INCOME_QUARTERS = 4 * (NORMALIZATION_YEARS + RD_LIFE_MAX)       # 5 Jahre Normalisierung + bis zu 10 Jahre F&E davor
 
 
 @dataclass
@@ -110,7 +112,8 @@ def known_quarters(db: Database, ticker: str, statement_type: str, day: datetime
 
 def load_statements(db: Database, ticker: str, day: datetime) -> dict:
     """TTM und Vorjahr (GuV), TTM Cashflow, Bilanz n und n-1 – nur Quartale, die am Stichtag bekannt waren.
-    Dazu die Jahresblöcke für die Normalisierung ("blocks") und der F&E-Aufwand je Jahr ("rd_by_year")."""
+    Dazu die Jahresblöcke für die Normalisierung ("blocks"), der F&E-Aufwand je Jahr ("rd_by_year") und die
+    Nutzungsdauer der F&E nach der Branche des Unternehmens ("rd_life", "rd_life_source")."""
     try:
         income_all = known_quarters(db, ticker, "income_statement", day, count=INCOME_QUARTERS)
         if len(income_all) < 8:
@@ -131,7 +134,13 @@ def load_statements(db: Database, ticker: str, day: datetime) -> dict:
     statements = {"income": income, "income_prev": income_prev, "cash": cash, "balance": balance_all[-1],
                   "balance_prev": balance_all[-5], "last_income_quarter": income_all[-1]}
     statements["blocks"], statements["rd_by_year"] = year_blocks(income_all, cash_all, balance_all, statements)
+    statements["rd_life"], statements["rd_life_source"] = company_rd_life(db, ticker)
     return statements
+
+
+def company_rd_life(db: Database, ticker: str) -> tuple[int, str]:
+    """Nutzungsdauer der F&E nach der Branche im FMP-Profil (Damodaran, rd_life.py). Rückgabe: (Jahre, Quelle)."""
+    return rd_life((get_company(db, ticker) or {}).get("industry"))
 
 
 def year_blocks(income_all: list[dict], cash_all: list[dict], balance_all: list[dict],
@@ -170,14 +179,14 @@ def year_blocks(income_all: list[dict], cash_all: list[dict], balance_all: list[
 def fcff_past_years(statements: dict) -> list[PastYear]:
     """Je Jahresblock Gewinn, Reinvestition und Kapital für die Normalisierung im FCFF-Pfad – mit kapitalisierter
     F&E, sonst dieselben Formeln wie im Basisjahr. Verlustjahre zählen mit Steuersatz 0."""
-    rd, years = statements["rd_by_year"], []
+    rd, life, years = statements["rd_by_year"], statements["rd_life"], []
     for i, block in enumerate(statements["blocks"]):
-        rd_net = rd[i] - research_asset(rd[i:])[1]
+        rd_net = rd[i] - research_asset(rd[i:], life)[1]
         try:
             base = fcff_from_statements(block["income"], block["cash"], rd_net, loss_without_tax=True)
             balance = block["balance_prev"]
             capital = (value(balance, "totalStockholdersEquity") + value(balance, "totalDebt")
-                       - value(balance, "cashAndCashEquivalents") + research_asset(rd[i + 1:])[0])
+                       - value(balance, "cashAndCashEquivalents") + research_asset(rd[i + 1:], life)[0])
         except ValuationError:
             break                                       # Wert fehlt: ältere Jahre nicht mehr verwenden
         years.append(PastYear(f"{block['income'].period_start:%m/%Y}–{block['income'].period_end:%m/%Y}",
@@ -313,11 +322,11 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
 
     income, cash, balance, balance_prev = s["income"], s["cash"], s["balance"], s["balance_prev"]
     # Weiterentwicklung nach Damodaran: F&E kapitalisieren, Basisjahr normalisieren, gesetzlicher Steuersatz
-    rd = s["rd_by_year"]
+    rd, life = s["rd_by_year"], s["rd_life"]
     past_years = fcff_past_years(s)
     if len(past_years) < MIN_NORMALIZATION_YEARS:
         notes.append(f"Nur {len(past_years)} Jahr(e) Daten – Basisjahr nicht normalisiert")
-    if rd[0] > 0 and len(rd) <= RD_LIFE_YEARS:
+    if rd[0] > 0 and len(rd) <= life:
         notes.append(f"F&E-Aufwand nur für {len(rd)} Jahr(e) vorhanden – kapitalisierte Forschung unterschätzt")
     inputs = FcffInputs(
         ticker=ticker,
@@ -348,8 +357,9 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         debt_ratio_stable=debt_ratio_stable,
         marginal_tax_rate=marginal_tax_rate(day.year),
         rd_expense=rd[0],
-        rd_amortization=research_asset(rd)[1],
-        rd_asset_prev=research_asset(rd[1:])[0],
+        rd_amortization=research_asset(rd, life)[1],
+        rd_asset_prev=research_asset(rd[1:], life)[0],
+        rd_life=life,
         past_years=past_years,
     )
     table = [RatingClass(c["min_icr"], c["rating"], c["spread"]) for c in icr["classes"]]
@@ -357,7 +367,8 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
                "icr_table": f"Damodaran {icr['year']}", "debt_ratio_stable": debt_ratio_source,
                "known": known_source(s["last_income_quarter"]),
                "marginal_tax_rate": f"US-Körperschaftsteuer (Bund) {day.year}",
-               "rd": f"F&E-Aufwand aus {len(rd)} Jahren, Nutzungsdauer {RD_LIFE_YEARS} Jahre",
+               "rd": f"F&E-Aufwand aus {len(rd)} Jahren, Nutzungsdauer {life} Jahre",
+               "rd_life": s["rd_life_source"],
                "normalization": normalization_source(past_years)}
     return CollectedInputs("FCFF", inputs, table, sources, notes)
 

@@ -5,7 +5,8 @@ Formelnummern in den Kommentaren beziehen sich auf das WI-Projekt.
 
 Weiterentwicklung gegenüber dem WI-Projekt (Modell 2.0, nach Damodaran):
 - Normalisiertes Basisjahr: Reinvestitionsquote und Rendite als Durchschnitt über fünf Jahre (PastYear).
-- Forschung und Entwicklung wird kapitalisiert (research_asset).
+- Forschung und Entwicklung wird kapitalisiert (research_asset); Nutzungsdauer je Branche nach Damodaran
+  (Modell 2.1, Tabelle in rd_life.py).
 - Der Steuersatz läuft vom effektiven auf den gesetzlichen Satz (marginal_tax_rate).
 Fehlen diese Angaben in den Eingaben, rechnen value_fcff und value_fcfe exakt wie im WI-Projekt – so bleibt der
 Abgleich mit den WI-Tabellen (check_valuation.py) gültig.
@@ -22,9 +23,9 @@ MAX_START_GROWTH = 0.15       # Obergrenze für das Startwachstum (Sicherheitsne
 MIN_STABLE_GROWTH = 0.0       # Untergrenze für das Dauerwachstum: kein Schrumpfen bis in alle Ewigkeit
 NORMALIZATION_YEARS = 5       # Basisjahr normalisieren: Durchschnitt über so viele Jahre (Damodaran: 5 bis 10)
 MIN_NORMALIZATION_YEARS = 3   # mit weniger Jahren wird nicht normalisiert (einzelnes Basisjahr wie im WI-Projekt)
-RD_LIFE_YEARS = 5             # Nutzungsdauer kapitalisierter Forschung und Entwicklung (Annahme, für alle Branchen)
+RD_LIFE_YEARS = 5             # Nutzungsdauer der F&E, wenn die Branche unbekannt ist (je Branche: rd_life.py)
 US_TAX_RATES = ((2018, 0.21), (1993, 0.35))   # gesetzlicher US-Körperschaftsteuersatz (Bund): (gültig ab Jahr, Satz)
-MODEL_VERSION = "2.0.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MODEL_VERSION = "2.1.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 
 
 class ValuationError(ValueError):
@@ -285,6 +286,7 @@ class FcffInputs:
     rd_expense: float = 0.0                     # F&E-Aufwand des Basisjahres
     rd_amortization: float = 0.0                # Abschreibung der kapitalisierten F&E im Basisjahr
     rd_asset_prev: float = 0.0                  # kapitalisierte F&E ein Jahr zuvor (Teil des investierten Kapitals)
+    rd_life: int = RD_LIFE_YEARS                # Nutzungsdauer der F&E in Jahren (nur zur Anzeige, je Branche)
     past_years: list[PastYear] | None = None    # Basisjahr und Vorjahre für die Normalisierung, neuestes zuerst
 
 

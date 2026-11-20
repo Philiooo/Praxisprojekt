@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.0.0**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.1.0**.
 
 ## Inhalt
 
@@ -15,7 +15,9 @@ und nachgeprüft werden kann. Stand: **Modellversion 2.0.0**.
 7. [Ersatzregeln und Abbruch](#7-ersatzregeln-und-abbruch)
 8. [Abweichungen vom WI-Konzept](#8-abweichungen-vom-wi-konzept)
 9. [Investment-Check](#9-investment-check)
-10. [Versionen des Modells](#10-versionen-des-modells)
+10. [Bewusst anders als Damodaran](#10-bewusst-anders-als-damodaran)
+11. [Versionen des Modells](#11-versionen-des-modells)
+12. [Anhang: Nutzungsdauer der F&E je Branche](#12-anhang-nutzungsdauer-der-fe-je-branche)
 
 ---
 
@@ -51,7 +53,7 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `MIN_STABLE_GROWTH` | 0,0 | Untergrenze des Dauerwachstums | Annahme dieser Arbeit: kein ewiges Schrumpfen eines S&P-500-Unternehmens |
 | `NORMALIZATION_YEARS` | 5 | Jahre für das normalisierte Basisjahr | Damodaran: fünf bis zehn Jahre; WI 9.5.6 |
 | `MIN_NORMALIZATION_YEARS` | 3 | Mindestzahl Jahre, sonst einzelnes Basisjahr | Annahme: Mittelwert aus zwei Jahren wäre kaum stabiler |
-| `RD_LIFE_YEARS` | 5 | Nutzungsdauer kapitalisierter Forschung und Entwicklung | Annahme für alle Branchen; Damodaran nennt je Branche zwei bis zehn Jahre |
+| `RD_LIFE_YEARS` | 5 | Nutzungsdauer der F&E, wenn die Branche unbekannt ist oder im Profil fehlt | Standardwert; sonst je Branche nach Damodaran (`app/domain/rd_life.py`, Abschnitt 12) |
 | `US_TAX_RATES` | 21 % ab 2018, 35 % davor | gesetzlicher Körperschaftsteuersatz des Bundes | Tax Cuts and Jobs Act 2017; Steuern der Bundesstaaten nicht enthalten |
 | `REPORT_DELAY_DAYS` | 45 | Ersatzregel für die Veröffentlichung eines Quartals | SEC-Frist 10-Q: 40 Tage |
 
@@ -61,7 +63,7 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 |---|---|---|
 | `MIN_FILING_LAG_DAYS` | 10 | Einreichungsdatum früher als 10 Tage nach Quartalsende gilt als unplausibel → Ersatzregel |
 | `SPARE_QUARTERS` | 3 | so viele zusätzliche Quartale werden geladen, weil die neuesten am Stichtag noch nicht eingereicht sein können |
-| `INCOME_QUARTERS` | 40 | GuV-Quartale je Bewertung: 5 Jahre Normalisierung + 5 Jahre F&E-Historie davor |
+| `INCOME_QUARTERS` | 60 | GuV-Quartale je Bewertung: 5 Jahre Normalisierung + bis zu 10 Jahre F&E-Historie davor (`RD_LIFE_MAX`) |
 | `MAX_PRICE_AGE_DAYS` | 10 | ältester zulässiger Kurs vor dem Stichtag |
 | `MIN_PEERS` | 5 | Mindestzahl Vergleichsunternehmen für den Branchenmedian der FK-Quote |
 | `MARKET_INDEX` | `^GSPC` | Marktportfolio für Beta und Rückblick |
@@ -137,9 +139,19 @@ die Bilanz unmittelbar vor Beginn des Blocks gebraucht; fehlt etwas, wird dieser
 ersten Lücke in der GuV endet die Zerlegung. Die Blöcke folgen den letzten 20 Quartalen, nicht den
 Geschäftsjahren: Bei einem Stichtag im Oktober reicht ein Block z. B. von 09/2023 bis 06/2024.
 
-**F&E-Historie.** Für jeden Block der F&E-Aufwand (`researchAndDevelopmentExpenses`), bis zu zehn Jahre zurück.
-Fehlende ältere Jahre zählen als 0; das unterschätzt das Forschungsvermögen bei kurzer Historie, die Anwendung
-gibt dann einen Hinweis aus.
+**F&E-Historie.** Für jeden Block der F&E-Aufwand (`researchAndDevelopmentExpenses`), bis zu 15 Jahre zurück
+(5 Jahre Normalisierung + bis zu 10 Jahre Nutzungsdauer). Fehlende ältere Jahre zählen als 0; das unterschätzt
+das Forschungsvermögen bei kurzer Historie, die Anwendung gibt dann einen Hinweis aus.
+
+**Nutzungsdauer der F&E je Branche (seit 2.1.0).** Wie lange Forschung abgeschrieben wird, richtet sich nach der
+Branche im FMP-Profil (Feld `industry`). Grundlage ist Damodarans Tabelle im Arbeitsblatt
+[R&DConv.xls](https://pages.stern.nyu.edu/~adamodar/pc/R&DConv.xls): 98 Branchen mit 2, 3, 5 oder 10 Jahren.
+Damodarans Branchennamen stammen aus Value Line und stimmen nicht mit denen von FMP überein; die Zuordnung der
+141 FMP-Branchen ist deshalb eine eigene Entscheidung dieser Arbeit (vollständig in Abschnitt 12). Wo keine
+Einzelbranche passt, wird eine von Damodarans sechs Grobgruppen verwendet (z. B. „Non-technological Service“,
+2 Jahre). Unbekannte Branche oder Profil ohne Branche (530 der 1.612 Profile, meist ausgeschiedene Unternehmen):
+Standardwert 5 Jahre. Die Tabelle hat kein Datum und gilt für alle Stichtage gleich. Die Nutzungsdauer gilt
+überall, wo F&E kapitalisiert wird: Bewertung, Normalisierung, Branchenvergleich und Investment-Check.
 
 **Ausschüttung.** Dividenden + Netto-Aktienrückkäufe; Rückkäufe zählen nur, soweit sie die Ausgabe neuer Aktien
 übersteigen (`shareholder_payout`, `net_share_repurchases`).
@@ -279,7 +291,7 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 
 | Änderung | WI-Projekt | Umsetzung | Grund |
 |---|---|---|---|
-| Kapitalisierung von Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4) | einheitlich 5 Jahre Nutzungsdauer | Ohne sie ergäbe die Normalisierung bei Apple ein Wachstum von −0,25 % und einen fairen Wert von 76,40 \$ |
+| Kapitalisierung von Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4) | Nutzungsdauer je Branche 2–10 Jahre nach Damodaran (seit 2.1.0; in 2.0.0 einheitlich 5 Jahre) | Ohne sie ergäbe die Normalisierung bei Apple ein Wachstum von −0,25 % und einen fairen Wert von 76,40 \$ |
 | Stichtagsregel | – | Einreichungsdatum statt 45 Tage | Jahresberichte in 70,6 % der Fälle später als 45 Tage eingereicht |
 | Rückblick | – | Kursänderung minus Änderung des S&P 500 | In guten Börsenjahren steigt fast jede Aktie |
 
@@ -293,6 +305,12 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | nur F&E | 7,27 % | 138,21 \$ |
 | Normalisierung + F&E | 3,98 % | 123,25 \$ |
 | **Modell 2.0.0** | **3,98 %** | **117,93 \$** |
+| **Modell 2.1.0** | **3,98 %** | **117,93 \$** |
+
+Version 2.1.0 ändert bei Apple nichts: Die Branche „Consumer Electronics“ ist Damodarans „Electronics“ mit
+5 Jahren zugeordnet, also derselben Dauer wie zuvor. JPMorgan wird im FCFE-Pfad ohne F&E bewertet. Die Wirkung
+zeigt sich bei anderen Branchen, z. B. beim Forschungsvermögen des Vorjahres zum 30.06.2024: Microsoft
+(Software, 3 Jahre) 50,4 statt 70,3 Mrd. \$, Merck (Pharma, 10 Jahre) 74,7 statt 49,7 Mrd. \$.
 
 Im Verlauf 2016–2024 (36 Stichtage) sinkt die Zahl der Änderungen des fairen Werts um mehr als 25 % von einem
 Quartal zum nächsten bei Apple von 11 auf 1, bei JPMorgan von 11 auf 4. Ob das Modell dadurch treffsicherer
@@ -316,7 +334,30 @@ Alle Grenzen sind Annahmen dieser Arbeit, nicht empirisch kalibriert.
 
 Dazwischen ist die Ampel gelb.
 
-**Einzelheiten.**
+### 9.1 Begründung der Grenzen
+
+Nicht jede Grenze ist gleich gut begründet. Die folgende Übersicht trennt, was aus der Theorie oder einem
+Marktstandard folgt, von dem, was eine Annahme dieser Arbeit ist.
+
+| Kriterium | Grenze | Woher sie kommt | Art |
+|---|---|---|---|
+| Bewertung | ±20 % | Vierstufige Indikation aus WI Tab. 6.3. Die 20 % sind eine Sicherheitsmarge: Erst ab diesem Abstand ist ein Unterschied zwischen Wert und Preis groß genug, um Schätzfehler im Modell aufzufangen. | WI-Vorgabe |
+| Wachstum: rot | Umsatz schrumpft | Ein schrumpfender Umsatz widerspricht der Annahme der Fortführung, auf der das ganze Modell beruht. | Theorie |
+| Wachstum: grün | Umsatz ≥ Dauerwachstum + 2 %-Punkte, Cashflow ≥ Dauerwachstum | Das Dauerwachstum steht im Modell für das Wachstum der Gesamtwirtschaft. Grün heißt: Das Unternehmen wächst spürbar schneller als die Wirtschaft, und der Cashflow wächst mit (Wachstum ohne Cashflow schafft keinen Wert). Die 2 %-Punkte sind gesetzt. | Annahme |
+| Profitabilität: rot | ROC < WACC | Liegt die Rendite unter den Kapitalkosten, vernichtet jeder reinvestierte Dollar Wert (Damodaran 2024; Koller et al. 2020). | Theorie |
+| Profitabilität: grün | ROC ≥ WACC + 2 %-Punkte | Der Puffer verhindert, dass Messfehler (z. B. beim Beta) die Ampel kippen. Er liegt bewusst unter den 5 %-Punkten, die das Modell in der stabilen Phase als dauerhafte Überrendite zulässt. | Annahme |
+| Stabilität: rot | schlechter als BBB | BBB ist die letzte Klasse im *Investment Grade*; alles darunter gilt am Anleihemarkt als spekulativ. | Marktstandard |
+| Stabilität: grün | A− oder besser | Abstand von mindestens einer Ratingstufe zur Grenze des Investment Grade. | Annahme |
+| Ausschüttung: grün | ≤ 100 % des Free Cashflows über 5 Jahre | Nur was verdient wurde, kann dauerhaft ausgeschüttet werden; der Rest muss aus der Kasse oder mit Schulden bezahlt werden. Fünf Jahre wie bei der Normalisierung, damit einzelne Jahre nicht entscheiden. | Theorie |
+| Ausschüttung: rot | > 125 % | Toleranz für vorübergehend höhere Ausschüttungen aus früher angesparter Kasse. | Annahme |
+| Branche | ≥ 60 % grün, < 40 % rot | Symmetrisch um die Hälfte: Grün heißt, in der Mehrheit der Kennzahlen besser als das mittlere Unternehmen. Bei fünf Kennzahlen: 3–5 grün, 2 gelb, 0–1 rot. Bei Banken (drei Kennzahlen) gibt es kein Gelb: 2–3 grün, 0–1 rot. | Annahme |
+| Gesamturteil | Preis und Qualität getrennt | Ein gutes Unternehmen ist nicht automatisch ein gutes Investment; entscheidend ist, ob der Preis die Qualität bereits enthält. | Prinzip der Bewertung |
+
+Alle Annahmen stehen als Konstanten am Anfang von `domain/scorecard.py`. Eine empirische Kalibrierung (etwa:
+welche Grenzen hätten in der Vergangenheit gute von schlechten Investments getrennt?) ist nicht Teil dieser
+Arbeit.
+
+### 9.2 Einzelheiten
 
 - **CAGR** $= (\text{Endwert} / \text{Anfangswert})^{1/n} - 1$, nur für positive Werte. $n$ = Anzahl
   Geschäftsjahre, höchstens 5.
@@ -341,7 +382,35 @@ betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und 
 
 ---
 
-## 10 Versionen des Modells
+## 10 Bewusst anders als Damodaran
+
+Das Modell folgt Damodarans Vorgehen, weicht aber an mehreren Stellen bewusst ab. Die Gründe fallen in drei
+Gruppen: **Daten** (die benötigten Angaben liegen nicht vor), **Aufwand** (umsetzbar, aber der Aufwand stand in
+keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Projekt hat es so festgelegt).
+
+| Thema | Damodaran | Dieses Modell | Grund |
+|---|---|---|---|
+| Rating | tatsächliches Rating der Ratingagenturen, synthetisches nur ohne echtes | immer synthetisch aus der Zinsdeckung | **Daten:** keine Ratings im Datenbestand |
+| Beta | Bottom-up: Branchendurchschnitt, um die Verschuldung bereinigt | Regression der einzelnen Aktie (Standardfehler 0,1–0,2) | **Aufwand:** je Stichtag rund 80 zusätzliche Regressionen je Sektor; die Daten wären vorhanden (Ausblick) |
+| Beta-Regression | Renditen mit Dividenden | Kursindex ^GSPC ohne Dividenden, Aktie ebenso | **Daten:** kein Total-Return-Index im Datenbestand |
+| Steuersatz | gesetzlicher Satz einschließlich der Steuern der Bundesstaaten (USA, Januar 2026: 25,63 %) | nur Bund: 21 % ab 2018, 35 % davor | **Daten:** eine Zeitreihe der Sätze mit Bundesstaaten liegt nicht vor; die festen Bundessätze sind gesetzlich belegt |
+| Nutzungsdauer F&E | je Branche nach R&DConv.xls, im Einzelfall auch je Unternehmen | je Branche nach R&DConv.xls; eine Tabelle für alle Stichtage | **Daten:** Die Tabelle liegt nur als ein Stand ohne Datum vor, nicht als Zeitreihe; die Branchennamen (Value Line) müssen den FMP-Branchen von Hand zugeordnet werden (Abschnitt 12) |
+| Weitere Kapitalisierungen | in Einzelfällen auch Marketing (Markenaufbau) oder Schulung | nicht | **Aufwand:** Abgrenzung ist eine Einzelfallentscheidung je Unternehmen und nicht automatisierbar |
+| Leasing | Leasingverpflichtungen als Schulden | nicht gesondert | **Daten:** nur `capitalLeaseObligations` vorhanden, Verpflichtungen aus Operating Leases fehlen |
+| Normalisierung | auch Margen über einen ganzen Konjunkturzyklus | nur Reinvestitionsquote und Rendite über 5 Jahre; die Marge bleibt die des Basisjahres | **WI-Vorgabe** (konstante Marge, WI 5.1.3) und **Daten:** keine Zyklusabgrenzung (WI 9.5.1) |
+| Unternehmenstypen | eigenes Vorgehen je Lebensphase (z. B. junge Unternehmen über Umsatz und Zielmarge) | Typ wird erkannt, bewertet wird mit Standardparametern | **Aufwand** und **WI-Vorgabe** (WI Kap. 4, 9.5) |
+| Mitarbeiteroptionen | Wert der ausstehenden Optionen vom Eigenkapitalwert abziehen | verwässerte Aktienanzahl | **Daten:** keine Angaben zu Anzahl, Ausübungspreis und Laufzeit der Optionen |
+| Minderheitsanteile, Beteiligungen | Minderheitsanteile abziehen, Beteiligungen gesondert bewerten | nicht | **Aufwand**; bei den betrachteten Großunternehmen meist von geringer Bedeutung |
+| Überrendite stabile Phase | begrenzt im Verhältnis zu den Kapitalkosten der stabilen Phase | operativer WACC + 5 %-Punkte | **WI-Vorgabe** (3.17); Umstellung in WI 9.5.6 geplant, noch offen |
+
+Diese Abweichungen sind keine Fehler, sondern bewusste Vereinfachungen eines automatisierten Modells, das ohne
+Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Die wirkungsvollsten
+Erweiterung wäre das Bottom-up-Beta (Daten vorhanden). Die branchenabhängige Nutzungsdauer der Forschung ist
+seit Version 2.1.0 umgesetzt.
+
+---
+
+## 11 Versionen des Modells
 
 | Version | Änderung |
 |---|---|
@@ -350,5 +419,159 @@ betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und 
 | 1.2.0 | genauere Aufteilung des Terminal Value |
 | 1.3.0 | Untergrenze 0 % für das Dauerwachstum |
 | 2.0.0 | normalisiertes Basisjahr, F&E-Kapitalisierung, gesetzlicher Steuersatz, Einreichungsdatum, Rückblick gegen den S&P 500 (8.3, 8.4) |
+| 2.1.0 | Nutzungsdauer der F&E je Branche nach Damodaran (R&DConv.xls) statt einheitlich 5 Jahre (4, 12) |
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`).
+
+---
+
+## 12 Anhang: Nutzungsdauer der F&E je Branche
+
+Quelle der Jahre: Damodaran, [R&DConv.xls](https://pages.stern.nyu.edu/~adamodar/pc/R&DConv.xls). Zuordnung der
+FMP-Branchen: eigene Entscheidung, geprüft am 20.11.2026. *Grobgruppe* = keine passende Einzelbranche, daher
+eine von Damodarans sechs Grobgruppen. Im Code: `app/domain/rd_life.py`.
+
+| Sektor (FMP) | Branche (FMP) | Damodaran | Jahre |
+|---|---|---|---:|
+| Basic Materials | Agricultural Inputs | Chemical (Diversified) | 10 |
+| Basic Materials | Aluminum | Aluminum | 5 |
+| Basic Materials | Chemicals | Chemical (Basic) | 10 |
+| Basic Materials | Chemicals - Specialty | Chemical (Specialty) | 10 |
+| Basic Materials | Construction Materials | Cement & Aggregates | 10 |
+| Basic Materials | Copper | Copper | 5 |
+| Basic Materials | Gold | Gold/Silver Mining | 5 |
+| Basic Materials | Industrial Materials | Metals & Mining (Div.) | 5 |
+| Basic Materials | Paper, Lumber & Forest Products | Paper & Forest Products | 10 |
+| Basic Materials | Silver | Gold/Silver Mining | 5 |
+| Basic Materials | Steel | Steel (General) | 5 |
+| Communication Services | Advertising Agencies | Advertising | 2 |
+| Communication Services | Broadcasting | Entertainment | 3 |
+| Communication Services | Entertainment | Entertainment | 3 |
+| Communication Services | Internet Content & Information | Internet | 3 |
+| Communication Services | Publishing | Publishing | 3 |
+| Communication Services | Telecommunications Services | Telecom. Services | 5 |
+| Consumer Cyclical | Apparel - Footwear & Accessories | Shoe | 3 |
+| Consumer Cyclical | Apparel - Manufacturers | Apparel | 3 |
+| Consumer Cyclical | Apparel - Retail | Retail (Special Lines) | 2 |
+| Consumer Cyclical | Auto - Dealerships | Retail (Special Lines) | 2 |
+| Consumer Cyclical | Auto - Manufacturers | Auto & Truck | 10 |
+| Consumer Cyclical | Auto - Parts | Auto Parts (OEM) | 5 |
+| Consumer Cyclical | Auto - Recreational Vehicles | Manuf. Housing/Rec Veh | 5 |
+| Consumer Cyclical | Department Stores | Retail Store | 2 |
+| Consumer Cyclical | Furnishings, Fixtures & Appliances | Furn./Home Furnishings | 3 |
+| Consumer Cyclical | Gambling, Resorts & Casinos | Hotel/Gaming | 3 |
+| Consumer Cyclical | Home Improvement | Retail Building Supply | 2 |
+| Consumer Cyclical | Leisure | Recreation | 5 |
+| Consumer Cyclical | Luxury Goods | Apparel | 3 |
+| Consumer Cyclical | Packaging & Containers | Packaging & Container | 5 |
+| Consumer Cyclical | Personal Products & Services | Non-technological Service *(Grobgruppe)* | 2 |
+| Consumer Cyclical | Residential Construction | Homebuilding | 5 |
+| Consumer Cyclical | Restaurants | Restaurant | 2 |
+| Consumer Cyclical | Specialty Retail | Retail (Special Lines) | 2 |
+| Consumer Cyclical | Travel Lodging | Hotel/Gaming | 3 |
+| Consumer Cyclical | Travel Services | Internet | 3 |
+| Consumer Defensive | Agricultural Farm Products | Food Processing | 3 |
+| Consumer Defensive | Beverages - Alcoholic | Beverage (Alcoholic) | 3 |
+| Consumer Defensive | Beverages - Non-Alcoholic | Beverage (Soft Drink) | 3 |
+| Consumer Defensive | Beverages - Wineries & Distilleries | Beverage (Alcoholic) | 3 |
+| Consumer Defensive | Discount Stores | Retail Store | 2 |
+| Consumer Defensive | Education & Training Services | Educational Services | 3 |
+| Consumer Defensive | Food Confectioners | Food Processing | 3 |
+| Consumer Defensive | Food Distribution | Food Wholesalers | 3 |
+| Consumer Defensive | Grocery Stores | Grocery | 2 |
+| Consumer Defensive | Household & Personal Products | Household Products | 3 |
+| Consumer Defensive | Packaged Foods | Food Processing | 3 |
+| Consumer Defensive | Tobacco | Tobacco | 5 |
+| Energy | Coal | Coal/Alternate Energy | 5 |
+| Energy | Oil & Gas Drilling | Oilfield Services/Equip. | 5 |
+| Energy | Oil & Gas Equipment & Services | Oilfield Services/Equip. | 5 |
+| Energy | Oil & Gas Exploration & Production | Petroleum (Producing) | 5 |
+| Energy | Oil & Gas Integrated | Petroleum (Integrated) | 5 |
+| Energy | Oil & Gas Midstream | Natural Gas (Diversified) | 10 |
+| Energy | Oil & Gas Refining & Marketing | Petroleum (Integrated) | 5 |
+| Energy | Solar | Coal/Alternate Energy | 5 |
+| Financial Services | Asset Management | Investment Co. (Domestic) | 3 |
+| Financial Services | Asset Management - Bonds | Investment Co. (Income) | 3 |
+| Financial Services | Asset Management - Global | Investment Co. (Foreign) | 3 |
+| Financial Services | Asset Management - Income | Investment Co. (Income) | 3 |
+| Financial Services | Asset Management - Leveraged | Investment Co. (Domestic) | 3 |
+| Financial Services | Banks | Bank | 2 |
+| Financial Services | Banks - Diversified | Bank | 2 |
+| Financial Services | Banks - Regional | Bank | 2 |
+| Financial Services | Financial - Capital Markets | Securities Brokerage | 2 |
+| Financial Services | Financial - Conglomerates | Financial Services | 2 |
+| Financial Services | Financial - Credit Services | Financial Services | 2 |
+| Financial Services | Financial - Data & Stock Exchanges | Financial Services | 2 |
+| Financial Services | Financial - Mortgages | Thrift | 2 |
+| Financial Services | Insurance - Brokers | Insurance (Diversified) | 3 |
+| Financial Services | Insurance - Diversified | Insurance (Diversified) | 3 |
+| Financial Services | Insurance - Life | Insurance (Life) | 3 |
+| Financial Services | Insurance - Property & Casualty | Insurance (Prop/Casualty) | 3 |
+| Financial Services | Insurance - Reinsurance | Insurance (Prop/Casualty) | 3 |
+| Financial Services | Insurance - Specialty | Insurance (Prop/Casualty) | 3 |
+| Financial Services | Investment - Banking & Investment Services | Securities Brokerage | 2 |
+| Financial Services | Shell Companies | Financial Services | 2 |
+| Healthcare | Biotechnology | Drug | 10 |
+| Healthcare | Drug Manufacturers - General | Drug | 10 |
+| Healthcare | Drug Manufacturers - Specialty & Generic | Drug | 10 |
+| Healthcare | Medical - Care Facilities | Medical Services | 3 |
+| Healthcare | Medical - Devices | Medical Supplies | 5 |
+| Healthcare | Medical - Diagnostics & Research | Precision Instrument | 5 |
+| Healthcare | Medical - Distribution | Retail/Tech Service *(Grobgruppe)* | 3 |
+| Healthcare | Medical - Equipment & Services | Medical Supplies | 5 |
+| Healthcare | Medical - Healthcare Information Services | Healthcare Info Systems | 3 |
+| Healthcare | Medical - Healthcare Plans | Medical Services | 3 |
+| Healthcare | Medical - Instruments & Supplies | Medical Supplies | 5 |
+| Healthcare | Medical - Pharmaceuticals | Drug | 10 |
+| Industrials | Aerospace & Defense | Aerospace/Defense | 10 |
+| Industrials | Agricultural - Machinery | Machinery | 10 |
+| Industrials | Airlines, Airports & Air Services | Air Transport | 10 |
+| Industrials | Business Equipment & Supplies | Office Equip & Supplies | 5 |
+| Industrials | Conglomerates | Diversified Co. | 5 |
+| Industrials | Construction | Building Materials | 5 |
+| Industrials | Consulting Services | Industrial Services | 3 |
+| Industrials | Electrical Equipment & Parts | Electrical Equipment | 10 |
+| Industrials | Engineering & Construction | Industrial Services | 3 |
+| Industrials | Industrial - Distribution | Industrial Services | 3 |
+| Industrials | Industrial - Machinery | Machinery | 10 |
+| Industrials | Industrial - Pollution & Treatment Controls | Environmental | 5 |
+| Industrials | Integrated Freight & Logistics | Trucking/Transp. Leasing | 5 |
+| Industrials | Manufacturing - Metal Fabrication | Metal Fabricating | 10 |
+| Industrials | Manufacturing - Tools & Accessories | Machinery | 10 |
+| Industrials | Marine Shipping | Maritime | 10 |
+| Industrials | Railroads | Railroad | 5 |
+| Industrials | Rental & Leasing Services | Trucking/Transp. Leasing | 5 |
+| Industrials | Security & Protection Services | Industrial Services | 3 |
+| Industrials | Specialty Business Services | Industrial Services | 3 |
+| Industrials | Staffing & Employment Services | Industrial Services | 3 |
+| Industrials | Trucking | Trucking/Transp. Leasing | 5 |
+| Industrials | Waste Management | Environmental | 5 |
+| Real Estate | REIT - Diversified | R.E.I.T. | 3 |
+| Real Estate | REIT - Healthcare Facilities | R.E.I.T. | 3 |
+| Real Estate | REIT - Hotel & Motel | R.E.I.T. | 3 |
+| Real Estate | REIT - Industrial | R.E.I.T. | 3 |
+| Real Estate | REIT - Mortgage | R.E.I.T. | 3 |
+| Real Estate | REIT - Office | R.E.I.T. | 3 |
+| Real Estate | REIT - Residential | R.E.I.T. | 3 |
+| Real Estate | REIT - Retail | R.E.I.T. | 3 |
+| Real Estate | REIT - Specialty | R.E.I.T. | 3 |
+| Real Estate | Real Estate - Services | R.E.I.T. | 3 |
+| Technology | Communication Equipment | Telecom. Equipment | 10 |
+| Technology | Computer Hardware | Computer & Peripherals | 5 |
+| Technology | Consumer Electronics | Electronics | 5 |
+| Technology | Electronic Gaming & Multimedia | Computer Software & Svcs | 3 |
+| Technology | Hardware, Equipment & Parts | Electronics | 5 |
+| Technology | Information Technology Services | Computer Software & Svcs | 3 |
+| Technology | Media & Entertainment | Entertainment | 3 |
+| Technology | Semiconductors | Semiconductor | 5 |
+| Technology | Software - Application | Computer Software & Svcs | 3 |
+| Technology | Software - Infrastructure | Computer Software & Svcs | 3 |
+| Technology | Software - Services | Computer Software & Svcs | 3 |
+| Utilities | Diversified Utilities | Electric Utility (East) | 10 |
+| Utilities | General Utilities | Electric Utility (East) | 10 |
+| Utilities | Independent Power Producers | Electric Utility (East) | 10 |
+| Utilities | Regulated Electric | Electric Utility (East) | 10 |
+| Utilities | Regulated Gas | Natural Gas (Distrib.) | 10 |
+| Utilities | Regulated Water | Water Utility | 10 |
+| Utilities | Renewable Utilities | Electric Utility (East) | 10 |
+| – | keine oder unbekannte Branche | Standardwert | 5 |

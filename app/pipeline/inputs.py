@@ -360,6 +360,7 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         rd_amortization=research_asset(rd, life)[1],
         rd_asset_prev=research_asset(rd[1:], life)[0],
         rd_life=life,
+        roc_cap_on_stable_wacc=True,
         past_years=past_years,
     )
     table = [RatingClass(c["min_icr"], c["rating"], c["spread"]) for c in icr["classes"]]

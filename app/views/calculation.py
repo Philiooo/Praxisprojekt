@@ -261,6 +261,9 @@ with st.container(border=True):
                   pct(sums[1] / sums[0], 1)]],
               ("Jahr (4 Quartale)", earnings_name, "Reinvestition", capital_name, return_name, "Reinvestitionsquote"))
     if fcff:
+        # Modell 2.2: stabile Rendite am WACC der stabilen Phase begrenzt (Berechnung in Abschnitt 6)
+        cap_name, cap_rate = (("WACC stabil (Abschnitt 6)", c["wacc_stable"]) if x.roc_cap_on_stable_wacc
+                              else ("WACC", c["wacc"]))
         rows = [
             ["Investiertes Kapital", "Eigenkapital + Schulden − Kasse + kapitalisierte F&E (Vorjahr)",
              f"{mrd(x.equity_prev)} + {mrd(x.debt_prev)} − {mrd(x.cash_prev)} + {mrd(x.rd_asset_prev)}",
@@ -288,8 +291,9 @@ with st.container(border=True):
              f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])],
             ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
              f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
-            ["Kapitalrendite stabil", f"höchstens WACC + {de(EXCESS_RETURN_CAP * 100)} %-Punkte",
-             f"min({pct(c['roc'], 1)}; {pct(c['wacc'])} + {de(EXCESS_RETURN_CAP * 100)} %)", pct(c["roc_stable"], 1)],
+            ["Kapitalrendite stabil",
+             f"höchstens {cap_name} + {de(EXCESS_RETURN_CAP * 100)} %-Punkte",
+             f"min({pct(c['roc'], 1)}; {pct(cap_rate)} + {de(EXCESS_RETURN_CAP * 100)} %)", pct(c["roc_stable"], 1)],
             ["Reinvestitionsquote stabil", "Dauerwachstum ÷ Kapitalrendite stabil",
              f"{pct(c['g_stable'])} ÷ {pct(c['roc_stable'], 1)}", pct(c["reinvestment_rate_stable"], 1)],
         ]

@@ -8,6 +8,7 @@ Weiterentwicklung gegenüber dem WI-Projekt (Modell 2.0, nach Damodaran):
 - Forschung und Entwicklung wird kapitalisiert (research_asset); Nutzungsdauer je Branche nach Damodaran
   (Modell 2.1, Tabelle in rd_life.py).
 - Der Steuersatz läuft vom effektiven auf den gesetzlichen Satz (marginal_tax_rate).
+- Die stabile Kapitalrendite wird am WACC der stabilen Phase begrenzt, nicht am heutigen WACC (Modell 2.2, WI 9.5.6).
 Fehlen diese Angaben in den Eingaben, rechnen value_fcff und value_fcfe exakt wie im WI-Projekt – so bleibt der
 Abgleich mit den WI-Tabellen (check_valuation.py) gültig.
 """
@@ -15,7 +16,7 @@ Abgleich mit den WI-Tabellen (check_valuation.py) gültig.
 from dataclasses import dataclass
 
 FORECAST_YEARS = 10           # Prognosezeitraum, Kap. 5.1.3
-EXCESS_RETURN_CAP = 0.05      # stabile Rendite höchstens Kapitalkosten + 5 Prozentpunkte (3.17, 3.22)
+EXCESS_RETURN_CAP = 0.05      # stabile Rendite höchstens Kapitalkosten (der stabilen Phase) + 5 Prozentpunkte (3.17, 3.22)
 BETA_STABLE = 1.0             # Beta in der stabilen Phase, Kap. 3.4
 SIGNAL_THRESHOLD = 0.20       # Grenze der vierstufigen Indikation, Tab. 6.3
 REPORT_DELAY_DAYS = 45        # Ersatzregel ohne Einreichungsdatum: Quartal gilt 45 Tage nach Quartalsende als bekannt
@@ -25,7 +26,7 @@ NORMALIZATION_YEARS = 5       # Basisjahr normalisieren: Durchschnitt über so v
 MIN_NORMALIZATION_YEARS = 3   # mit weniger Jahren wird nicht normalisiert (einzelnes Basisjahr wie im WI-Projekt)
 RD_LIFE_YEARS = 5             # Nutzungsdauer der F&E, wenn die Branche unbekannt ist (je Branche: rd_life.py)
 US_TAX_RATES = ((2018, 0.21), (1993, 0.35))   # gesetzlicher US-Körperschaftsteuersatz (Bund): (gültig ab Jahr, Satz)
-MODEL_VERSION = "2.1.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MODEL_VERSION = "2.2.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 
 
 class ValuationError(ValueError):
@@ -287,6 +288,7 @@ class FcffInputs:
     rd_amortization: float = 0.0                # Abschreibung der kapitalisierten F&E im Basisjahr
     rd_asset_prev: float = 0.0                  # kapitalisierte F&E ein Jahr zuvor (Teil des investierten Kapitals)
     rd_life: int = RD_LIFE_YEARS                # Nutzungsdauer der F&E in Jahren (nur zur Anzeige, je Branche)
+    roc_cap_on_stable_wacc: bool = False        # Modell 2.2: stabile Rendite am WACC der stabilen Phase begrenzen
     past_years: list[PastYear] | None = None    # Basisjahr und Vorjahre für die Normalisierung, neuestes zuerst
 
 
@@ -352,10 +354,13 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     g_stable = floor_stable_growth(min(x.risk_free_rate, g_start), notes)          # (3.18)
     if g_stable_override is not None:
         g_stable = g_stable_override
-    roc_stable = min(roc, wacc + EXCESS_RETURN_CAP)                                 # (3.17)
-    reinvestment_rate_stable = g_stable / roc_stable                                # (3.19)
     cost_of_equity_stable = x.risk_free_rate + BETA_STABLE * x.equity_risk_premium
     wacc_stable = (1 - x.debt_ratio_stable) * cost_of_equity_stable + x.debt_ratio_stable * cost_of_debt + wacc_shift
+    # Überrendite der stabilen Phase: gemessen an den Kapitalkosten, mit denen der Terminal Value abgezinst wird
+    # (WI 9.5.6, wie im FCFE-Pfad). Ohne den Schalter wie im WI-Projekt am heutigen WACC (3.17).
+    roc_cap_base = wacc_stable if x.roc_cap_on_stable_wacc else wacc
+    roc_stable = min(roc, roc_cap_base + EXCESS_RETURN_CAP)                         # (3.17)
+    reinvestment_rate_stable = g_stable / roc_stable                                # (3.19)
     if wacc_stable <= g_stable:
         raise ValuationError("WACC der stabilen Phase <= stabiles Wachstum: Terminal Value nicht definiert")
 

@@ -135,6 +135,20 @@ def test_loss_year_counts_without_tax():
     assert year["after_tax_ebit"] == -500
 
 
+# --------------------------------------------------------------------------- Stabile Phase
+
+
+def test_stable_return_is_capped_at_the_stable_wacc():
+    """Modell 2.2 (WI 9.5.6): Überrendite der stabilen Phase am WACC der stabilen Phase messen."""
+    wi = value_fcff(APPLE, ICR_2024).computed
+    new = value_fcff(replace(APPLE, roc_cap_on_stable_wacc=True), ICR_2024).computed
+    assert wi["roc_stable"] == pytest.approx(min(wi["roc"], wi["wacc"] + 0.05))          # WI-Rechenweg unverändert
+    assert new["roc_stable"] == pytest.approx(min(new["roc"], new["wacc_stable"] + 0.05))
+    assert new["reinvestment_rate_stable"] > wi["reinvestment_rate_stable"]              # niedrigere Rendite
+    assert value_fcff(replace(APPLE, roc_cap_on_stable_wacc=True), ICR_2024).intrinsic_value < \
+        value_fcff(APPLE, ICR_2024).intrinsic_value
+
+
 # --------------------------------------------------------------------------- Steuersatz
 
 

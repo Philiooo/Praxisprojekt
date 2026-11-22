@@ -17,7 +17,8 @@ und nachgeprüft werden kann. Stand: **Modellversion 2.3.0**.
 9. [Investment-Check](#9-investment-check)
 10. [Bewusst anders als Damodaran](#10-bewusst-anders-als-damodaran)
 11. [Versionen des Modells](#11-versionen-des-modells)
-12. [Anhang: Nutzungsdauer der F&E je Branche](#12-anhang-nutzungsdauer-der-fe-je-branche)
+12. [Systematischer Rückblick](#12-systematischer-rückblick)
+13. [Anhang: Nutzungsdauer der F&E je Branche](#13-anhang-nutzungsdauer-der-fe-je-branche)
 
 ---
 
@@ -53,7 +54,7 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `MIN_STABLE_GROWTH` | 0,0 | Untergrenze des Dauerwachstums | Annahme dieser Arbeit: kein ewiges Schrumpfen eines S&P-500-Unternehmens |
 | `NORMALIZATION_YEARS` | 5 | Jahre für das normalisierte Basisjahr | Damodaran: fünf bis zehn Jahre; WI 9.5.6 |
 | `MIN_NORMALIZATION_YEARS` | 3 | Mindestzahl Jahre, sonst einzelnes Basisjahr | Annahme: Mittelwert aus zwei Jahren wäre kaum stabiler |
-| `RD_LIFE_YEARS` | 5 | Nutzungsdauer der F&E, wenn die Branche unbekannt ist oder im Profil fehlt | Standardwert; sonst je Branche nach Damodaran (`app/domain/rd_life.py`, Abschnitt 12) |
+| `RD_LIFE_YEARS` | 5 | Nutzungsdauer der F&E, wenn die Branche unbekannt ist oder im Profil fehlt | Standardwert; sonst je Branche nach Damodaran (`app/domain/rd_life.py`, Abschnitt 13) |
 | `US_TAX_RATES` | 21 % ab 2018, 35 % davor | gesetzlicher Körperschaftsteuersatz des Bundes | Tax Cuts and Jobs Act 2017; Steuern der Bundesstaaten nicht enthalten |
 | `REPORT_DELAY_DAYS` | 45 | Ersatzregel für die Veröffentlichung eines Quartals | SEC-Frist 10-Q: 40 Tage |
 
@@ -74,7 +75,7 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 |---|---|---|
 | `DAMODARAN_RD_LIFE` | 98 Branchen | Damodarans Tabelle aus R&DConv.xls: Branche → 2, 3, 5 oder 10 Jahre |
 | `DAMODARAN_RD_GROUPS` | 6 Grobgruppen | für FMP-Branchen ohne passende Einzelbranche |
-| `FMP_TO_DAMODARAN` | 141 FMP-Branchen | eigene Zuordnung (Abschnitt 12) |
+| `FMP_TO_DAMODARAN` | 141 FMP-Branchen | eigene Zuordnung (Abschnitt 13) |
 | `RD_LIFE_MAX` | 10 | längste Nutzungsdauer; bestimmt, wie viele Jahre F&E-Aufwand geladen werden |
 
 ### Beta (`app/domain/beta.py`)
@@ -158,7 +159,7 @@ das Forschungsvermögen bei kurzer Historie, die Anwendung gibt dann einen Hinwe
 Branche im FMP-Profil (Feld `industry`). Grundlage ist Damodarans Tabelle im Arbeitsblatt
 [R&DConv.xls](https://pages.stern.nyu.edu/~adamodar/pc/R&DConv.xls): 98 Branchen mit 2, 3, 5 oder 10 Jahren.
 Damodarans Branchennamen stammen aus Value Line und stimmen nicht mit denen von FMP überein; die Zuordnung der
-141 FMP-Branchen ist deshalb eine eigene Entscheidung dieser Arbeit (vollständig in Abschnitt 12). Wo keine
+141 FMP-Branchen ist deshalb eine eigene Entscheidung dieser Arbeit (vollständig in Abschnitt 13). Wo keine
 Einzelbranche passt, wird eine von Damodarans sechs Grobgruppen verwendet (z. B. „Non-technological Service“,
 2 Jahre). Unbekannte Branche oder Profil ohne Branche (530 der 1.612 Profile, meist ausgeschiedene Unternehmen):
 Standardwert 5 Jahre. Die Tabelle hat kein Datum und gilt für alle Stichtage gleich. Die Nutzungsdauer gilt
@@ -423,7 +424,7 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Beta | Bottom-up: Branchendurchschnitt, um Verschuldung und Kasse bereinigt; bei Mischkonzernen nach Geschäftsbereichen gewichtet | Bottom-up: Median der FMP-Branche bzw. des Sektors, nur um die Verschuldung bereinigt, ein Geschäftsbereich je Unternehmen (seit 2.3.0) | **Daten:** keine Umsätze je Geschäftsbereich; **Aufwand:** Kassenbereinigung weggelassen (bei den meisten großen Unternehmen ist der Kassenanteil am Unternehmenswert klein) |
 | Beta-Regression | Renditen mit Dividenden | Kursindex ^GSPC ohne Dividenden, Aktie ebenso | **Daten:** kein Total-Return-Index im Datenbestand |
 | Steuersatz | gesetzlicher Satz einschließlich der Steuern der Bundesstaaten (USA, Januar 2026: 25,63 %) | nur Bund: 21 % ab 2018, 35 % davor | **Daten:** eine Zeitreihe der Sätze mit Bundesstaaten liegt nicht vor; die festen Bundessätze sind gesetzlich belegt |
-| Nutzungsdauer F&E | je Branche nach R&DConv.xls, im Einzelfall auch je Unternehmen | je Branche nach R&DConv.xls; eine Tabelle für alle Stichtage | **Daten:** Die Tabelle liegt nur als ein Stand ohne Datum vor, nicht als Zeitreihe; die Branchennamen (Value Line) müssen den FMP-Branchen von Hand zugeordnet werden (Abschnitt 12) |
+| Nutzungsdauer F&E | je Branche nach R&DConv.xls, im Einzelfall auch je Unternehmen | je Branche nach R&DConv.xls; eine Tabelle für alle Stichtage | **Daten:** Die Tabelle liegt nur als ein Stand ohne Datum vor, nicht als Zeitreihe; die Branchennamen (Value Line) müssen den FMP-Branchen von Hand zugeordnet werden (Abschnitt 13) |
 | Weitere Kapitalisierungen | in Einzelfällen auch Marketing (Markenaufbau) oder Schulung | nicht | **Aufwand:** Abgrenzung ist eine Einzelfallentscheidung je Unternehmen und nicht automatisierbar |
 | Leasing | Leasingverpflichtungen als Schulden | nicht gesondert | **Daten:** nur `capitalLeaseObligations` vorhanden, Verpflichtungen aus Operating Leases fehlen |
 | Normalisierung | auch Margen über einen ganzen Konjunkturzyklus | nur Reinvestitionsquote und Rendite über 5 Jahre; die Marge bleibt die des Basisjahres | **WI-Vorgabe** (konstante Marge, WI 5.1.3) und **Daten:** keine Zyklusabgrenzung (WI 9.5.1) |
@@ -446,7 +447,7 @@ Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rech
 | 1.2.0 | genauere Aufteilung des Terminal Value |
 | 1.3.0 | Untergrenze 0 % für das Dauerwachstum |
 | 2.0.0 | normalisiertes Basisjahr, F&E-Kapitalisierung, gesetzlicher Steuersatz, Einreichungsdatum, Rückblick gegen den S&P 500 (8.3, 8.4) |
-| 2.1.0 | Nutzungsdauer der F&E je Branche nach Damodaran (R&DConv.xls) statt einheitlich 5 Jahre (4, 12) |
+| 2.1.0 | Nutzungsdauer der F&E je Branche nach Damodaran (R&DConv.xls) statt einheitlich 5 Jahre (4, 13) |
 | 2.2.0 | Überrendite der stabilen Phase am WACC der stabilen Phase begrenzt; letzte Verfeinerung aus WI 9.5.6 (8.3) |
 | 2.3.0 | Bottom-up-Beta: Median der Vergleichsgruppe statt Beta der einzelnen Aktie (8.4) |
 
@@ -454,7 +455,31 @@ Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wu
 
 ---
 
-## 12 Anhang: Nutzungsdauer der F&E je Branche
+## 12 Systematischer Rückblick
+
+Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Bewertung, Renditen),
+`app/domain/evaluation.py` (Statistik). Ergebnisse: README 5.5.
+
+| Festlegung | Wert | Begründung |
+|---|---|---|
+| Stichtage | 15.11.2015 bis 15.11.2024, einer je Jahr | Berichte zum dritten Quartal sind eingereicht (SEC-Frist 40 Tage); Zeiträume überlappen sich nicht |
+| Unternehmen | alle Mitglieder des S&P 500 am Stichtag (`members_at`) | kein Survivorship-Bias bei der Auswahl |
+| Modell | unverändert (Version 2.3.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
+| Haltedauer | 365 Tage (`HOLDING_DAYS`) | WI Tab. 6.3 ist eine Indikation zum Stichtag; ein Jahr wie im Rückblick der Seite Herleitung |
+| Rendite | Schlusskurs am oder vor dem Ende ÷ am oder vor dem Stichtag − 1, Kurs höchstens 10 Tage alt | wie der Kurs in der Bewertung; ohne Dividenden, Aktie und Index gleich |
+| Mehrrendite | Rendite der Aktie − Rendite des S&P 500 (^GSPC) im selben Zeitraum | in guten Jahren steigt fast jede Aktie |
+| Quintile | je Jahr nach Abweichung sortiert, fünf gleich große Gruppen nach Rang; Q1 = höchste Abweichung | Jahre mit unterschiedlichem Marktniveau bleiben vergleichbar |
+| Rangkorrelation | Spearman je Jahr (Pearson der Rangplätze, gleiche Werte mit mittlerem Rang), danach Mittelwert über die Jahre | unempfindlich gegen Ausreißer; zeigt, ob das Ergebnis in vielen Jahren gilt |
+| Nicht bewertbar | Abbruch nach Abschnitt 7: Unternehmen fehlt in diesem Jahr | WI Kap. 6.2.3 |
+| Kein Kurs ein Jahr später | Unternehmen fällt heraus, Anzahl je Jahr wird ausgegeben | Übernahme, Insolvenz, Wechsel des Tickers |
+
+Ergebnis in Kürze: 5.001 Bewertungsversuche, 4.480 bewertbar (521 Abbrüche, 10,4 %), 41 ohne Kurs ein Jahr
+später, 4.439 ausgewertet. Mittlere Rangkorrelation +0,01 (FCFF +0,00, FCFE −0,06), positiv in 4 von 10 Jahren;
+Q1 −3,7 %, Q5 −4,9 % Mehrrendite im Mittel.
+
+---
+
+## 13 Anhang: Nutzungsdauer der F&E je Branche
 
 Quelle der Jahre: Damodaran, [R&DConv.xls](https://pages.stern.nyu.edu/~adamodar/pc/R&DConv.xls). Zuordnung der
 FMP-Branchen: eigene Entscheidung, geprüft am 20.11.2026. *Grobgruppe* = keine passende Einzelbranche, daher

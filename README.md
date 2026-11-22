@@ -48,6 +48,7 @@ und ein Bottom-up-Beta ([3.8](#38-verfeinerungen-des-modells)).
    2. [Fallbeispiel Apple zum 16.10.2024](#52-fallbeispiel-apple-zum-16102024)
    3. [Dashboard](#53-dashboard)
    4. [Performance](#54-performance)
+   5. [Systematischer Rückblick](#55-systematischer-rückblick)
 6. [Grenzen des Modells](#6-grenzen-des-modells)
 7. [Fazit und Ausblick](#7-fazit-und-ausblick)
 8. [Installation und Bedienung](#8-installation-und-bedienung)
@@ -99,8 +100,11 @@ Ziel ist eine Anwendung, die
 6. die Frage „**Soll ich investieren?**“ auf einer Seite mit wenigen, aussagekräftigen Diagrammen beantwortet
    (Investment-Check, [3.7](#37-investment-check)).
 
-**Nicht Teil der Arbeit** sind Echtzeitdaten, eine Kursprognose, eine Anlageempfehlung, qualitative
-Informationen wie Nachrichten und eine statistische Prüfung der Prognosegüte des Modells. Die angezeigte
+**Nicht Teil der Arbeit** sind Echtzeitdaten, eine Kursprognose, eine Anlageempfehlung und qualitative
+Informationen wie Nachrichten. Die Prognosegüte wird nur in einem einfachen Rückblick über ein Jahr geprüft
+([5.5](#55-systematischer-rückblick)). Zyklische Unternehmen werden nicht gesondert behandelt, sondern wie alle
+anderen nach Abb. 4.1 des WI-Projekts dem passenden Unternehmenstyp zugeordnet (mit dem Betreuer abgestimmt).
+Die angezeigte
 Einstufung („Kaufen“ … „Nicht kaufen“) und das Gesamturteil des Investment-Checks sind Modellindikationen auf
 Basis von Finanzzahlen, keine Empfehlung. Die Anwendung ist ein Prototyp für den
 lokalen Betrieb.
@@ -265,6 +269,7 @@ verschuldetes Unternehmen soll die Zielkapitalstruktur nicht verschieben.
 | **MongoDB** | Datenhaltung | Die Rohdaten liegen als JSON vor; ein dokumentorientiertes Schema übernimmt sie ohne Umbau. Bewertungen mit verschachtelten Ergebnissen (Projektion, Terminal Value) lassen sich als ein Dokument speichern |
 | **Streamlit** | Oberfläche | Webanwendung direkt aus Python, ohne eigenes Frontend; geeignet für einen Prototyp, bei dem Rechenlogik und Erklärung im Vordergrund stehen |
 | **Plotly** | Diagramme | interaktiv (Zoom, Tooltip, Klick auf Punkte); Wasserfall-, Tornado-, Punkt- und kombinierte Diagramme ohne Zusatzbibliotheken |
+| **mongomock** | Integrationstests | MongoDB-Ersatz im Arbeitsspeicher mit derselben Schnittstelle wie `pymongo`; die Tests prüfen den Weg von der Abfrage bis zur Speicherung ohne laufende Datenbank |
 | **Docker / Docker Compose** | Betrieb | Anwendung und Datenbank laufen in Containern mit festen Versionen; ein Befehl startet beides auf jedem Rechner gleich |
 | **pytest** | Tests | Standardwerkzeug für automatisierte Tests in Python |
 
@@ -650,6 +655,7 @@ dcf/
     │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation, Normalisierung, F&E, Steuersatz
     │   ├── rd_life.py        Nutzungsdauer der F&E je Branche (Damodaran, R&DConv.xls)
     │   ├── scorecard.py      Investment-Check: Ampelgrenzen und Gesamturteil
+    │   ├── evaluation.py     Statistik des systematischen Rückblicks (Quintile, Rangkorrelation)
     │   ├── beta.py           Beta-Regression, Bottom-up-Beta (bereinigen, zurückrechnen, Median)
     │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
     │   ├── index_membership.py   S&P-500-Mitglieder an einem Tag
@@ -673,7 +679,8 @@ dcf/
     │   ├── inputs.py         Eingaben zum Stichtag inkl. Quellenangaben, Jahresblöcke für die Normalisierung
     │   ├── run.py            Bewertung ausführen und speichern
     │   ├── history.py        Verlauf je Quartal, Rückblick, Branchenkennzahlen
-    │   └── check.py          Kennzahlen je Geschäftsjahr für den Investment-Check
+    │   ├── check.py          Kennzahlen je Geschäftsjahr für den Investment-Check
+    │   └── backtest.py       systematischer Rückblick über alle S&P-500-Unternehmen
     ├── views/
     │   ├── check.py          Seite Investment-Check (Startseite)
     │   ├── valuation.py      Seite Herleitung
@@ -684,7 +691,9 @@ dcf/
     └── tests/
         ├── test_model.py     automatische Tests des Modells (18)
         ├── test_scorecard.py automatische Tests des Investment-Checks (5)
-        └── test_damodaran.py automatische Tests der Verfeinerungen (20)
+        ├── test_damodaran.py automatische Tests der Verfeinerungen (20)
+        ├── test_evaluation.py   Tests der Statistik des Rückblicks (4)
+        └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (6)
 ```
 
 ### 4.3 Datenfluss
@@ -835,6 +844,11 @@ Kasse, Schulden und Ausschüttung zusammen. Es verwendet dieselbe Stichtagsregel
 FCFF-Formel und dieselbe Kapitalisierung der Forschung wie die Bewertung. Die Kapitalkosten früherer Jahre stammen aus den gespeicherten
 Quartalsbewertungen.
 
+**`pipeline/backtest.py`** bewertet für den systematischen Rückblick ([5.5](#55-systematischer-rückblick)) alle
+Mitglieder des S&P 500 an je einem Stichtag pro Jahr, speichert die Läufe mit `series = "rueckblick"` und
+setzt nach einem Abbruch dort fort, wo er aufgehört hat. Die Statistik (Quintile, Rangkorrelation nach
+Spearman) liegt als reine Funktionen in `domain/evaluation.py`.
+
 **`views/`** enthält je Seite eine Datei. Alle Diagramme liegen in `charts.py`, damit Farben und Beschriftungen
 einheitlich sind. Aufwendige Abfragen (Branche: rund 80 Unternehmen je Sektor) werden mit `st.cache_data`
 zwischengespeichert.
@@ -866,8 +880,8 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 43 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
-`test_damodaran.py`, alle unter `app/tests/`):
+**Automatische Tests** (`pytest`, 53 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
+`test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_integration.py`, alle unter `app/tests/`):
 
 | Bereich | Geprüft wird |
 |---|---|
@@ -889,9 +903,13 @@ dem dort dokumentierten Wert verglichen.
 | Bottom-up-Beta | Bereinigen und Zurückrechnen um die Verschuldung; Median erst ab fünf Werten, Ausreißer ohne Wirkung; Renditen ab dem Stichtag ändern das Beta nicht |
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
+| Systematischer Rückblick | Rangplätze bei gleichen Werten, Rangkorrelation, Quintile je Jahr, Mehrrendite je Gruppe |
+| Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
 
-Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
+Die Tests benötigen keine laufende Datenbank und laufen in wenigen Sekunden. Die Integrationstests bauen
+dafür mit `mongomock` eine Datenbank im Arbeitsspeicher mit zwölf künstlichen Unternehmen auf, sodass
+derselbe Code wie im Betrieb von der Abfrage bis zur Speicherung durchläuft.
 
 ---
 
@@ -1052,7 +1070,8 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsbericht
 | Einzelbewertung (inkl. Branchenmedian) | 0,9 s |
 | Einzelbewertung, Branchenmedian bereits berechnet | < 1 s |
 | Verlauf: alle Quartale eines Unternehmens (40 Stichtage, Knopf „Verlauf jetzt berechnen“) | ca. 35 s |
-| Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ca. 2 s / < 1 s |  
+| Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ca. 2 s / < 1 s |
+| Systematischer Rückblick: 4.823 Bewertungen an 10 Stichtagen (Modell 2.3.0, [5.5](#55-systematischer-rückblick)) | ca. 1,6 min |  
 
 Maßnahmen für kurze Antwortzeiten:
 
@@ -1064,6 +1083,68 @@ Maßnahmen für kurze Antwortzeiten:
 - Der Verlauf rechnet nur Stichtage nach, für die mit der aktuellen Modellversion noch kein Ergebnis vorliegt.
 - Zusammengesetzte Indizes auf `statements (ticker, period_end)` und `prices (ticker, date)` sorgen dafür,
   dass die Stichtagsabfragen ohne vollständigen Durchlauf der Collection auskommen.
+
+### 5.5 Systematischer Rückblick
+
+Der Rückblick der Seite Herleitung betrachtet ein einzelnes Unternehmen mit überlappenden Jahresfenstern und
+kann deshalb nichts belegen ([6](#6-grenzen-des-modells)). Um die Frage zu beantworten, ob die Abweichung
+zwischen fairem Wert und Kurs als Kaufsignal taugt, wurde das unveränderte Modell 2.3.0 auf alle Unternehmen
+angewendet (`python -m app.pipeline.backtest`):
+
+- **Stichtage:** jeweils der 15.11. der Jahre 2015 bis 2024. Mitte November sind die Berichte zum dritten
+  Quartal eingereicht. Die zehn Jahreszeiträume überlappen sich nicht.
+- **Unternehmen:** alle Mitglieder des S&P 500 am jeweiligen Stichtag (kein Survivorship-Bias bei der
+  Auswahl), zusammen 5.001 Bewertungsversuche.
+- **Ergebnis:** Mehrrendite = Kursrendite der Aktie in den 365 Tagen nach dem Stichtag minus die des S&P 500.
+- **Auswertung** (`domain/evaluation.py`): Je Jahr werden die Unternehmen nach der Abweichung sortiert und in
+  fünf gleich große Gruppen geteilt (Quintile, Q1 = laut Modell am günstigsten). Dazu die Mehrrendite je
+  Indikation und die Rangkorrelation nach Spearman zwischen Abweichung und Mehrrendite je Jahr (+1: je
+  günstiger laut Modell, desto besser lief die Aktie; 0: kein Zusammenhang).
+
+4.480 Bewertungen waren möglich; 521 (10,4 %) brachen nach den Regeln in WI Kap. 6.2.3 ab, meist wegen eines
+Verlusts vor Steuern. 41 Unternehmen hatten ein Jahr später keinen Kurs mehr (Übernahme, Insolvenz) und fallen
+heraus. Es bleiben 4.439 Fälle:
+
+| Quintil | n | Mehrrendite Mittel | Median | Anteil besser als Markt |
+|---|---:|---:|---:|---:|
+| Q1 (am günstigsten) | 891 | −3,7 % | −4,7 % | 42 % |
+| Q2 | 888 | −5,4 % | −6,4 % | 40 % |
+| Q3 | 887 | −3,8 % | −4,4 % | 43 % |
+| Q4 | 888 | −1,4 % | −2,0 % | 47 % |
+| Q5 (am teuersten) | 885 | −4,9 % | −6,7 % | 37 % |
+
+| Indikation | n | Mehrrendite Mittel | Median | Anteil besser als Markt |
+|---|---:|---:|---:|---:|
+| Kaufen | 767 | −2,9 % | −4,1 % | 44 % |
+| Halten (unterbewertet) | 357 | −2,6 % | −4,0 % | 41 % |
+| Halten (überbewertet) | 535 | −3,4 % | −3,9 % | 43 % |
+| Nicht kaufen | 2.780 | −4,4 % | −5,2 % | 41 % |
+
+| Rangkorrelation | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mittel |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| alle | +0,16 | −0,04 | +0,07 | −0,14 | −0,15 | −0,00 | +0,20 | −0,02 | −0,04 | +0,01 | **+0,01** |
+| FCFF-Pfad (3.804) | +0,16 | −0,00 | +0,12 | −0,12 | −0,06 | −0,12 | +0,22 | +0,06 | −0,18 | −0,02 | **+0,00** |
+| FCFE-Pfad (635) | −0,03 | −0,37 | −0,23 | −0,19 | −0,42 | +0,24 | +0,24 | −0,50 | +0,44 | +0,20 | **−0,06** |
+
+**Befund: Über ein Jahr hat die Abweichung keine Vorhersagekraft.** Die laut Modell günstigsten 20 % liefen
+nicht besser als die teuersten (−3,7 % gegenüber −4,9 %, ohne erkennbare Reihenfolge über die Quintile), „Kaufen“
+nur geringfügig besser als „Nicht kaufen“ (−2,9 % gegenüber −4,4 %). Die Rangkorrelation liegt im Mittel bei
+null und wechselt von Jahr zu Jahr das Vorzeichen (positiv in 4 von 10 Jahren); das gilt für beide Pfade.
+
+Drei weitere Beobachtungen:
+
+- **Alle Gruppen liegen hinter dem S&P 500.** Das liegt nicht am Modell: Der Index ist nach Börsenwert
+  gewichtet, die Auswertung zählt jedes Unternehmen gleich. In diesen Jahren entwickelten sich die größten
+  Unternehmen besser als das durchschnittliche Mitglied. Aussagekräftig ist deshalb der Vergleich der Gruppen
+  untereinander, nicht ihr Abstand zum Index.
+- **Das Modell hält die meisten Aktien für zu teuer.** 63 % aller Fälle fallen in „Nicht kaufen“, nur 17 % in
+  „Kaufen“. Die Börse bewertete die Unternehmen also meist höher, als ihre Cashflows nach diesem Modell
+  rechtfertigen; Apple ist kein Einzelfall ([5.2](#52-fallbeispiel-apple-zum-16102024)).
+- **Auswahl.** Unternehmen mit Verlust fehlen, weil das Modell für sie keinen Wert bestimmt.
+
+Der Befund passt zu Damodarans Unterscheidung zwischen Wert und Preis: Eine Bewertung sagt, was ein
+Unternehmen wert ist, nicht, wann sich der Kurs diesem Wert annähert. Ob sich das über längere Haltedauern
+anders darstellt, prüft diese Auswertung nicht ([7](#7-fazit-und-ausblick)).
 
 ---
 
@@ -1087,6 +1168,9 @@ Maßnahmen für kurze Antwortzeiten:
 - **Lückenhafter Zinsaufwand.** In rund 10 % aller Quartale fehlt der Zinsaufwand oder steht auf 0
   (Apple weist ihn seit Ende 2023 nicht mehr getrennt aus). Die Zinsdeckung und damit das synthetische
   Rating fallen dann zu gut aus.
+- **Zyklische Unternehmen** werden nicht gesondert behandelt. Die Marge des Basisjahres gilt für die ganze
+  Projektion; in einem Boom- oder Krisenjahr fällt der faire Wert deshalb zu hoch bzw. zu niedrig aus. Die
+  Normalisierung glättet nur Reinvestitionsquote und Rendite, nicht die Marge.
 - **Krisenjahre.** Bricht der Gewinn der letzten vier Quartale ein, sinkt der faire Wert weiterhin, weil die
   Projektion bei diesem Gewinn beginnt. Die Normalisierung verhindert nur, dass der Einbruch zusätzlich als
   negatives Wachstum fortgeschrieben wird.
@@ -1101,13 +1185,16 @@ Maßnahmen für kurze Antwortzeiten:
 - **Ampelgrenzen des Investment-Checks sind Annahmen.** Die Grenzen (z. B. 2 %-Punkte Abstand zu den
   Kapitalkosten, 125 % Ausschüttung) sind begründet, aber nicht empirisch kalibriert. Das Gesamturteil
   verdichtet sechs Kriterien zu einem Satz und ersetzt keine eigene Prüfung.
-- **Rückblick ist kein Test.** Er vergleicht inzwischen mit dem S&P 500, bleibt aber die Betrachtung eines
+- **Rückblick je Unternehmen ist kein Test.** Er vergleicht mit dem S&P 500, bleibt aber die Betrachtung eines
   einzelnen Unternehmens mit überlappenden Zeiträumen und ohne Risikobereinigung. Bei Apple lag die Richtung
   des Modells nur an 14 von 36 Stichtagen richtig (die Aktie schlug den Markt an 27 von 36), bei JPMorgan an
   24 von 36 (gemessen mit Modell 2.0.0). Daraus folgt weder, dass das Modell falsch rechnet, noch, dass es Kursbewegungen vorhersagen
   kann: Bei 36 überlappenden Jahresfenstern eines einzelnen Unternehmens sind die Beobachtungen nicht
   unabhängig, und ein Ergebnis wie 14 von 36 kann ebenso Zufall sein wie 24 von 36. Ob das Modell 2.x
   treffsicherer ist als der WI-Rechenweg, ist damit **nicht belegt**; belegt ist nur, dass es stabiler ist.
+  Die Auswertung über alle Unternehmen steht in [5.5](#55-systematischer-rückblick).
+- **Systematischer Rückblick nur über ein Jahr.** Kursrenditen ohne Dividenden, ohne Risikobereinigung und
+  gegen einen nach Börsenwert gewichteten Index; Unternehmen mit Verlust (rund 10 % der Fälle) fehlen.
 
 ---
 
@@ -1129,27 +1216,26 @@ kapitalisierter Forschung nach Damodaran geschieht das noch einmal, und zwar dur
 Das Beispiel zeigt auch, dass die Bausteine zusammengehören: Normalisierung ohne Kapitalisierung der Forschung
 hätte Apple ein Wachstum von null unterstellt.
 
-Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der Rückblick zeigt, dass ein nach Damodaran
-korrekt umgesetztes Modell nicht zuverlässig anzeigt, welche Aktie im folgenden Jahr besser abschneidet als
-der Markt. Das ist kein Widerspruch zur Methode: Eine DCF-Bewertung schätzt den Wert eines Unternehmens aus
+Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.439 Bewertungen
+aller S&P-500-Unternehmen von 2015 bis 2024 zeigt, dass ein nach Damodaran umgesetztes Modell nicht anzeigt,
+welche Aktie im folgenden Jahr besser abschneidet als der Markt: Die laut Modell günstigsten 20 % liefen nicht
+besser als die teuersten, die Rangkorrelation liegt im Mittel bei +0,01 ([5.5](#55-systematischer-rückblick)).
+Das ist kein Widerspruch zur Methode: Eine DCF-Bewertung schätzt den Wert eines Unternehmens aus
 seinen Cashflows, sie sagt aber nicht, wann sich der Kurs diesem Wert annähert (vgl. Damodaran 2025). Bei
 Apple stieg der faire Wert des Modells vom 16.10.2016 bis zum 16.10.2024 von 37,05 \$ auf 120,23 \$
 (× 3,2), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9; splitbereinigt). Das Modell stufte die Aktie 2016 als
 Kauf ein (+26 %) und lag damit über acht Jahre richtig; da der Kurs aber weit stärker stieg als der aus den
 Cashflows abgeleitete Wert, gilt sie seit einigen Jahren als überbewertet (2024: −48 %), und der Rückblick
 über jeweils ein Jahr zählt das als Fehler. Ob die Markteinschätzung oder das Modell langfristig recht
-behält, lässt sich mit einem Zeitraum von einem Jahr und zwei Unternehmen nicht entscheiden. Das Ergebnis
-ist deshalb als Befund zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal. Eine
-belastbare Aussage zur Treffsicherheit würde eine Auswertung über viele Unternehmen, nicht überlappende
-Zeiträume und längere Haltedauern erfordern; die Daten dafür liegen vor.
+behält, lässt sich mit einer Haltedauer von einem Jahr nicht entscheiden. Das Ergebnis ist deshalb als Befund
+zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal.
 
 Mögliche Erweiterungen:
 
 - **Weitere Anpassungen nach Damodaran** (Leasing, Marketingaufwand).
-- **Systematischer Rückblick über alle Unternehmen.** Treffsicherheit des Modells über alle S&P-500-Mitglieder,
-  mit marktbereinigten Renditen, nicht überlappenden Zeiträumen und Haltedauern von einem bis fünf Jahren,
-  gegen den Markt und gegen eine einfache Vergleichsregel (z. B. Kurs-Gewinn-Verhältnis), um die
-  Prognosegüte statistisch zu prüfen.
+- **Rückblick über längere Haltedauern.** Die gespeicherten Bewertungen des systematischen Rückblicks lassen
+  sich ohne neue Rechnung über drei bis fünf Jahre auswerten, zusätzlich gegen einen gleich gewichteten Index
+  (SPXEW liegt vor), mit Dividenden und gegen eine einfache Vergleichsregel (z. B. Kurs-Gewinn-Verhältnis).
 - **Typabhängige Parameter** für Growth-, Young-Growth- und Declining-Unternehmen (längerer Prognosezeitraum,
   Margenpfade, Ausfallwahrscheinlichkeit), wie im WI-Projekt in Kap. 9.5 skizziert.
 - **Normalisierte Gewinnhöhe.** Bisher werden nur Quoten normalisiert; für zyklische Unternehmen wäre auch eine
@@ -1232,6 +1318,14 @@ Bewertung über die Kommandozeile:
 
 ```powershell
 docker compose run --rm app python -m app.pipeline AAPL 2024-10-16
+```
+
+Systematischer Rückblick über alle S&P-500-Unternehmen (einmalig, bei uns rund zwei Minuten; abbrechen und
+neu starten ist möglich):
+
+```powershell
+docker compose run --rm app python -m app.pipeline.backtest                  # bewerten und auswerten
+docker compose run --rm app python -m app.pipeline.backtest --nur-auswertung # nur auswerten
 ```
 
 ### 7. Tests ausführen

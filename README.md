@@ -10,8 +10,9 @@ rechnet dieselbe Bewertung für jedes Quartal der letzten zehn Jahre nach und ve
 seiner Branche. Das Bewertungsmodell selbst wurde im vorangegangenen WI-Projekt konzipiert. Diese Arbeit setzt es
 um, legt dabei besonderes Gewicht auf **stichtagsgenaue Daten** (eine Bewertung zum 16.10.2024 verwendet nur
 Informationen, die an diesem Tag öffentlich bekannt waren) und ergänzt die im WI-Projekt für das Praxisprojekt
-**geplanten Verfeinerungen** nach Damodaran: normalisiertes Basisjahr und gesetzlicher Steuersatz in der
-stabilen Phase, ergänzt um die Kapitalisierung von Forschung und Entwicklung ([3.8](#38-verfeinerungen-des-modells)).
+**geplanten Verfeinerungen** nach Damodaran: normalisiertes Basisjahr, gesetzlicher Steuersatz und eine am
+WACC der stabilen Phase gemessene Überrendite, ergänzt um die Kapitalisierung von Forschung und Entwicklung
+([3.8](#38-verfeinerungen-des-modells)).
 
 ---
 
@@ -306,7 +307,9 @@ Informationen nach dem Stichtag verwendete; die daraus abgeleiteten Korrekturen 
 [3.2](#32-stichtagsprinzip) beschrieben und erhöhten die Modellversion auf 1.1.0; die genauere Aufteilung 
 des Terminal Value führte zu 1.2.0, die Untergrenze für das Dauerwachstum zu 1.3.0. Die Auswertung des Verlaufs
 zeigte anschließend, dass ein einzelnes Basisjahr den fairen Wert stark springen lässt. Damit wurden die im
-WI-Projekt bereits geplanten Verfeinerungen vordringlich; ihre Umsetzung ist Modellversion 2.0.0 ( [3.8](#38-verfeinerungen-des-modells)).
+WI-Projekt bereits geplanten Verfeinerungen vordringlich; ihre Umsetzung ist Modellversion 2.0.0 ([3.8](#38-verfeinerungen-des-modells)).
+Version 2.1.0 ersetzte die einheitliche Nutzungsdauer der Forschung durch Damodarans Werte je Branche, Version
+2.2.0 schloss mit der Begrenzung der Überrendite am WACC der stabilen Phase die letzte offene Verfeinerung ab.
 
 ### 3.2 Stichtagsprinzip
 
@@ -437,10 +440,15 @@ $m_R$ ist die Netto-Investition in Forschung und Entwicklung je Dollar Umsatz im
 $$
 g_{\text{stabil}} = \max\big(0,\ \min(r_f,\ g_{\text{start}})\big),
 \qquad
-\text{ROC}_{\text{stabil}} = \min(\text{ROC},\ \text{WACC} + 5\,\%),
+\text{ROC}_{\text{stabil}} = \min(\text{ROC},\ \text{WACC}_{\text{stabil}} + 5\,\%),
 \qquad
 \beta_{\text{stabil}} = 1
 $$
+
+Die Überrendite der stabilen Phase wird an denselben Kapitalkosten gemessen, mit denen der Terminal Value
+abgezinst wird (seit 2.2.0; im FCFE-Pfad entsprechend an den Eigenkapitalkosten der stabilen Phase). Im
+WI-Rechenweg war es der heutige WACC (3.17); da der WACC der stabilen Phase meist niedriger ist, lag die
+unterstellte ewige Überrendite dort etwas über den beabsichtigten 5 %-Punkten.
 
 **Lineare Konvergenz.** Wachstum, Reinvestitionsquote und Steuersatz bewegen sich in zehn gleichen Schritten
 vom Start- auf den Zielwert (5.1). So entsteht kein Sprung zwischen Prognosezeitraum und Terminal Value.
@@ -510,15 +518,16 @@ Quartale, die am Stichtag veröffentlicht waren.
 Das WI-Projekt bezeichnet seine Vereinfachungen ausdrücklich als vorläufig und nennt in Kap. 9.5.6 sechs
 Verfeinerungen, die für das Praxisprojekt vorgesehen sind. Dringlich wurden sie, als der Verlauf über zehn
 Jahre zeigte, dass der faire Wert mit einem einzigen Basisjahr von Quartal zu Quartal stark springt (Apple:
-elfmal um mehr als 25 %). Seit Modellversion 2.0.0 sind die beiden Verfeinerungen umgesetzt, die diese Sprünge
-betreffen; die übrigen sind für ein S&P-500-Modell von geringer Bedeutung oder offen:
+elfmal um mehr als 25 %). Seit Modellversion 2.0.0 sind die Verfeinerungen umgesetzt, die diese Sprünge
+betreffen, seit 2.2.0 auch die Begrenzung der Überrendite; die übrigen beiden sind für ein S&P-500-Modell
+nicht nötig:
 
 | Geplante Verfeinerung (WI 9.5.6) | Stand | Umsetzung bzw. Begründung |
 |---|---|---|
 | Konvergenz von effektivem und marginalem Steuersatz | umgesetzt | läuft in zehn Schritten auf den gesetzlichen Satz (21 %, vor 2018 35 %); Fremdkapitalkosten mit dem gesetzlichen Satz |
 | Glättung von ROC, Reinvestitionsrate und Wachstum über mehrere Jahre | umgesetzt | Summen über fünf Jahre ([3.5](#35-wachstum-konvergenz-und-terminal-value)) |
 | Normalisierung der Aktienrückkäufe im FCFE-Pfad | umgesetzt | über die Normalisierung: die Reinvestitionsquote im FCFE-Pfad ist Jahresüberschuss minus Dividenden und Rückkäufe, summiert über fünf Jahre |
-| ROC-Deckelung auf Basis des WACC der stabilen Phase | offen | ändert die stabile Rendite; als nächster Schritt vorgesehen ([7](#7-fazit-und-ausblick)) |
+| ROC-Deckelung auf Basis des WACC der stabilen Phase | umgesetzt (2.2.0) | stabile Kapitalrendite höchstens WACC der stabilen Phase + 5 %-Punkte, wie im FCFE-Pfad ([3.5](#35-wachstum-konvergenz-und-terminal-value)) |
 | Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | das Modell bewertet S&P-500-Unternehmen; alle berichten in US-Dollar |
 | Größenabhängige ICR-Tabelle | nicht nötig | S&P-500-Unternehmen sind Large Caps; die Large-Cap-Tabelle ist sachgerecht (so auch WI 9.5.4) |
 
@@ -643,7 +652,7 @@ dcf/
     └── tests/
         ├── test_model.py     automatische Tests des Modells (18)
         ├── test_scorecard.py automatische Tests des Investment-Checks (5)
-        └── test_damodaran.py automatische Tests der Verfeinerungen (16)
+        └── test_damodaran.py automatische Tests der Verfeinerungen (17)
 ```
 
 ### 4.3 Datenfluss
@@ -754,7 +763,8 @@ tragen zusätzlich `series = "verlauf"`, damit sie sich von Einzelbewertungen un
 **`domain/valuation.py`** enthält beide Bewertungspfade als reine Funktionen (`value_fcff`, `value_fcfe`). Jeder
 Rechenschritt ist mit der Formelnummer des WI-Projekts kommentiert. Die Verfeinerungen bestehen aus drei
 kleinen Bausteinen: `normalized_base` (Summen über die Vorjahre, `PastYear`), `research_asset`
-(Forschungsvermögen und Abschreibung) und `marginal_tax_rate`. Die Nutzungsdauer der Forschung je Branche
+(Forschungsvermögen und Abschreibung) und `marginal_tax_rate`; die Begrenzung der Überrendite am WACC der
+stabilen Phase schaltet `roc_cap_on_stable_wacc` ein. Die Nutzungsdauer der Forschung je Branche
 steht als Tabelle in `domain/rd_life.py` (`rd_life`). Die FCFF-Formel steht an genau einer
 Stelle (`free_cash_flow_to_firm`) und wird von Bewertung, Verlauf und Branchenvergleich gemeinsam genutzt;
 dasselbe gilt für die Ausschüttung im FCFE-Pfad (`shareholder_payout`). Unplausible Eingaben (negatives
@@ -821,7 +831,7 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 39 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 16 in
+**Automatische Tests** (`pytest`, 40 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 17 in
 `test_damodaran.py`, alle unter `app/tests/`):
 
 | Bereich | Geprüft wird |
@@ -840,6 +850,7 @@ dem dort dokumentierten Wert verglichen.
 | Normalisierung | Summen über die Jahre; mindestens drei, höchstens fünf Jahre; ein Ausreißerjahr bestimmt das Wachstum nicht mehr; ohne Vorjahre bleibt die WI-Rechnung unverändert |
 | Forschung und Entwicklung | Forschungsvermögen und Abschreibung; der FCFF bleibt gleich; Kapital und Reinvestition steigen; Damodarans Rechenbeispiel (10 Jahre: 23.686,60 / 4.105,20) exakt nachgerechnet |
 | Nutzungsdauer je Branche | Apple 5, Biotech 10, Software 3, Banken 2 Jahre; Grobgruppe und Standardwert; jede zugeordnete Branche steht in Damodarans Tabelle |
+| Stabile Phase | Überrendite am WACC der stabilen Phase begrenzt; ohne den Schalter bleibt die WI-Rechnung unverändert |
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
@@ -860,7 +871,7 @@ Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
 Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
 Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
 verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet. Der
-Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.1.0
+Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.2.0
 unverändert durch.
 
 
@@ -888,9 +899,13 @@ Stichtagsprinzip zurück:
 | nur F&E (ohne Normalisierung) | 7,27 % | 14,0 % | 51,8 % | 138,21 \$ |
 | Normalisierung + F&E | 3,98 % | 8,5 % | 47,0 % | 123,25 \$ |
 | **Modell 2.0.0 (alle drei)** | **3,98 %** | **8,5 %** | **47,0 %** | **117,93 \$** |
+| **Modell 2.2.0 (+ Überrendite am WACC der stabilen Phase)** | **3,98 %** | **8,5 %** | **47,0 %** | **114,64 \$** |
 
 Version 2.1.0 (Nutzungsdauer je Branche) ändert bei Apple nichts: „Consumer Electronics“ ist Damodarans
-„Electronics“ zugeordnet, also fünf Jahre wie zuvor.
+„Electronics“ zugeordnet, also fünf Jahre wie zuvor. Version 2.2.0 senkt die stabile Kapitalrendite und damit
+den Terminal Value; der faire Wert sinkt um 2,8 %. Startwachstum, Reinvestitionsquote und Kapitalrendite des
+Basisjahres bleiben gleich, weil sich nur die stabile Phase ändert. JPMorgan bleibt bei 302,34 \$, denn im
+FCFE-Pfad galt diese Begrenzung schon vorher.
 
 Die Tabelle zeigt, warum Normalisierung und F&E zusammengehören: Apple investiert kaum in Sachanlagen, über fünf
 Jahre summiert sich die klassische Netto-Reinvestition auf etwa null. Normalisierung allein ergäbe deshalb kein
@@ -899,16 +914,16 @@ Wachstum und nur 76,40 \$. Apples eigentliche Investition ist die Forschung (30,
 plausibles Wachstum von 3,98 %. Zugleich sinkt die Kapitalrendite von 72 % auf 47 %, weil 72,6 Mrd. \$
 Forschungsvermögen zum investierten Kapital zählen.
 
-| | Modell 2.0.0 |
+| | Modell 2.2.0 |
 |---|---|
-| Fairer Wert | 117,93 \$ |
+| Fairer Wert | 114,64 \$ |
 | Kurs am 16.10.2024 | 231,78 \$ |
-| Abweichung | −49,1 % |
+| Abweichung | −50,5 % |
 | Indikation | Nicht kaufen – deutlich überbewertet |
 
-Dass der Endwert fast dem des WI-Rechenwegs entspricht (117,93 \$ gegenüber 117,31 \$), ist für diesen Stichtag
-Zufall: Die Effekte heben sich hier auf. Der Unterschied zeigt sich im **Verlauf**. Verglichen werden die
-Quartalsbewertungen von Anfang 2016 bis Ende 2024 (je 36 Stichtage):
+Dass der Endwert nahe am WI-Rechenweg liegt (114,64 \$ gegenüber 117,31 \$), ist für diesen Stichtag
+Zufall: Die Effekte heben sich hier weitgehend auf. Der Unterschied zeigt sich im **Verlauf**. Verglichen werden
+die Quartalsbewertungen von Anfang 2016 bis Ende 2024 (je 36 Stichtage, gemessen mit Modell 2.0.0):
 
 | | Apple, bis 1.3.0 | Apple, 2.0.0 | JPMorgan, bis 1.3.0 | JPMorgan, 2.0.0 |
 |---|---|---|---|---|
@@ -1075,10 +1090,10 @@ Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der Rückblick zeigt, da
 korrekt umgesetztes Modell nicht zuverlässig anzeigt, welche Aktie im folgenden Jahr besser abschneidet als
 der Markt. Das ist kein Widerspruch zur Methode: Eine DCF-Bewertung schätzt den Wert eines Unternehmens aus
 seinen Cashflows, sie sagt aber nicht, wann sich der Kurs diesem Wert annähert (vgl. Damodaran 2025). Bei
-Apple stieg der faire Wert des Modells vom 16.10.2016 bis zum 16.10.2024 von 38,32 \$ auf 117,93 \$
-(× 3,1), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9; splitbereinigt). Das Modell stufte die Aktie 2016 als
-Kauf ein (+30 %) und lag damit über acht Jahre richtig; da der Kurs aber weit stärker stieg als der aus den
-Cashflows abgeleitete Wert, gilt sie seit einigen Jahren als überbewertet (2024: −49 %), und der Rückblick
+Apple stieg der faire Wert des Modells vom 16.10.2016 bis zum 16.10.2024 von 38,05 \$ auf 114,64 \$
+(× 3,0), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9; splitbereinigt). Das Modell stufte die Aktie 2016 als
+Kauf ein (+29 %) und lag damit über acht Jahre richtig; da der Kurs aber weit stärker stieg als der aus den
+Cashflows abgeleitete Wert, gilt sie seit einigen Jahren als überbewertet (2024: −51 %), und der Rückblick
 über jeweils ein Jahr zählt das als Fehler. Ob die Markteinschätzung oder das Modell langfristig recht
 behält, lässt sich mit einem Zeitraum von einem Jahr und zwei Unternehmen nicht entscheiden. Das Ergebnis
 ist deshalb als Befund zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal. Eine
@@ -1087,10 +1102,6 @@ Zeiträume und längere Haltedauern erfordern; die Daten dafür liegen vor.
 
 Mögliche Erweiterungen:
 
-- **ROC-Deckelung auf den WACC der stabilen Phase.** Die letzte offene Verfeinerung aus WI 9.5.6. Heute
-  begrenzt das Modell die stabile Kapitalrendite auf den operativen WACC + 5 %-Punkte; da der Terminal Value
-  mit dem niedrigeren WACC der stabilen Phase abgezinst wird, liegt die tatsächlich unterstellte ewige
-  Überrendite etwas höher als beabsichtigt.
 - **Bottom-up-Beta.** Damodaran hält Regressions-Betas einzelner Aktien für zu ungenau und verwendet den
   Durchschnitt der Branche, bereinigt um die Verschuldung. Kurse, Index und Indexmitglieder dafür liegen vor.
 - **Weitere Anpassungen nach Damodaran** (Leasing, Marketingaufwand).

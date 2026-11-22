@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.1.0**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.2.0**.
 
 ## Inhalt
 
@@ -46,7 +46,7 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | Konstante | Wert | Bedeutung | Begründung |
 |---|---|---|---|
 | `FORECAST_YEARS` | 10 | Jahre der expliziten Projektion | WI Kap. 5.1.3 |
-| `EXCESS_RETURN_CAP` | 0,05 | stabile Kapital- bzw. Eigenkapitalrendite höchstens Kapitalkosten + 5 %-Punkte | WI (3.17), (3.22); Damodaran: dauerhafte Überrendite höchstens 4–5 %-Punkte |
+| `EXCESS_RETURN_CAP` | 0,05 | stabile Kapital- bzw. Eigenkapitalrendite höchstens Kapitalkosten der stabilen Phase + 5 %-Punkte | WI (3.17), (3.22), WI 9.5.6; Damodaran: dauerhafte Überrendite höchstens 4–5 %-Punkte |
 | `BETA_STABLE` | 1,0 | Beta in der stabilen Phase | WI Kap. 3.4: reife Unternehmen nähern sich dem Marktrisiko |
 | `SIGNAL_THRESHOLD` | 0,20 | Grenze der Indikation „Kaufen“ / „Nicht kaufen“ | WI Tab. 6.3 |
 | `MAX_START_GROWTH` | 0,15 | Obergrenze des Startwachstums | Annahme dieser Arbeit; seit 2.0.0 nur noch Sicherheitsnetz |
@@ -190,7 +190,7 @@ Umsetzung: `value_fcff` in `domain/valuation.py`. Jeder Schritt erscheint mit Za
 | Fremdkapitalkosten | $(r_f + \text{Aufschlag}) \cdot (1 - t_{\text{gesetzlich}})$ | (3.13) |
 | WACC | Gewichte aus Börsenwert und Schulden | (2.4), (3.15), (3.16) |
 | Dauerwachstum | $\max(0,\ \min(r_f,\ g_{\text{start}}))$ | (3.18) |
-| ROC stabil | $\min(\text{ROC},\ \text{WACC} + 5\,\%)$ | (3.17) |
+| ROC stabil | $\min(\text{ROC},\ \text{WACC}_{\text{stabil}} + 5\,\%)$; im WI-Rechenweg mit dem heutigen WACC | (3.17), angepasst (2.2.0) |
 | Reinvestitionsquote stabil | Dauerwachstum ÷ ROC stabil | (3.19) |
 | WACC stabil | $\beta = 1$, FK-Quote = Branchenmedian | (3.20) |
 | Projektion je Jahr | Umsatz wächst mit dem Wachstum des Jahres; FCFF = Umsatz × (EBIT-Marge × (1 − Steuersatz des Jahres) + F&E-Marge) × (1 − Reinvestitionsquote des Jahres) | Tab. 5.3 |
@@ -285,7 +285,7 @@ Wirkung bei Apple zum 16.10.2024: 92,71 \$ (WI-Projekt) → 117,31 \$ (WI-Rechen
 | Genauere Aufteilung des Terminal Value | 1.2.0 | Darstellung im Dashboard |
 | Untergrenze Dauerwachstum 0 % | 1.3.0 | Krisenjahre (JPMorgan 2020: −26,6 % Startwachstum) |
 
-### 8.3 Verfeinerungen nach WI 9.5.6 (Version 2.0.0)
+### 8.3 Verfeinerungen nach WI 9.5.6 (Versionen 2.0.0 und 2.2.0)
 
 Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisprojekt vorgesehen sind:
 
@@ -294,7 +294,7 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | Konvergenz von effektivem und marginalem Steuersatz | umgesetzt | Steuersatz läuft in zehn Schritten auf 21 % (vor 2018 35 %); Fremdkapitalkosten mit dem gesetzlichen Satz |
 | Glättung von ROC, Reinvestitionsrate und Wachstum über mehrere Jahre | umgesetzt | Summen über fünf Jahre |
 | Normalisierung der Aktienrückkäufe im FCFE-Pfad | umgesetzt | über die Normalisierung der Reinvestitionsquote |
-| ROC-Deckelung auf Basis des WACC der stabilen Phase | offen | heute: operativer WACC + 5 %-Punkte |
+| ROC-Deckelung auf Basis des WACC der stabilen Phase | umgesetzt (2.2.0) | WACC der stabilen Phase + 5 %-Punkte statt heutiger WACC; Schalter `roc_cap_on_stable_wacc`, damit der WI-Abgleich unverändert bleibt. Im FCFE-Pfad galt das schon vorher (Eigenkapitalkosten der stabilen Phase) |
 | Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | nur US-Unternehmen des S&P 500 |
 | Größenabhängige ICR-Tabelle | nicht nötig | nur Large Caps (so auch WI 9.5.4) |
 
@@ -317,11 +317,16 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | Normalisierung + F&E | 3,98 % | 123,25 \$ |
 | **Modell 2.0.0** | **3,98 %** | **117,93 \$** |
 | **Modell 2.1.0** | **3,98 %** | **117,93 \$** |
+| **Modell 2.2.0** | **3,98 %** | **114,64 \$** |
 
 Version 2.1.0 ändert bei Apple nichts: Die Branche „Consumer Electronics“ ist Damodarans „Electronics“ mit
 5 Jahren zugeordnet, also derselben Dauer wie zuvor. JPMorgan wird im FCFE-Pfad ohne F&E bewertet. Die Wirkung
 zeigt sich bei anderen Branchen, z. B. beim Forschungsvermögen des Vorjahres zum 30.06.2024: Microsoft
 (Software, 3 Jahre) 50,4 statt 70,3 Mrd. \$, Merck (Pharma, 10 Jahre) 74,7 statt 49,7 Mrd. \$.
+
+Version 2.2.0 senkt bei Apple die stabile Kapitalrendite, weil sie am niedrigeren WACC der stabilen Phase
+gemessen wird; die stabile Reinvestitionsquote steigt, der Terminal Value sinkt (−2,8 %). JPMorgan bleibt bei
+302,34 \$, Apple zum 16.10.2016: 38,05 \$ (2.1.0: 38,32 \$).
 
 Im Verlauf 2016–2024 (36 Stichtage) sinkt die Zahl der Änderungen des fairen Werts um mehr als 25 % von einem
 Quartal zum nächsten bei Apple von 11 auf 1, bei JPMorgan von 11 auf 4. Ob das Modell dadurch treffsicherer
@@ -412,7 +417,6 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Unternehmenstypen | eigenes Vorgehen je Lebensphase (z. B. junge Unternehmen über Umsatz und Zielmarge) | Typ wird erkannt, bewertet wird mit Standardparametern | **Aufwand** und **WI-Vorgabe** (WI Kap. 4, 9.5) |
 | Mitarbeiteroptionen | Wert der ausstehenden Optionen vom Eigenkapitalwert abziehen | verwässerte Aktienanzahl | **Daten:** keine Angaben zu Anzahl, Ausübungspreis und Laufzeit der Optionen |
 | Minderheitsanteile, Beteiligungen | Minderheitsanteile abziehen, Beteiligungen gesondert bewerten | nicht | **Aufwand**; bei den betrachteten Großunternehmen meist von geringer Bedeutung |
-| Überrendite stabile Phase | begrenzt im Verhältnis zu den Kapitalkosten der stabilen Phase | operativer WACC + 5 %-Punkte | **WI-Vorgabe** (3.17); Umstellung in WI 9.5.6 geplant, noch offen |
 
 Diese Abweichungen sind keine Fehler, sondern bewusste Vereinfachungen eines automatisierten Modells, das ohne
 Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Die wirkungsvollste
@@ -431,6 +435,7 @@ seit Version 2.1.0 umgesetzt.
 | 1.3.0 | Untergrenze 0 % für das Dauerwachstum |
 | 2.0.0 | normalisiertes Basisjahr, F&E-Kapitalisierung, gesetzlicher Steuersatz, Einreichungsdatum, Rückblick gegen den S&P 500 (8.3, 8.4) |
 | 2.1.0 | Nutzungsdauer der F&E je Branche nach Damodaran (R&DConv.xls) statt einheitlich 5 Jahre (4, 12) |
+| 2.2.0 | Überrendite der stabilen Phase am WACC der stabilen Phase begrenzt; letzte Verfeinerung aus WI 9.5.6 (8.3) |
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`).
 

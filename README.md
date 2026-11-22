@@ -267,7 +267,7 @@ reproduzierbar.
 | | `{Ticker}_CashflowStatement.json` | Kapitalflussrechnung je Quartal | CapEx, Working Capital, Dividenden, Aktienrückkäufe |
 | | `{Ticker}_BalanceSheet.json` | Bilanz je Quartal | Eigenkapital, Schulden, liquide Mittel, Wertpapiere |
 | | `{Ticker}_eod_prices.json` | Tagesschlusskurse | Kurs am Stichtag, Beta-Regression |
-| | `{Ticker}_Profile.json` | Stammdaten | Name, Sektor, Ersatz-Beta |
+| | `{Ticker}_Profile.json` | Stammdaten | Name, Sektor, Branche (Nutzungsdauer der F&E), Ersatz-Beta |
 | | `^GSPC.json` | Tageskurse des S&P 500 | Marktrendite für die Beta-Regression |
 | | `sp_500_constituents_historical_*.json` | Aufnahmen und Entfernungen im S&P 500 | Mitglieder des S&P 500 am Stichtag |
 | FRED (Federal Reserve Bank of St. Louis) | `RiskFreeRate (1960-2026).xlsx` | DGS10, täglich | risikoloser Zins |
@@ -333,7 +333,7 @@ bewertet jedes Unternehmen genau an den Tagen, an denen ein neuer Bericht einger
 
 ```mermaid
 flowchart TD
-    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden<br/>Quartale (bis zu 10 Jahre), Bilanz, Kurs, Zins, ERP, Kurse für Beta"]
+    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden<br/>Quartale (bis zu 15 Jahre), Bilanz, Kurs, Zins, ERP, Kurse für Beta"]
     B --> C{"Sektor = Finanzen?"}
     C -- nein --> D["FCFF-Pfad"]
     C -- ja --> E["FCFE-Pfad"]
@@ -643,7 +643,7 @@ dcf/
     └── tests/
         ├── test_model.py     automatische Tests des Modells (18)
         ├── test_scorecard.py automatische Tests des Investment-Checks (5)
-        └── test_damodaran.py automatische Tests der Verfeinerungen (12)
+        └── test_damodaran.py automatische Tests der Verfeinerungen (16)
 ```
 
 ### 4.3 Datenfluss
@@ -821,7 +821,7 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 35 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 12 in
+**Automatische Tests** (`pytest`, 39 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 16 in
 `test_damodaran.py`, alle unter `app/tests/`):
 
 | Bereich | Geprüft wird |
@@ -1034,8 +1034,8 @@ Maßnahmen für kurze Antwortzeiten:
 - **Krisenjahre.** Bricht der Gewinn der letzten vier Quartale ein, sinkt der faire Wert weiterhin, weil die
   Projektion bei diesem Gewinn beginnt. Die Normalisierung verhindert nur, dass der Einbruch zusätzlich als
   negatives Wachstum fortgeschrieben wird.
-- **Sektor aus dem heutigen Profil.** Änderungen der Branchenzuordnung (z. B. die GICS-Neuordnung 2018) werden
-  nicht berücksichtigt.
+- **Sektor und Branche aus dem heutigen Profil.** Änderungen der Branchenzuordnung (z. B. die GICS-Neuordnung
+  2018) werden nicht berücksichtigt; das betrifft den Branchenvergleich und die Nutzungsdauer der Forschung.
 - **Lineare Konvergenz** ohne Konjunkturzyklen, Produktwechsel oder Krisen.
 - **Unternehmenstypen** werden erkannt, aber mit Standardparametern bewertet.
 - **Beta-Schätzung** mit einem Standardfehler von typischerweise 0,1 bis 0,2; der Kursindex enthält keine
@@ -1094,15 +1094,14 @@ Mögliche Erweiterungen:
 - **Bottom-up-Beta.** Damodaran hält Regressions-Betas einzelner Aktien für zu ungenau und verwendet den
   Durchschnitt der Branche, bereinigt um die Verschuldung. Kurse, Index und Indexmitglieder dafür liegen vor.
 - **Weitere Anpassungen nach Damodaran** (Leasing, Marketingaufwand).
-- **Rückblick über alle Unternehmen.** Treffsicherheit des Modells über alle S&P-500-Mitglieder, mit nicht
-  überlappenden Zeiträumen und Haltedauern von einem bis fünf Jahren, gegen den Markt und gegen eine
-  einfache Vergleichsregel (z. B. Kurs-Gewinn-Verhältnis).
+- **Systematischer Rückblick über alle Unternehmen.** Treffsicherheit des Modells über alle S&P-500-Mitglieder,
+  mit marktbereinigten Renditen, nicht überlappenden Zeiträumen und Haltedauern von einem bis fünf Jahren,
+  gegen den Markt und gegen eine einfache Vergleichsregel (z. B. Kurs-Gewinn-Verhältnis), um die
+  Prognosegüte statistisch zu prüfen.
 - **Typabhängige Parameter** für Growth-, Young-Growth- und Declining-Unternehmen (längerer Prognosezeitraum,
   Margenpfade, Ausfallwahrscheinlichkeit), wie im WI-Projekt in Kap. 9.5 skizziert.
 - **Normalisierte Gewinnhöhe.** Bisher werden nur Quoten normalisiert; für zyklische Unternehmen wäre auch eine
   normalisierte Marge sinnvoll.
-- **Systematischer Backtest** über alle Unternehmen des S&P 500 mit marktbereinigten Renditen, um die
-  Prognosegüte des Modells statistisch zu prüfen.
 - **Bankspezifische Datenquellen** (regulatorisches Eigenkapital) für den FCFE-Pfad.
 
 ---

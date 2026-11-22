@@ -68,6 +68,15 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `MIN_PEERS` | 5 | Mindestzahl Vergleichsunternehmen für den Branchenmedian der FK-Quote |
 | `MARKET_INDEX` | `^GSPC` | Marktportfolio für Beta und Rückblick |
 
+### Nutzungsdauer der F&E (`app/domain/rd_life.py`)
+
+| Konstante | Inhalt | Bedeutung |
+|---|---|---|
+| `DAMODARAN_RD_LIFE` | 98 Branchen | Damodarans Tabelle aus R&DConv.xls: Branche → 2, 3, 5 oder 10 Jahre |
+| `DAMODARAN_RD_GROUPS` | 6 Grobgruppen | für FMP-Branchen ohne passende Einzelbranche |
+| `FMP_TO_DAMODARAN` | 141 FMP-Branchen | eigene Zuordnung (Abschnitt 12) |
+| `RD_LIFE_MAX` | 10 | längste Nutzungsdauer; bestimmt, wie viele Jahre F&E-Aufwand geladen werden |
+
 ### Beta (`app/domain/beta.py`)
 
 | Konstante | Wert | Bedeutung |
@@ -110,7 +119,8 @@ ersetzt.
 **Bewusste Ausnahme:** Der Rückblick (Seite Herleitung, Abschnitt 5) verwendet Kurse **nach** den Stichtagen,
 denn er prüft gerade, wie sich die Aktie danach entwickelt hat. Er beeinflusst keine Bewertung.
 
-**Nicht stichtagsgenau** (Grenzen, siehe README Kap. 6): Sektor aus dem heutigen Profil; FMP liefert jeweils
+**Nicht stichtagsgenau** (Grenzen, siehe README Kap. 6): Sektor und Branche aus dem heutigen Profil (Branche
+bestimmt die Nutzungsdauer der F&E); FMP liefert jeweils
 die neueste Fassung eines Berichts, nicht die am Stichtag veröffentlichte; Profil-Beta als Ersatz ist ein
 heutiger Wert.
 
@@ -235,6 +245,7 @@ im FCFE-Pfad abgedeckt: Rückkäufe gehen über die Reinvestitionsquote als Fün
 | Weniger als 36 Monatsrenditen | Beta aus dem FMP-Profil (heutiger Wert, gekennzeichnet) | diese Arbeit |
 | Weniger als 5 Vergleichsunternehmen | eigene FK-Quote statt Branchenmedian | diese Arbeit |
 | F&E-Historie kürzer als die Nutzungsdauer | fehlende Jahre zählen als 0, Hinweis | diese Arbeit (2.0.0) |
+| Branche im Profil fehlt oder ist nicht zugeordnet | Nutzungsdauer der F&E 5 Jahre (`RD_LIFE_YEARS`), Quelle im Rechenweg | diese Arbeit (2.1.0) |
 | Typ nicht „Mature“ oder „Financial“ | Standardparameter, Hinweis | WI Kap. 4 |
 
 **Abbruch** (`ValuationError`, WI Kap. 6.2.3: Berechnung aussetzen statt eine sinnlose Zahl ausgeben):
@@ -252,7 +263,7 @@ im FCFE-Pfad abgedeckt: Rückkäufe gehen über die Reinvestitionsquote als Fün
 ## 8 Abweichungen vom WI-Konzept
 
 Der Abgleich mit den Rechenbeispielen des WI-Projekts (`python -m app.domain.check_valuation`, README 5.1)
-rechnet mit den WI-Eingaben und **ohne** die Eingaben der Version 2.0.0. Er belegt, dass die Grundformeln dem
+rechnet mit den WI-Eingaben und **ohne** die Eingaben der Versionen 2.x. Er belegt, dass die Grundformeln dem
 WI-Konzept entsprechen. Alle folgenden Abweichungen betreffen die Daten und die Verfeinerungen.
 
 ### 8.1 Stichtagsprinzip (Versionen 1.0.0 bis 1.1.0)
@@ -287,7 +298,7 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | nur US-Unternehmen des S&P 500 |
 | Größenabhängige ICR-Tabelle | nicht nötig | nur Large Caps (so auch WI 9.5.4) |
 
-### 8.4 Über das WI-Konzept hinaus (Version 2.0.0)
+### 8.4 Über das WI-Konzept hinaus (Versionen 2.0.0 und 2.1.0)
 
 | Änderung | WI-Projekt | Umsetzung | Grund |
 |---|---|---|---|
@@ -404,7 +415,7 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Überrendite stabile Phase | begrenzt im Verhältnis zu den Kapitalkosten der stabilen Phase | operativer WACC + 5 %-Punkte | **WI-Vorgabe** (3.17); Umstellung in WI 9.5.6 geplant, noch offen |
 
 Diese Abweichungen sind keine Fehler, sondern bewusste Vereinfachungen eines automatisierten Modells, das ohne
-Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Die wirkungsvollsten
+Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Die wirkungsvollste
 Erweiterung wäre das Bottom-up-Beta (Daten vorhanden). Die branchenabhängige Nutzungsdauer der Forschung ist
 seit Version 2.1.0 umgesetzt.
 

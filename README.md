@@ -1,6 +1,6 @@
 # DCF-Bewertung nach Damodaran für Unternehmen des S&P 500
 
-Praxisprojekt · Technische Hochschule Köln · Philipp Eichner (Matr.-Nr. 11249269) · Betreuung: Prof. Johann Schaible · 7. Semester
+Praxisprojekt · Technische Hochschule Köln · Philipp Eichner · Betreuung: Prof. Johann Schaible · 7. Semester
 
 Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit einem
 Discounted-Cashflow-Modell nach Aswath Damodaran bewertet und daraus die Frage beantwortet: **Lohnt es sich,
@@ -1067,9 +1067,9 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsbericht
 | Vorgang | gemessene Dauer (Modell 1.3.0) |
 |---|---|
 | Import aller Rohdaten (einmalig) | ca. 7 min |
-| Einzelbewertung (inkl. Branchenmedian) | 0,9 s |
-| Einzelbewertung, Branchenmedian bereits berechnet | < 1 s |
-| Verlauf: alle Quartale eines Unternehmens (40 Stichtage, Knopf „Verlauf jetzt berechnen“) | ca. 35 s |
+| Einzelbewertung (inkl. Branchenmedian) | 0,98 s |
+| Einzelbewertung, Branchenmedian bereits berechnet | 0,78 s |
+| Verlauf: alle Quartale eines Unternehmens (40 Stichtage, Knopf „Verlauf jetzt berechnen“) | ca. 4,3 s |
 | Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ca. 2 s / < 1 s |
 | Systematischer Rückblick: 4.823 Bewertungen an 10 Stichtagen (Modell 2.3.0, [5.5](#55-systematischer-rückblick)) | ca. 1,6 min |  
 
@@ -1221,7 +1221,7 @@ aller S&P-500-Unternehmen von 2015 bis 2024 zeigt, dass ein nach Damodaran umges
 welche Aktie im folgenden Jahr besser abschneidet als der Markt: Die laut Modell günstigsten 20 % liefen nicht
 besser als die teuersten, die Rangkorrelation liegt im Mittel bei +0,01 ([5.5](#55-systematischer-rückblick)).
 Das ist kein Widerspruch zur Methode: Eine DCF-Bewertung schätzt den Wert eines Unternehmens aus
-seinen Cashflows, sie sagt aber nicht, wann sich der Kurs diesem Wert annähert (vgl. Damodaran 2025). Bei
+seinen Cashflows, sie sagt aber nicht, wann sich der Kurs diesem Wert annähert. Bei
 Apple stieg der faire Wert des Modells vom 16.10.2016 bis zum 16.10.2024 von 37,05 \$ auf 120,23 \$
 (× 3,2), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9; splitbereinigt). Das Modell stufte die Aktie 2016 als
 Kauf ein (+26 %) und lag damit über acht Jahre richtig; da der Kurs aber weit stärker stieg als der aus den

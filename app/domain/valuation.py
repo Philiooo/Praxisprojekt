@@ -9,6 +9,7 @@ Weiterentwicklung gegenüber dem WI-Projekt (Modell 2.0, nach Damodaran):
   (Modell 2.1, Tabelle in rd_life.py).
 - Der Steuersatz läuft vom effektiven auf den gesetzlichen Satz (marginal_tax_rate).
 - Die stabile Kapitalrendite wird am WACC der stabilen Phase begrenzt, nicht am heutigen WACC (Modell 2.2, WI 9.5.6).
+- Das Beta ist ein Bottom-up-Beta der Branche (Modell 2.3, domain/beta.py); hier geht es als fertige Eingabe ein.
 Fehlen diese Angaben in den Eingaben, rechnen value_fcff und value_fcfe exakt wie im WI-Projekt – so bleibt der
 Abgleich mit den WI-Tabellen (check_valuation.py) gültig.
 """
@@ -26,7 +27,7 @@ NORMALIZATION_YEARS = 5       # Basisjahr normalisieren: Durchschnitt über so v
 MIN_NORMALIZATION_YEARS = 3   # mit weniger Jahren wird nicht normalisiert (einzelnes Basisjahr wie im WI-Projekt)
 RD_LIFE_YEARS = 5             # Nutzungsdauer der F&E, wenn die Branche unbekannt ist (je Branche: rd_life.py)
 US_TAX_RATES = ((2018, 0.21), (1993, 0.35))   # gesetzlicher US-Körperschaftsteuersatz (Bund): (gültig ab Jahr, Satz)
-MODEL_VERSION = "2.2.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MODEL_VERSION = "2.3.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 
 
 class ValuationError(ValueError):

@@ -12,7 +12,7 @@ um, legt dabei besonderes Gewicht auf **stichtagsgenaue Daten** (eine Bewertung 
 Informationen, die an diesem Tag öffentlich bekannt waren) und ergänzt die im WI-Projekt für das Praxisprojekt
 **geplanten Verfeinerungen** nach Damodaran: normalisiertes Basisjahr, gesetzlicher Steuersatz und eine am
 WACC der stabilen Phase gemessene Überrendite, ergänzt um die Kapitalisierung von Forschung und Entwicklung
-([3.8](#38-verfeinerungen-des-modells)).
+und ein Bottom-up-Beta ([3.8](#38-verfeinerungen-des-modells)).
 
 ---
 
@@ -149,6 +149,21 @@ $$
 - **Beta $\beta$:** Maß dafür, wie stark eine Aktie mit dem Gesamtmarkt schwankt. Ein Beta von 1,24 bedeutet,
   dass die Aktie im Mittel um 1,24 % steigt oder fällt, wenn der Markt um 1 % steigt oder fällt.
 
+**Bottom-up-Beta.** Das Beta einer einzelnen Aktie ist aus wenigen Jahren Kursdaten nur ungenau zu schätzen.
+Damodaran verwendet deshalb den Durchschnitt vergleichbarer Unternehmen, denn deren Schätzfehler gleichen sich
+aus (vgl. Damodaran 2025). Weil Schulden das Risiko für die Aktionäre erhöhen, wird jedes Beta zuerst um die
+Verschuldung bereinigt und das Ergebnis danach mit der eigenen Verschuldung wieder belastet ($D/E$: Schulden
+zum Börsenwert des Eigenkapitals, $t$: Steuersatz):
+
+$$
+\beta_u = \frac{\beta}{1 + (1-t)\,D/E},
+\qquad
+\beta_{\text{bottom-up}} = \tilde\beta_u \cdot \big(1 + (1-t)\,D/E_{\text{eigen}}\big)
+$$
+
+$\tilde\beta_u$ ist der Median der bereinigten Betas der Vergleichsunternehmen. Bei Banken entfällt die
+Bereinigung, weil Schulden dort Teil des Geschäfts sind.
+
 **Synthetisches Rating.** Für die Fremdkapitalkosten wird das Verhältnis von EBIT zu Zinsaufwand
 (Zinsdeckungsgrad, ICR) einer Ratingklasse zugeordnet. Zu jeder Klasse veröffentlicht Damodaran (o. J. b) einen
 Risikoaufschlag (Default Spread) auf den risikolosen Zins.
@@ -232,8 +247,8 @@ $$
 $$
 
 Ein Beta von 1,24 mit einem Standardfehler von 0,14 bedeutet grob, dass der wahre Wert mit etwa 95 %
-Wahrscheinlichkeit zwischen 0,96 und 1,52 liegt. Diese Unsicherheit ist ein Grund für die
-Sensitivitätsanalyse in der Anwendung.
+Wahrscheinlichkeit zwischen 0,96 und 1,52 liegt. Diese Unsicherheit ist der Grund für das Bottom-up-Beta
+([3.4](#34-kapitalkosten-und-beta)) und für die Sensitivitätsanalyse in der Anwendung.
 
 **Bestimmtheitsmaß $R^2$.** Anteil der Schwankung der Aktienrendite, der durch den Markt erklärt wird
 (0 = gar nicht, 1 = vollständig).
@@ -309,7 +324,8 @@ des Terminal Value führte zu 1.2.0, die Untergrenze für das Dauerwachstum zu 1
 zeigte anschließend, dass ein einzelnes Basisjahr den fairen Wert stark springen lässt. Damit wurden die im
 WI-Projekt bereits geplanten Verfeinerungen vordringlich; ihre Umsetzung ist Modellversion 2.0.0 ([3.8](#38-verfeinerungen-des-modells)).
 Version 2.1.0 ersetzte die einheitliche Nutzungsdauer der Forschung durch Damodarans Werte je Branche, Version
-2.2.0 schloss mit der Begrenzung der Überrendite am WACC der stabilen Phase die letzte offene Verfeinerung ab.
+2.2.0 schloss mit der Begrenzung der Überrendite am WACC der stabilen Phase die letzte offene Verfeinerung ab,
+Version 2.3.0 ersetzte das Beta der einzelnen Aktie durch ein Bottom-up-Beta der Branche.
 
 ### 3.2 Stichtagsprinzip
 
@@ -324,7 +340,7 @@ bekannten Stand ersetzt.
 | Risikoloser Zins | DGS10 am oder vor dem Stichtag | täglich veröffentlicht |
 | Marktrisikoprämie | Wert des **Vorjahres** | Der Wert „Jahr X“ beschreibt den Stand 31.12.X und erscheint erst im Januar X+1 |
 | Bonitätstabelle | Fassung des Stichtagsjahres | wird zu Jahresbeginn veröffentlicht |
-| Beta | Regression über die 60 Monate **vor** dem Stichtag | Das Beta im FMP-Profil ist ein heutiger Wert |
+| Beta | Regressionen über die 60 Monate **vor** dem Stichtag, für das Unternehmen und alle Vergleichsunternehmen | Das Beta im FMP-Profil ist ein heutiger Wert |
 | Vergleichsunternehmen | Mitglieder des S&P 500 **am Stichtag** | vermeidet Survivorship-Bias im Branchenmedian |
 
 Beispiel Apple zum 16.10.2024: Der Bericht für das Quartal bis 28.09.2024 wurde am 01.11.2024 eingereicht und
@@ -336,14 +352,14 @@ bewertet jedes Unternehmen genau an den Tagen, an denen ein neuer Bericht einger
 
 ```mermaid
 flowchart TD
-    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden<br/>Quartale (bis zu 15 Jahre), Bilanz, Kurs, Zins, ERP, Kurse für Beta"]
+    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden<br/>Quartale (bis zu 15 Jahre), Bilanz, Kurs, Zins, ERP,<br/>Kurse der Vergleichsunternehmen für das Beta"]
     B --> C{"Sektor = Finanzen?"}
     C -- nein --> D["FCFF-Pfad"]
     C -- ja --> E["FCFE-Pfad"]
     D --> D1["Basisjahr: EBIT nach Steuern, Reinvestition,<br/>Kapitalrendite, FCFF – mit kapitalisierter F&E"]
-    D1 --> D2["Kapitalkosten: CAPM, synthetisches Rating, WACC"]
+    D1 --> D2["Kapitalkosten: Bottom-up-Beta, CAPM,<br/>synthetisches Rating, WACC"]
     E --> E1["Basisjahr: Jahresüberschuss, Ausschüttung,<br/>Eigenkapitalrendite, FCFE"]
-    E1 --> E2["Eigenkapitalkosten: CAPM"]
+    E1 --> E2["Eigenkapitalkosten: Bottom-up-Beta, CAPM"]
     D2 --> F["Normalisierung über 5 Jahre,<br/>Startwachstum und stabile Phase (Dauerwachstum ≥ 0 %)"]
     E2 --> F
     F --> G["10 Jahre Projektion<br/>lineare Konvergenz"]
@@ -380,7 +396,7 @@ Die Rechenschritte des FCFF-Pfads (Formelnummern aus dem WI-Projekt; *kursiv*: V
 ### 3.4 Kapitalkosten und Beta
 
 **Beta.** Im WI-Projekt stammte das Beta aus dem FMP-Profil. Dieser Wert ist jedoch der heutige und wäre an
-einem historischen Stichtag unbekannt gewesen. Die Anwendung schätzt das Beta deshalb für jeden Stichtag neu:
+einem historischen Stichtag unbekannt gewesen. Die Anwendung schätzt Betas deshalb für jeden Stichtag neu:
 
 1. Schlusskurs am letzten Handelstag jedes Monats, für die Aktie und für den S&P 500 (^GSPC).
 2. Monatsrenditen, nur wenn auch der Vormonat vorliegt (keine Rendite über Datenlücken hinweg).
@@ -391,6 +407,21 @@ einem historischen Stichtag unbekannt gewesen. Die Anwendung schätzt das Beta d
 Liegen weniger als 36 Monate vor (junge Börsennotierung), weicht die Anwendung auf das Profil-Beta aus und
 kennzeichnet dies im Rechenweg ausdrücklich. Beide Kursreihen sind Kursreihen ohne Dividenden, damit
 Aktien- und Marktrendite gleich gemessen werden.
+
+**Bottom-up-Beta** (seit 2.3.0, [2.1](#21-finanzwirtschaftliche-grundlagen)). Verwendet wird nicht das Beta
+der eigenen Aktie, sondern das der Vergleichsgruppe:
+
+5. Vergleichsgruppe sind die Mitglieder des S&P 500 am Stichtag aus derselben Branche (FMP-Profil); liefern
+   dort weniger als fünf Unternehmen ein Beta, derselbe Sektor. Apple ist in „Consumer Electronics“ allein,
+   für Apple gilt deshalb der Sektor Technology.
+6. Für jedes Vergleichsunternehmen die Regression nach Schritt 1–4, bereinigt um seine Verschuldung am Stichtag
+   (Schulden zum Börsenwert, gesetzlicher Steuersatz). Davon der **Median**, damit einzelne Ausreißer nicht
+   zählen.
+7. Mit der eigenen Verschuldung zurückgerechnet. Bei Banken entfällt die Bereinigung; dort gilt der Median der
+   Betas direkt.
+
+Das Beta der eigenen Aktie steht im Rechenweg weiter zum Vergleich. Liefert auch der Sektor weniger als fünf
+Betas, gilt das eigene. Ein manuell vorgegebenes Beta hat Vorrang.
 
 **Fremdkapitalkosten.** $(r_f + \text{Default Spread}) \cdot (1-t)$ mit dem gesetzlichen Steuersatz $t$, denn
 Zinsen mindern die Steuer zum Grenzsteuersatz. Weist ein Unternehmen keinen Zinsaufwand aus, 
@@ -531,11 +562,12 @@ nicht nötig:
 | Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | das Modell bewertet S&P-500-Unternehmen; alle berichten in US-Dollar |
 | Größenabhängige ICR-Tabelle | nicht nötig | S&P-500-Unternehmen sind Large Caps; die Large-Cap-Tabelle ist sachgerecht (so auch WI 9.5.4) |
 
-Darüber hinaus wurden drei Punkte geändert, die das WI-Projekt nicht als Verfeinerung vorsieht:
+Darüber hinaus wurden vier Punkte geändert, die das WI-Projekt nicht als Verfeinerung vorsieht:
 
 | Änderung | WI-Projekt | Modell 2.x | Begründung |
 |---|---|---|---|
 | Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4: Nutzungsdauer je Branche nicht automatisch ableitbar) | als Investition behandelt, Nutzungsdauer je Branche 2–10 Jahre nach Damodarans Tabelle (seit 2.1.0; in 2.0.0 einheitlich fünf Jahre) | Ohne sie unterschätzt die Normalisierung das Wachstum forschungsintensiver Unternehmen; bei Apple ergäbe sie ein Wachstum von null ([5.2](#52-fallbeispiel-apple-zum-16102024)) |
+| Beta | FMP-Profil (heutiger Wert); seit 1.1.0 Regression der eigenen Aktie | Bottom-up: Median der um die Verschuldung bereinigten Betas der Branche, mit eigener Verschuldung zurückgerechnet (2.3.0) | Damodarans bevorzugtes Vorgehen: Das Beta einer einzelnen Aktie hat einen Standardfehler von 0,1 bis 0,2 ([3.4](#34-kapitalkosten-und-beta)) |
 | Stichtagsregel | – (das WI-Projekt bewertet nur einen Stichtag) | Einreichungsdatum des Berichts statt 45 Tage | exakt statt pauschal ([3.2](#32-stichtagsprinzip)) |
 | Rückblick | – | Kursänderung abzüglich S&P 500 | In guten Börsenjahren steigt fast jede Aktie; aussagekräftig ist nur der Vergleich mit dem Markt |
 
@@ -543,7 +575,7 @@ Darüber hinaus wurden drei Punkte geändert, die das WI-Projekt nicht als Verfe
 Branchennamen stammen aus Value Line, die Zuordnung der 141 FMP-Branchen ist eine eigene Entscheidung
 (vollständig in [docs/methodik.md](docs/methodik.md), Abschnitt 12), ohne Branche im Profil gelten fünf Jahre.
 Normalisierung über fünf Jahre (Damodaran: fünf bis zehn); Körperschaftsteuersatz des Bundes ohne Steuern der
-Bundesstaaten.
+Bundesstaaten; Vergleichsgruppe des Betas nach FMP-Branche bzw. Sektor, mindestens fünf Unternehmen.
 
 **Der WI-Rechenweg bleibt erhalten.** Die neuen Angaben sind optionale Eingaben der Rechenfunktionen. Fehlen
 sie, rechnet das Modell exakt wie im WI-Projekt. Der Abgleich mit den WI-Tabellen ([5.1](#51-validierung-gegen-das-wi-projekt))
@@ -618,7 +650,7 @@ dcf/
     │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation, Normalisierung, F&E, Steuersatz
     │   ├── rd_life.py        Nutzungsdauer der F&E je Branche (Damodaran, R&DConv.xls)
     │   ├── scorecard.py      Investment-Check: Ampelgrenzen und Gesamturteil
-    │   ├── beta.py           Beta-Regression
+    │   ├── beta.py           Beta-Regression, Bottom-up-Beta (bereinigen, zurückrechnen, Median)
     │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
     │   ├── index_membership.py   S&P-500-Mitglieder an einem Tag
     │   ├── check_valuation.py    Abgleich mit den Tabellen des WI-Projekts
@@ -652,7 +684,7 @@ dcf/
     └── tests/
         ├── test_model.py     automatische Tests des Modells (18)
         ├── test_scorecard.py automatische Tests des Investment-Checks (5)
-        └── test_damodaran.py automatische Tests der Verfeinerungen (17)
+        └── test_damodaran.py automatische Tests der Verfeinerungen (20)
 ```
 
 ### 4.3 Datenfluss
@@ -775,7 +807,10 @@ Ergebnis vor Steuern, negatives investiertes Kapital, Kapitalkosten ≤ Dauerwac
 (`rate_valuation`, `rate_growth`, …) und das Gesamturteil (`verdict`). Alle Grenzen stehen als Konstanten am
 Dateianfang, damit sie sich begründen und ändern lassen ([3.7](#37-investment-check)).
 
-**`domain/beta.py`** bildet Monatsschlusskurse, Monatsrenditen und die Regression ([3.4](#34-kapitalkosten-und-beta)).
+**`domain/beta.py`** bildet Monatsschlusskurse, Monatsrenditen und die Regression, dazu die Bausteine des
+Bottom-up-Betas: `unlever`, `relever` und `peer_median` ([3.4](#34-kapitalkosten-und-beta)). `pipeline/inputs.py`
+sucht die Vergleichsgruppe (`bottom_up_beta`); die Monatsrenditen jedes Unternehmens werden dabei nur einmal
+geladen und für alle Stichtage verwendet, wobei nur Monate vor dem Stichtag in die Regression eingehen.
 
 **`domain/fiscal_year.py`** fasst Quartale zu Geschäftsjahren zusammen: Stromgrößen werden summiert,
 Bestandsgrößen zum letzten Quartal gelesen. Felder wie Aktienanzahl oder Ergebnis je Aktie werden nicht
@@ -831,7 +866,7 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 40 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 17 in
+**Automatische Tests** (`pytest`, 43 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
 `test_damodaran.py`, alle unter `app/tests/`):
 
 | Bereich | Geprüft wird |
@@ -851,6 +886,7 @@ dem dort dokumentierten Wert verglichen.
 | Forschung und Entwicklung | Forschungsvermögen und Abschreibung; der FCFF bleibt gleich; Kapital und Reinvestition steigen; Damodarans Rechenbeispiel (10 Jahre: 23.686,60 / 4.105,20) exakt nachgerechnet |
 | Nutzungsdauer je Branche | Apple 5, Biotech 10, Software 3, Banken 2 Jahre; Grobgruppe und Standardwert; jede zugeordnete Branche steht in Damodarans Tabelle |
 | Stabile Phase | Überrendite am WACC der stabilen Phase begrenzt; ohne den Schalter bleibt die WI-Rechnung unverändert |
+| Bottom-up-Beta | Bereinigen und Zurückrechnen um die Verschuldung; Median erst ab fünf Werten, Ausreißer ohne Wirkung; Renditen ab dem Stichtag ändern das Beta nicht |
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
@@ -871,7 +907,7 @@ Die Tests benötigen keine Datenbank und laufen in wenigen Sekunden.
 Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
 Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
 verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet. Der
-Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.2.0
+Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.3.0
 unverändert durch.
 
 
@@ -900,12 +936,16 @@ Stichtagsprinzip zurück:
 | Normalisierung + F&E | 3,98 % | 8,5 % | 47,0 % | 123,25 \$ |
 | **Modell 2.0.0 (alle drei)** | **3,98 %** | **8,5 %** | **47,0 %** | **117,93 \$** |
 | **Modell 2.2.0 (+ Überrendite am WACC der stabilen Phase)** | **3,98 %** | **8,5 %** | **47,0 %** | **114,64 \$** |
+| **Modell 2.3.0 (+ Bottom-up-Beta)** | **3,98 %** | **8,5 %** | **47,0 %** | **120,23 \$** |
 
 Version 2.1.0 (Nutzungsdauer je Branche) ändert bei Apple nichts: „Consumer Electronics“ ist Damodarans
 „Electronics“ zugeordnet, also fünf Jahre wie zuvor. Version 2.2.0 senkt die stabile Kapitalrendite und damit
 den Terminal Value; der faire Wert sinkt um 2,8 %. Startwachstum, Reinvestitionsquote und Kapitalrendite des
 Basisjahres bleiben gleich, weil sich nur die stabile Phase ändert. JPMorgan bleibt bei 302,34 \$, denn im
-FCFE-Pfad galt diese Begrenzung schon vorher.
+FCFE-Pfad galt diese Begrenzung schon vorher. Version 2.3.0 ersetzt Apples eigenes Beta (1,24) durch das
+Bottom-up-Beta des Sektors Technology; der WACC sinkt von 9,6 % auf 8,9 %, der faire Wert steigt um 4,9 %.
+Das Bottom-up-Beta wirkt nicht immer in dieselbe Richtung: Zum 16.10.2016 lag Apples eigenes Beta unter dem der
+Branche, dort steigt der WACC (8,4 % → 8,8 %) und der faire Wert sinkt (38,05 \$ → 37,05 \$).
 
 Die Tabelle zeigt, warum Normalisierung und F&E zusammengehören: Apple investiert kaum in Sachanlagen, über fünf
 Jahre summiert sich die klassische Netto-Reinvestition auf etwa null. Normalisierung allein ergäbe deshalb kein
@@ -914,14 +954,14 @@ Wachstum und nur 76,40 \$. Apples eigentliche Investition ist die Forschung (30,
 plausibles Wachstum von 3,98 %. Zugleich sinkt die Kapitalrendite von 72 % auf 47 %, weil 72,6 Mrd. \$
 Forschungsvermögen zum investierten Kapital zählen.
 
-| | Modell 2.2.0 |
+| | Modell 2.3.0 |
 |---|---|
-| Fairer Wert | 114,64 \$ |
+| Fairer Wert | 120,23 \$ |
 | Kurs am 16.10.2024 | 231,78 \$ |
-| Abweichung | −50,5 % |
+| Abweichung | −48,1 % |
 | Indikation | Nicht kaufen – deutlich überbewertet |
 
-Dass der Endwert nahe am WI-Rechenweg liegt (114,64 \$ gegenüber 117,31 \$), ist für diesen Stichtag
+Dass der Endwert nahe am WI-Rechenweg liegt (120,23 \$ gegenüber 117,31 \$), ist für diesen Stichtag
 Zufall: Die Effekte heben sich hier weitgehend auf. Der Unterschied zeigt sich im **Verlauf**. Verglichen werden
 die Quartalsbewertungen von Anfang 2016 bis Ende 2024 (je 36 Stichtage, gemessen mit Modell 2.0.0):
 
@@ -937,8 +977,9 @@ Basisjahr: bei Apple der Jahreswechsel 2023/24 (Marktrisikoprämie 5,94 % → 4,
 letzten vier Quartale 29 → 41 → 48 Mrd. \$). Der Einbruch von JPMorgan im Corona-Quartal (14.08.2020: 47 \$ bei
 einem Kurs von 102 \$) tritt nicht mehr auf (03.08.2020: 142 \$ bei einem Kurs von 96 \$).
 
-Für JPMorgan zum 16.10.2024 ergibt sich 302,34 \$ (WI-Rechenweg mit Stichtagsdaten: 317,84 \$) bei einem Kurs von
-223,64 \$, also +35,2 % (Kaufen).
+Für JPMorgan zum 16.10.2024 ergibt sich 305,87 \$ (WI-Rechenweg mit Stichtagsdaten: 317,84 \$) bei einem Kurs von
+223,64 \$, also +36,8 % (Kaufen). Mit dem Bottom-up-Beta der Banken sinken die Eigenkapitalkosten von 9,1 % auf
+8,9 % (Modell 2.2.0: 302,34 \$).
 
 Das wichtigste fachliche Ergebnis der Umsetzung bleibt: Ein DCF-Ergebnis hängt stark von scheinbar kleinen
 Fragen der Datenabgrenzung und der Messung von Reinvestition ab.
@@ -1053,15 +1094,17 @@ Maßnahmen für kurze Antwortzeiten:
   2018) werden nicht berücksichtigt; das betrifft den Branchenvergleich und die Nutzungsdauer der Forschung.
 - **Lineare Konvergenz** ohne Konjunkturzyklen, Produktwechsel oder Krisen.
 - **Unternehmenstypen** werden erkannt, aber mit Standardparametern bewertet.
-- **Beta-Schätzung** mit einem Standardfehler von typischerweise 0,1 bis 0,2; der Kursindex enthält keine
-  Dividenden.
+- **Bottom-up-Beta mit grober Vergleichsgruppe.** Die Gruppe folgt der FMP-Branche bzw. dem Sektor aus dem
+  heutigen Profil. Ist die Branche zu klein, mischt der Sektor sehr unterschiedliche Geschäfte (Apple mit
+  Halbleiter- und Softwareherstellern). Damodaran gewichtet bei Mischkonzernen zusätzlich nach
+  Geschäftsbereichen und bereinigt auch um die Kasse; beides fehlt. Kursreihen ohne Dividenden.
 - **Ampelgrenzen des Investment-Checks sind Annahmen.** Die Grenzen (z. B. 2 %-Punkte Abstand zu den
   Kapitalkosten, 125 % Ausschüttung) sind begründet, aber nicht empirisch kalibriert. Das Gesamturteil
   verdichtet sechs Kriterien zu einem Satz und ersetzt keine eigene Prüfung.
 - **Rückblick ist kein Test.** Er vergleicht inzwischen mit dem S&P 500, bleibt aber die Betrachtung eines
   einzelnen Unternehmens mit überlappenden Zeiträumen und ohne Risikobereinigung. Bei Apple lag die Richtung
   des Modells nur an 14 von 36 Stichtagen richtig (die Aktie schlug den Markt an 27 von 36), bei JPMorgan an
-  24 von 36. Daraus folgt weder, dass das Modell falsch rechnet, noch, dass es Kursbewegungen vorhersagen
+  24 von 36 (gemessen mit Modell 2.0.0). Daraus folgt weder, dass das Modell falsch rechnet, noch, dass es Kursbewegungen vorhersagen
   kann: Bei 36 überlappenden Jahresfenstern eines einzelnen Unternehmens sind die Beobachtungen nicht
   unabhängig, und ein Ergebnis wie 14 von 36 kann ebenso Zufall sein wie 24 von 36. Ob das Modell 2.x
   treffsicherer ist als der WI-Rechenweg, ist damit **nicht belegt**; belegt ist nur, dass es stabiler ist.
@@ -1090,10 +1133,10 @@ Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der Rückblick zeigt, da
 korrekt umgesetztes Modell nicht zuverlässig anzeigt, welche Aktie im folgenden Jahr besser abschneidet als
 der Markt. Das ist kein Widerspruch zur Methode: Eine DCF-Bewertung schätzt den Wert eines Unternehmens aus
 seinen Cashflows, sie sagt aber nicht, wann sich der Kurs diesem Wert annähert (vgl. Damodaran 2025). Bei
-Apple stieg der faire Wert des Modells vom 16.10.2016 bis zum 16.10.2024 von 38,05 \$ auf 114,64 \$
-(× 3,0), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9; splitbereinigt). Das Modell stufte die Aktie 2016 als
-Kauf ein (+29 %) und lag damit über acht Jahre richtig; da der Kurs aber weit stärker stieg als der aus den
-Cashflows abgeleitete Wert, gilt sie seit einigen Jahren als überbewertet (2024: −51 %), und der Rückblick
+Apple stieg der faire Wert des Modells vom 16.10.2016 bis zum 16.10.2024 von 37,05 \$ auf 120,23 \$
+(× 3,2), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9; splitbereinigt). Das Modell stufte die Aktie 2016 als
+Kauf ein (+26 %) und lag damit über acht Jahre richtig; da der Kurs aber weit stärker stieg als der aus den
+Cashflows abgeleitete Wert, gilt sie seit einigen Jahren als überbewertet (2024: −48 %), und der Rückblick
 über jeweils ein Jahr zählt das als Fehler. Ob die Markteinschätzung oder das Modell langfristig recht
 behält, lässt sich mit einem Zeitraum von einem Jahr und zwei Unternehmen nicht entscheiden. Das Ergebnis
 ist deshalb als Befund zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal. Eine
@@ -1102,8 +1145,6 @@ Zeiträume und längere Haltedauern erfordern; die Daten dafür liegen vor.
 
 Mögliche Erweiterungen:
 
-- **Bottom-up-Beta.** Damodaran hält Regressions-Betas einzelner Aktien für zu ungenau und verwendet den
-  Durchschnitt der Branche, bereinigt um die Verschuldung. Kurse, Index und Indexmitglieder dafür liegen vor.
 - **Weitere Anpassungen nach Damodaran** (Leasing, Marketingaufwand).
 - **Systematischer Rückblick über alle Unternehmen.** Treffsicherheit des Modells über alle S&P-500-Mitglieder,
   mit marktbereinigten Renditen, nicht überlappenden Zeiträumen und Haltedauern von einem bis fünf Jahren,

@@ -13,8 +13,11 @@ Stichtagsregeln (bewusste Entscheidungen, in der Doku begründen):
 - Risikofreier Zins: DGS10 am Stichtag bzw. letzter Wert davor.
 - ERP: Damodaran-Wert des Vorjahres (Stand 31.12., erst danach veröffentlicht).
 - ICR-Tabelle: Fassung des Stichtagsjahres (Damodaran veröffentlicht sie im Januar).
-- Beta: Regression der 60 Monatsrenditen vor dem Stichtag gegen den S&P 500; bei zu wenigen Kursen das
-  Profil-Beta (aktueller Wert), oder manuell vorgegeben.
+- Beta (seit Modell 2.3): Bottom-up nach Damodaran – Median der Betas der S&P-500-Mitglieder derselben Branche
+  am Stichtag (bei weniger als 5 Werten: desselben Sektors), außer bei Banken um die Verschuldung bereinigt und
+  mit der eigenen Verschuldung zurückgerechnet. Jedes Beta ist eine Regression der 60 Monatsrenditen vor dem
+  Stichtag gegen den S&P 500. Zu wenige Vergleichsunternehmen: eigenes Regressions-Beta, bei zu wenigen Kursen
+  das Profil-Beta (aktueller Wert). Oder manuell vorgegeben.
 - FK-Quote der stabilen Phase: Median der FK-Quoten aller S&P-500-Mitglieder desselben Sektors am Stichtag;
   bei weniger als 5 Vergleichsunternehmen die eigene FK-Quote (WI Kap. 3.4).
 - Pfad: Finanzunternehmen (Sektor laut Profil) -> FCFE, alle anderen -> FCFF (WI Kap. 4).
@@ -29,7 +32,8 @@ from pymongo.database import Database
 from app.db.repository import (get_all_quarters, get_company, get_daily_value, get_index_changes,
                                get_last_quarters, get_price_on_or_before, get_prices, get_tickers_in_sector,
                                get_yearly_value)
-from app.domain.beta import BETA_MONTHS, estimate_beta
+from app.domain.beta import (BETA_MONTHS, beta_from_returns, estimate_beta, month_end_closes, monthly_returns,
+                             peer_median, relever, unlever)
 from app.domain.fiscal_year import FiscalYear, IncompleteYear, combine_quarters
 from app.domain.index_membership import members_at
 from app.domain.rd_life import RD_LIFE_MAX, rd_life
@@ -57,6 +61,7 @@ class CollectedInputs:
     rating_table: list[RatingClass] | None = None   # nur FCFF braucht die ICR-Tabelle
     sources: dict = field(default_factory=dict)     # woher kommt welcher Wert
     notes: list[str] = field(default_factory=list)
+    beta_detail: dict = field(default_factory=dict)  # Bottom-up-Beta: eigenes Beta, Median, Gruppe (für den Rechenweg)
 
 
 def value(year: FiscalYear | dict, name: str, required: bool = True) -> float:
@@ -274,9 +279,105 @@ def sector_median_debt_ratio(db: Database, sector: str | None, day: datetime) ->
     if (sector, day) not in _median_cache:
         members = members_at(get_index_changes(db), day)
         peers = [t for t in get_tickers_in_sector(db, sector) if t in members]
-        ratios = [r for t in peers if (r := market_debt_ratio(db, t, day)) is not None]
+        ratios = [r for t in peers if (r := cached_debt_ratio(db, t, day)) is not None]
         _median_cache[(sector, day)] = (statistics.median(ratios), len(ratios)) if ratios else (None, 0)
     return _median_cache[(sector, day)]
+
+
+_debt_ratio_cache: dict[tuple[str, datetime], float | None] = {}
+
+
+def cached_debt_ratio(db: Database, ticker: str, day: datetime) -> float | None:
+    """market_debt_ratio mit Zwischenspeicher: FK-Quote und Bottom-up-Beta brauchen dieselben Werte."""
+    if (ticker, day) not in _debt_ratio_cache:
+        _debt_ratio_cache[(ticker, day)] = market_debt_ratio(db, ticker, day)
+    return _debt_ratio_cache[(ticker, day)]
+
+
+# --------------------------------------------------------------------------- Bottom-up-Beta (Modell 2.3)
+
+_returns_cache: dict[str, dict[int, float]] = {}
+_industry_cache: dict[str, str | None] = {}
+_peer_beta_cache: dict[tuple[str, datetime, bool], tuple[float | None, int]] = {}
+
+
+def all_monthly_returns(db: Database, ticker: str, day: datetime) -> dict[int, float]:
+    """Monatsrenditen der gesamten Kurshistorie eines Tickers, je Ticker nur einmal geladen (der Verlauf braucht
+    dieselben Kurse für 40 Stichtage). Kein Look-ahead: beta_from_returns verwendet nur Monate vor dem Stichtag."""
+    if ticker not in _returns_cache:
+        start, end = datetime(1900, 1, 1, tzinfo=day.tzinfo), datetime(2100, 1, 1, tzinfo=day.tzinfo)
+        _returns_cache[ticker] = monthly_returns(month_end_closes(get_prices(db, ticker, start, end), end))
+    return _returns_cache[ticker]
+
+
+def industry_of(db: Database, ticker: str) -> str | None:
+    if ticker not in _industry_cache:
+        _industry_cache[ticker] = (get_company(db, ticker) or {}).get("industry")
+    return _industry_cache[ticker]
+
+
+def peer_betas(db: Database, tickers: list[str], day: datetime, financial: bool) -> list[float]:
+    """Regressions-Beta je Vergleichsunternehmen; außer bei Banken um die Verschuldung bereinigt
+    (Schulden ÷ Börsenwert am Stichtag, gesetzlicher Steuersatz). Unternehmen ohne Beta oder FK-Quote fallen weg."""
+    market, tax = all_monthly_returns(db, MARKET_INDEX, day), marginal_tax_rate(day.year)
+    betas = []
+    for t in tickers:
+        estimate = beta_from_returns(all_monthly_returns(db, t, day), market, day)
+        if estimate is None:
+            continue
+        if financial:
+            betas.append(estimate.beta)
+            continue
+        ratio = cached_debt_ratio(db, t, day)
+        if ratio is not None and ratio < 1:
+            betas.append(unlever(estimate.beta, ratio / (1 - ratio), tax))
+    return betas
+
+
+def bottom_up_beta(db: Database, company: dict, day: datetime, financial: bool) -> tuple[float, int, str] | None:
+    """Median der (außer bei Banken unverschuldeten) Betas der S&P-500-Mitglieder am Stichtag: zuerst derselben
+    Branche, bei weniger als 5 Werten desselben Sektors. Rückgabe: (Median, Anzahl, Gruppe) oder None.
+    Je Gruppe und Stichtag nur einmal gerechnet; gilt bis zum Neustart des Programms."""
+    sector, industry = company.get("sector"), company.get("industry")
+    if not sector:
+        return None
+    members = members_at(get_index_changes(db), day)
+    sector_peers = [t for t in get_tickers_in_sector(db, sector) if t in members]
+    groups = [(f"Sektor {sector}", sector_peers)]
+    if industry:
+        groups.insert(0, (f"Branche „{industry}“", [t for t in sector_peers if industry_of(db, t) == industry]))
+    for label, tickers in groups:
+        key = (label, day, financial)
+        if key not in _peer_beta_cache:
+            betas = peer_betas(db, tickers, day, financial)
+            _peer_beta_cache[key] = (peer_median(betas), len(betas))
+        median, count = _peer_beta_cache[key]
+        if median is not None:
+            return median, count, label
+    return None
+
+
+def apply_bottom_up(db: Database, company: dict, day: datetime, m: dict, financial: bool,
+                    debt_to_equity: float = 0.0) -> tuple[dict, list[str]]:
+    """Ersetzt das eigene Beta in m durch das Bottom-up-Beta (Damodaran). Das eigene Beta bleibt im Rechenweg
+    zum Vergleich stehen. Rückgabe: (Angaben für den Rechenweg, Hinweise)."""
+    result = bottom_up_beta(db, company, day, financial)
+    if result is None:
+        return {}, ["Zu wenige Vergleichsunternehmen mit Beta – eigenes Beta statt Bottom-up-Beta"]
+    median, count, group = result
+    detail = {"own": m["beta"], "own_source": m["sources"]["beta"], "peer_median": median, "peers": count,
+              "group": group, "financial": financial}
+    if financial:                                    # Banken: Schulden gehören zum Geschäft, keine Bereinigung
+        m["beta"] = median
+        m["sources"]["beta"] = f"Bottom-up: Median der Betas, {group} (n = {count})"
+    else:
+        tax = marginal_tax_rate(day.year)
+        m["beta"] = relever(median, debt_to_equity, tax)
+        detail.update(debt_to_equity=debt_to_equity, tax_rate=tax)
+        m["sources"]["beta"] = (f"Bottom-up: Median der unverschuldeten Betas, {group} (n = {count}), "
+                                f"mit eigener Verschuldung")
+    m["sources"]["beta_own"] = f"{detail['own']:.3f} – {detail['own_source']}"
+    return detail, []
 
 
 # --------------------------------------------------------------------------- FCFF und FCFE
@@ -307,6 +408,11 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
     shares = value(s["last_income_quarter"], "weightedAverageShsOutDil")
     market_cap = m["share_price"] * shares
     debt = value(s["balance"], "totalDebt")
+    beta_detail = {}
+    if beta is None:                                  # nicht manuell vorgegeben: Bottom-up-Beta (Modell 2.3)
+        beta_detail, beta_notes = apply_bottom_up(db, company, day, m, financial=False,
+                                                  debt_to_equity=debt / market_cap if market_cap > 0 else 0.0)
+        notes += beta_notes
     if debt_ratio_stable is not None:
         debt_ratio_source = "manuell vorgegeben"
     else:
@@ -371,7 +477,7 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
                "rd": f"F&E-Aufwand aus {len(rd)} Jahren, Nutzungsdauer {life} Jahre",
                "rd_life": s["rd_life_source"],
                "normalization": normalization_source(past_years)}
-    return CollectedInputs("FCFF", inputs, table, sources, notes)
+    return CollectedInputs("FCFF", inputs, table, sources, notes, beta_detail)
 
 
 def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
@@ -382,6 +488,10 @@ def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
     past_years = fcfe_past_years(s)
     notes = ([f"Nur {len(past_years)} Jahr(e) Daten – Basisjahr nicht normalisiert"]
              if len(past_years) < MIN_NORMALIZATION_YEARS else [])
+    beta_detail = {}
+    if beta is None:                                  # nicht manuell vorgegeben: Bottom-up-Beta (Modell 2.3)
+        beta_detail, beta_notes = apply_bottom_up(db, company, day, m, financial=True)
+        notes += beta_notes
     inputs = FcfeInputs(
         ticker=ticker,
         sector=company.get("sector"),
@@ -400,7 +510,7 @@ def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
     sources = {"base_period": f"{s['income'].period_start:%m/%Y}–{s['income'].period_end:%m/%Y}",
                **m["sources"], "known": known_source(s["last_income_quarter"]),
                "normalization": normalization_source(past_years)}
-    return CollectedInputs("FCFE", inputs, None, sources, notes)
+    return CollectedInputs("FCFE", inputs, None, sources, notes, beta_detail)
 
 
 # --------------------------------------------------------------------------- Einstieg

@@ -1,11 +1,13 @@
-"""Tests der Weiterentwicklung nach Damodaran (Modell 2.0/2.1): normalisiertes Basisjahr, kapitalisierte Forschung
-und Entwicklung (Nutzungsdauer je Branche), gesetzlicher Steuersatz, marktbereinigter Rückblick."""
+"""Tests der Weiterentwicklung nach Damodaran (Modell 2.x): normalisiertes Basisjahr, kapitalisierte Forschung
+und Entwicklung (Nutzungsdauer je Branche), gesetzlicher Steuersatz, stabile Phase, Bottom-up-Beta,
+marktbereinigter Rückblick."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.domain.beta import beta_from_returns, peer_median, relever, unlever
 from app.domain.check_valuation import APPLE, ICR_2024, JPM
 from app.domain.rd_life import DAMODARAN_RD_GROUPS, DAMODARAN_RD_LIFE, FMP_TO_DAMODARAN, RD_LIFE_MAX, rd_life
 from app.domain.valuation import (PastYear, free_cash_flow_to_firm, marginal_tax_rate, normalized_base,
@@ -147,6 +149,34 @@ def test_stable_return_is_capped_at_the_stable_wacc():
     assert new["reinvestment_rate_stable"] > wi["reinvestment_rate_stable"]              # niedrigere Rendite
     assert value_fcff(replace(APPLE, roc_cap_on_stable_wacc=True), ICR_2024).intrinsic_value < \
         value_fcff(APPLE, ICR_2024).intrinsic_value
+
+
+# --------------------------------------------------------------------------- Bottom-up-Beta
+
+
+def test_unlever_and_relever():
+    """Beta 1,2 bei Schulden = 25 % des Eigenkapitals und 20 % Steuern -> unverschuldet 1,0; zurück wieder 1,2."""
+    assert unlever(1.2, 0.25, 0.20) == pytest.approx(1.0)
+    assert relever(1.0, 0.25, 0.20) == pytest.approx(1.2)
+    assert relever(0.9, 0.0, 0.21) == pytest.approx(0.9)         # ohne Schulden: unverschuldet = verschuldet
+
+
+def test_peer_median_needs_five_peers_and_ignores_outliers():
+    assert peer_median([1.0, 1.1, 0.9, 1.2]) is None                # weniger als 5 Vergleichsunternehmen
+    assert peer_median([0.8, 0.9, 1.0, 1.1, 5.0]) == pytest.approx(1.0)          # Ausreißer 5,0 ohne Wirkung
+    assert peer_median([0.8, 0.9, 1.0, 1.1, 1.2, 1.3]) == pytest.approx(1.05)    # gerade Anzahl: Mitte
+
+
+def test_beta_from_returns_uses_only_months_before_the_valuation_date():
+    """Die Renditen stammen aus der ganzen Kurshistorie; Monate ab dem Stichtag dürfen das Beta nicht ändern."""
+    day = datetime(2024, 10, 16, tzinfo=UTC)
+    current = 2024 * 12 + 10
+    market = {current - 80 + i: 0.04 * ((-1) ** i) + 0.001 * i for i in range(80)}
+    stock = {m: 1.5 * r for m, r in market.items()}
+    later = {current + i: 0.05 * ((-1) ** i) for i in range(12)}            # Zukunft: Aktie läuft gegen den Markt
+    estimate = beta_from_returns({**stock, **{m: -r for m, r in later.items()}}, {**market, **later}, day)
+    assert estimate.beta == pytest.approx(1.5)
+    assert estimate.months == 60
 
 
 # --------------------------------------------------------------------------- Steuersatz

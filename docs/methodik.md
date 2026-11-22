@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.2.0**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.3.0**.
 
 ## Inhalt
 
@@ -83,6 +83,7 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 |---|---|---|
 | `BETA_MONTHS` | 60 | Monatsrenditen in der Regression (Damodaran: zwei bis fünf Jahre) |
 | `BETA_MIN_MONTHS` | 36 | weniger Monate → keine Regression, Beta aus dem FMP-Profil |
+| `BOTTOM_UP_MIN_PEERS` | 5 | Mindestzahl Vergleichsunternehmen mit Beta: erst Branche, dann Sektor, sonst eigenes Beta |
 
 ### Investment-Check (`app/domain/scorecard.py`, `app/pipeline/check.py`)
 
@@ -112,8 +113,8 @@ ersetzt.
 | Risikoloser Zins | DGS10 am oder vor dem Stichtag | `load_market` |
 | Marktrisikoprämie | Wert des **Vorjahres** (Wert „Jahr X“ = Stand 31.12.X, erscheint im Januar X+1) | `load_market` |
 | Bonitätstabelle (ICR) | Fassung des Stichtagsjahres | `collect_fcff_inputs` |
-| Beta | Regression über die 60 vollständigen Monate vor dem Monat des Stichtags | `estimate_beta` |
-| Vergleichsunternehmen | Mitglieder des S&P 500 am Stichtag (Aufnahmen und Entfernungen) | `members_at`, `sector_median_debt_ratio` |
+| Beta | Bottom-up: Median der Betas der Vergleichsgruppe; jedes Beta eine Regression über die 60 vollständigen Monate vor dem Monat des Stichtags; Verschuldung (Schulden zum Börsenwert) am Stichtag | `estimate_beta`, `beta_from_returns`, `bottom_up_beta` |
+| Vergleichsunternehmen | Mitglieder des S&P 500 am Stichtag (Aufnahmen und Entfernungen) | `members_at`, `sector_median_debt_ratio`, `bottom_up_beta` |
 | Verlauf | ein Stichtag je Quartal: der Tag, an dem der Bericht eingereicht wurde | `history_dates` |
 
 **Bewusste Ausnahme:** Der Rückblick (Seite Herleitung, Abschnitt 5) verwendet Kurse **nach** den Stichtagen,
@@ -185,6 +186,7 @@ Umsetzung: `value_fcff` in `domain/valuation.py`. Jeder Schritt erscheint mit Za
 | Reinvestitionsquote | (Netto-Reinvestition + Netto-Investition Forschung) ÷ Gewinn wie in der Zeile darüber | (3.4) |
 | Normalisierung | ROC = Σ Gewinn ÷ Σ Kapital, Reinvestitionsquote = Σ Reinvestition ÷ Σ Gewinn über bis zu 5 Jahre | – (2.0.0) |
 | Startwachstum | Reinvestitionsquote × ROC, höchstens 15 % | (3.2) |
+| Beta (bottom-up) | Median der um die Verschuldung bereinigten Betas der Vergleichsgruppe × $(1 + (1-t_{\text{gesetzlich}})\,D/E)$ | – (2.3.0) |
 | Eigenkapitalkosten | $r_f + \beta \cdot \text{ERP}$ | (3.12) |
 | Rating, Aufschlag | Zinsdeckung EBIT ÷ Zinsaufwand → Klasse der ICR-Tabelle | (3.14) |
 | Fremdkapitalkosten | $(r_f + \text{Aufschlag}) \cdot (1 - t_{\text{gesetzlich}})$ | (3.13) |
@@ -219,7 +221,7 @@ Kapital; das Modell arbeitet deshalb mit dem Eigenkapital (WI Kap. 8).
 | Reinvestitionsquote | einbehaltener Gewinn ÷ Jahresüberschuss | (3.10) |
 | Normalisierung | ROE = Σ Jahresüberschuss ÷ Σ Eigenkapital, Quote = Σ einbehaltener Gewinn ÷ Σ Jahresüberschuss | – (2.0.0) |
 | Startwachstum | Reinvestitionsquote × ROE, höchstens 15 % | – |
-| Eigenkapitalkosten | $r_f + \beta \cdot \text{ERP}$, stabile Phase mit $\beta = 1$ | (3.12) |
+| Eigenkapitalkosten | $r_f + \beta \cdot \text{ERP}$, stabile Phase mit $\beta = 1$; $\beta$ = Median der Betas der Vergleichsgruppe, ohne Bereinigung um die Verschuldung (2.3.0) | (3.12) |
 | ROE stabil | $\min(\text{ROE},\ \text{EK-Kosten stabil} + 5\,\%)$ | (3.22) |
 | Reinvestitionsquote stabil | Dauerwachstum ÷ ROE stabil | (3.23) |
 | Terminal Value, Wert je Aktie | FCFE$_{11}$ ÷ (EK-Kosten stabil − Dauerwachstum); Summe der Barwerte = Eigenkapitalwert | Tab. 5.9 |
@@ -243,6 +245,9 @@ im FCFE-Pfad abgedeckt: Rückkäufe gehen über die Reinvestitionsquote als Fün
 | Startwachstum über 15 % | auf 15 % begrenzt | diese Arbeit (1.x) |
 | Dauerwachstum unter 0 % | auf 0 % angehoben | diese Arbeit (1.3.0) |
 | Weniger als 36 Monatsrenditen | Beta aus dem FMP-Profil (heutiger Wert, gekennzeichnet) | diese Arbeit |
+| Branche mit weniger als 5 Betas | Vergleichsgruppe = Sektor | diese Arbeit (2.3.0) |
+| Auch Sektor mit weniger als 5 Betas | eigenes Beta statt Bottom-up-Beta, Hinweis | diese Arbeit (2.3.0) |
+| Vergleichsunternehmen ohne 36 Monatsrenditen oder ohne FK-Quote | fällt aus der Vergleichsgruppe | diese Arbeit (2.3.0) |
 | Weniger als 5 Vergleichsunternehmen | eigene FK-Quote statt Branchenmedian | diese Arbeit |
 | F&E-Historie kürzer als die Nutzungsdauer | fehlende Jahre zählen als 0, Hinweis | diese Arbeit (2.0.0) |
 | Branche im Profil fehlt oder ist nicht zugeordnet | Nutzungsdauer der F&E 5 Jahre (`RD_LIFE_YEARS`), Quelle im Rechenweg | diese Arbeit (2.1.0) |
@@ -298,11 +303,12 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | nur US-Unternehmen des S&P 500 |
 | Größenabhängige ICR-Tabelle | nicht nötig | nur Large Caps (so auch WI 9.5.4) |
 
-### 8.4 Über das WI-Konzept hinaus (Versionen 2.0.0 und 2.1.0)
+### 8.4 Über das WI-Konzept hinaus (Versionen 2.0.0 bis 2.3.0)
 
 | Änderung | WI-Projekt | Umsetzung | Grund |
 |---|---|---|---|
 | Kapitalisierung von Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4) | Nutzungsdauer je Branche 2–10 Jahre nach Damodaran (seit 2.1.0; in 2.0.0 einheitlich 5 Jahre) | Ohne sie ergäbe die Normalisierung bei Apple ein Wachstum von −0,25 % und einen fairen Wert von 76,40 \$ |
+| Beta | FMP-Profil; seit 1.1.0 Regression der eigenen Aktie | Bottom-up-Beta der Branche bzw. des Sektors (2.3.0) | Standardfehler des Einzelbetas 0,1–0,2; Damodarans bevorzugtes Vorgehen |
 | Stichtagsregel | – | Einreichungsdatum statt 45 Tage | Jahresberichte in 70,6 % der Fälle später als 45 Tage eingereicht |
 | Rückblick | – | Kursänderung minus Änderung des S&P 500 | In guten Börsenjahren steigt fast jede Aktie |
 
@@ -318,6 +324,7 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | **Modell 2.0.0** | **3,98 %** | **117,93 \$** |
 | **Modell 2.1.0** | **3,98 %** | **117,93 \$** |
 | **Modell 2.2.0** | **3,98 %** | **114,64 \$** |
+| **Modell 2.3.0** | **3,98 %** | **120,23 \$** |
 
 Version 2.1.0 ändert bei Apple nichts: Die Branche „Consumer Electronics“ ist Damodarans „Electronics“ mit
 5 Jahren zugeordnet, also derselben Dauer wie zuvor. JPMorgan wird im FCFE-Pfad ohne F&E bewertet. Die Wirkung
@@ -327,6 +334,12 @@ zeigt sich bei anderen Branchen, z. B. beim Forschungsvermögen des Vorjahres zu
 Version 2.2.0 senkt bei Apple die stabile Kapitalrendite, weil sie am niedrigeren WACC der stabilen Phase
 gemessen wird; die stabile Reinvestitionsquote steigt, der Terminal Value sinkt (−2,8 %). JPMorgan bleibt bei
 302,34 \$, Apple zum 16.10.2016: 38,05 \$ (2.1.0: 38,32 \$).
+
+Version 2.3.0 ersetzt Apples eigenes Beta (1,24) durch das Bottom-up-Beta des Sektors Technology, denn die
+Branche „Consumer Electronics“ hat nur ein Mitglied. Der WACC sinkt von 9,6 % auf 8,9 %, der faire Wert steigt
+auf 120,23 \$ (+4,9 %). Zum 16.10.2016 wirkt es umgekehrt: Apples eigenes Beta lag unter dem der Branche, der
+WACC steigt von 8,4 % auf 8,8 %, der Wert sinkt von 38,05 \$ auf 37,05 \$. JPMorgan: Eigenkapitalkosten 9,1 %
+→ 8,9 %, fairer Wert 302,34 \$ → 305,87 \$.
 
 Im Verlauf 2016–2024 (36 Stichtage) sinkt die Zahl der Änderungen des fairen Werts um mehr als 25 % von einem
 Quartal zum nächsten bei Apple von 11 auf 1, bei JPMorgan von 11 auf 4. Ob das Modell dadurch treffsicherer
@@ -407,7 +420,7 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Thema | Damodaran | Dieses Modell | Grund |
 |---|---|---|---|
 | Rating | tatsächliches Rating der Ratingagenturen, synthetisches nur ohne echtes | immer synthetisch aus der Zinsdeckung | **Daten:** keine Ratings im Datenbestand |
-| Beta | Bottom-up: Branchendurchschnitt, um die Verschuldung bereinigt | Regression der einzelnen Aktie (Standardfehler 0,1–0,2) | **Aufwand:** je Stichtag rund 80 zusätzliche Regressionen je Sektor; die Daten wären vorhanden (Ausblick) |
+| Beta | Bottom-up: Branchendurchschnitt, um Verschuldung und Kasse bereinigt; bei Mischkonzernen nach Geschäftsbereichen gewichtet | Bottom-up: Median der FMP-Branche bzw. des Sektors, nur um die Verschuldung bereinigt, ein Geschäftsbereich je Unternehmen (seit 2.3.0) | **Daten:** keine Umsätze je Geschäftsbereich; **Aufwand:** Kassenbereinigung weggelassen (bei den meisten großen Unternehmen ist der Kassenanteil am Unternehmenswert klein) |
 | Beta-Regression | Renditen mit Dividenden | Kursindex ^GSPC ohne Dividenden, Aktie ebenso | **Daten:** kein Total-Return-Index im Datenbestand |
 | Steuersatz | gesetzlicher Satz einschließlich der Steuern der Bundesstaaten (USA, Januar 2026: 25,63 %) | nur Bund: 21 % ab 2018, 35 % davor | **Daten:** eine Zeitreihe der Sätze mit Bundesstaaten liegt nicht vor; die festen Bundessätze sind gesetzlich belegt |
 | Nutzungsdauer F&E | je Branche nach R&DConv.xls, im Einzelfall auch je Unternehmen | je Branche nach R&DConv.xls; eine Tabelle für alle Stichtage | **Daten:** Die Tabelle liegt nur als ein Stand ohne Datum vor, nicht als Zeitreihe; die Branchennamen (Value Line) müssen den FMP-Branchen von Hand zugeordnet werden (Abschnitt 12) |
@@ -419,9 +432,8 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Minderheitsanteile, Beteiligungen | Minderheitsanteile abziehen, Beteiligungen gesondert bewerten | nicht | **Aufwand**; bei den betrachteten Großunternehmen meist von geringer Bedeutung |
 
 Diese Abweichungen sind keine Fehler, sondern bewusste Vereinfachungen eines automatisierten Modells, das ohne
-Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Die wirkungsvollste
-Erweiterung wäre das Bottom-up-Beta (Daten vorhanden). Die branchenabhängige Nutzungsdauer der Forschung ist
-seit Version 2.1.0 umgesetzt.
+Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Das Bottom-up-Beta
+(seit 2.3.0) und die branchenabhängige Nutzungsdauer der Forschung (seit 2.1.0) sind inzwischen umgesetzt.
 
 ---
 
@@ -436,6 +448,7 @@ seit Version 2.1.0 umgesetzt.
 | 2.0.0 | normalisiertes Basisjahr, F&E-Kapitalisierung, gesetzlicher Steuersatz, Einreichungsdatum, Rückblick gegen den S&P 500 (8.3, 8.4) |
 | 2.1.0 | Nutzungsdauer der F&E je Branche nach Damodaran (R&DConv.xls) statt einheitlich 5 Jahre (4, 12) |
 | 2.2.0 | Überrendite der stabilen Phase am WACC der stabilen Phase begrenzt; letzte Verfeinerung aus WI 9.5.6 (8.3) |
+| 2.3.0 | Bottom-up-Beta: Median der Vergleichsgruppe statt Beta der einzelnen Aktie (8.4) |
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`).
 

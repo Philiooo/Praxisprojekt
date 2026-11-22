@@ -91,17 +91,24 @@ with st.container(border=True):
             "Gewinn- und Cashflow-Größen sind das die letzten 4 Quartale zusammen, bei der Bilanz das letzte Quartal.",
             "Alles danach wird nur noch aus diesen Zahlen berechnet. Stimmt hier etwas nicht, ist das ganze "
             "Ergebnis falsch.")
-    beta_text = src.get("beta", "")
-    beta_file = (f"{files['PR']} + ^GSPC.json" if beta_text.startswith("Regression") else
-                 files["PR"].replace("eod_prices", "Profile") if "Profil" in beta_text else "–")
+    bd = collected.beta_detail                        # Bottom-up-Beta (Modell 2.3); leer bei manuellem Beta
+    own_text = bd["own_source"] if bd else src.get("beta", "")       # eigenes Beta: Regression bzw. Profil
+    own_file = (f"{files['PR']} + ^GSPC.json" if own_text.startswith("Regression") else
+                files["PR"].replace("eod_prices", "Profile") if "Profil" in own_text else "–")
+    if bd:
+        beta_rows = [["Beta (bottom-up, verwendet)", de(x.beta, 3), "Kurse und Bilanzen der Vergleichsunternehmen",
+                      src.get("beta")],
+                     ["Beta der eigenen Aktie (zum Vergleich)", de(bd["own"], 3), own_file, own_text]]
+    else:
+        beta_rows = [["Beta", de(x.beta, 3), own_file, own_text.split(" (")[0]]]
+        if "(" in own_text:                           # Standardfehler und R² der Regression in eigener Zeile
+            beta_rows.append(["Beta: Güte der Schätzung", "", "", own_text[own_text.find("(") + 1:-1]])
     market = [["Letztes bekanntes Quartal", "", files["IS"], src.get("known")],
               ["Aktienkurs", f"{de(x.share_price, 2)} $", files["PR"], src.get("price")],
               ["Aktien (verwässert)", f"{de(x.diluted_shares / 1e9, 2)} Mrd.", files["IS"], "letztes Quartal"],
-              ["Beta", de(x.beta, 3), beta_file, beta_text.split(" (")[0]],
+              *beta_rows,
               ["Risikoloser Zins", pct(x.risk_free_rate), files["RF"], src.get("risk_free_rate")],
               ["Marktrisikoprämie", pct(x.equity_risk_premium), files["ERP"], src.get("equity_risk_premium")]]
-    if "(" in beta_text:                              # Standardfehler und R² der Regression in eigener Zeile
-        market.insert(4, ["Beta: Güte der Schätzung", "", "", beta_text[beta_text.find("(") + 1:-1]])
     if fcff:
         rows = [["Umsatz", mrd(x.revenue), files["IS"], period],
                 ["Umsatz Vorjahr", mrd(x.revenue_prev), files["IS"], "die 4 Quartale davor"],
@@ -140,6 +147,16 @@ with st.container(border=True):
 
 # --------------------------------------------------------------------------- 2 Kapitalkosten
 
+if bd and not bd["financial"]:                        # Zeile „Beta bottom-up“ vor den Eigenkapitalkosten
+    beta_row = [["Beta bottom-up", "Branchen-Beta unverschuldet × (1 + (1 − Steuersatz) × Schulden ÷ Börsenwert)",
+                 f"{de(bd['peer_median'], 3)} × (1 + (1 − {pct(bd['tax_rate'])}) × {pct(bd['debt_to_equity'])}); "
+                 f"Median aus {bd['peers']} Unternehmen, {bd['group']}", de(x.beta, 3)]]
+elif bd:
+    beta_row = [["Beta bottom-up", "Median der Betas der Vergleichsgruppe (bei Banken ohne Bereinigung)",
+                 f"{bd['group']}, {bd['peers']} Unternehmen", de(x.beta, 3)]]
+else:
+    beta_row = []
+
 with st.container(border=True):
     if fcff:
         section(2, "Kapitalkosten: Welche Rendite erwarten die Geldgeber?",
@@ -151,6 +168,7 @@ with st.container(border=True):
         icr_text = (f"{mrd(x.ebit)} ÷ {mrd(x.interest_expense)}" if c["icr"] is not None and x.interest_expense
                     else "kein Zinsaufwand ausgewiesen")
         table([
+            *beta_row,
             ["Eigenkapitalkosten", "Zins + Beta × Risikoprämie",
              f"{pct(x.risk_free_rate)} + {de(x.beta, 3)} × {pct(x.equity_risk_premium)}", pct(c["cost_of_equity"])],
             ["Zinsdeckung", "EBIT ÷ Zinsaufwand", icr_text, "–" if c["icr"] is None else de(c["icr"], 1)],
@@ -177,7 +195,7 @@ with st.container(border=True):
                 "Risikoprämie (CAPM).",
                 "Bei Finanzunternehmen sind Schulden Teil des Geschäfts (Einlagen, Kredite). Darum wird direkt der "
                 "Cashflow an die Aktionäre bewertet und mit deren Renditeerwartung abgezinst.")
-        table([["Eigenkapitalkosten", "Zins + Beta × Risikoprämie",
+        table([*beta_row, ["Eigenkapitalkosten", "Zins + Beta × Risikoprämie",
                 f"{pct(x.risk_free_rate)} + {de(x.beta, 3)} × {pct(x.equity_risk_premium)}",
                 pct(c["cost_of_equity"])]])
         remember("Die Eigenkapitalkosten sind hier der Zinssatz, mit dem alle Cashflows abgezinst werden.")

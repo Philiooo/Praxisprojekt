@@ -1,6 +1,6 @@
 # DCF-Bewertung nach Damodaran für Unternehmen des S&P 500
 
-Praxisprojekt · Technische Hochschule Köln · Philipp Eichner · Betreuung: Prof. Johann Schaible · 7. Semester
+Praxisprojekt · Technische Hochschule Köln · Philipp Eichner (Matr.-Nr. 11249269) · Betreuung: Prof. Johann Schaible · 7. Semester
 
 Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit einem
 Discounted-Cashflow-Modell nach Aswath Damodaran bewertet und daraus die Frage beantwortet: **Lohnt es sich,
@@ -1064,25 +1064,31 @@ Investment-Check bzw. in der Herleitung).
 Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsberichte und 5.433.115 Tageskurse
 (MongoDB-Collections `companies`, `statements`, `prices`).
 
-| Vorgang | gemessene Dauer (Modell 1.3.0) |
+| Vorgang | gemessene Dauer (Modell 2.3.0) |
 |---|---|
-| Import aller Rohdaten (einmalig) | ca. 7 min |
-| Einzelbewertung (inkl. Branchenmedian) | 0,98 s |
-| Einzelbewertung, Branchenmedian bereits berechnet | 0,78 s |
-| Verlauf: alle Quartale eines Unternehmens (40 Stichtage, Knopf „Verlauf jetzt berechnen“) | ca. 4,3 s |
-| Seite Branche (erster Aufruf / aus dem Zwischenspeicher) | ca. 2 s / < 1 s |
+| Import aller Rohdaten (einmalig, gemessen mit 1.3.0; seitdem unverändert) | ca. 7 min |
+| Einzelbewertung (inkl. Branchenmedian und Bottom-up-Beta; Microsoft) | 0,98 s |
+| Einzelbewertung, Branche bereits berechnet (Nvidia, gleicher Sektor und Stichtag) | 0,78 s |
+| Verlauf: alle Quartale eines Unternehmens (40 Stichtage, Knopf „Verlauf jetzt berechnen“) | 4,3 s |
+| Seite Branche (erster Aufruf) | 1,1 s |
 | Systematischer Rückblick: 4.823 Bewertungen an 10 Stichtagen (Modell 2.3.0, [5.5](#55-systematischer-rückblick)) | ca. 1,6 min |  
 
 Maßnahmen für kurze Antwortzeiten:
 
 - Abfragen holen nur die benötigten Dokumente (z. B. die letzten vier Quartale vor dem Stichtag), nicht ganze
   Collections.
-- Der Branchenmedian (rund 80 Unternehmen × 3 Abfragen) wird je Sektor und Stichtag nur einmal berechnet.
+- Der Branchenmedian (rund 80 Unternehmen × 3 Abfragen) und das Bottom-up-Beta werden je Sektor bzw. Branche
+  und Stichtag nur einmal berechnet.
+- Für das Bottom-up-Beta werden die Monatsrenditen jedes Unternehmens einmal aus der gesamten Kurshistorie
+  gebildet und für alle Stichtage wiederverwendet.
 - Seitenübergreifende Daten (Unternehmensliste, Branchenkennzahlen) werden mit `st.cache_data`, die
   Datenbankverbindung mit `st.cache_resource` zwischengespeichert.
 - Der Verlauf rechnet nur Stichtage nach, für die mit der aktuellen Modellversion noch kein Ergebnis vorliegt.
 - Zusammengesetzte Indizes auf `statements (ticker, period_end)` und `prices (ticker, date)` sorgen dafür,
   dass die Stichtagsabfragen ohne vollständigen Durchlauf der Collection auskommen.
+
+Mit Modell 1.3.0 dauerte der Verlauf noch ca. 35 s; woran die Beschleunigung im Einzelnen liegt, wurde nicht
+untersucht.
 
 ### 5.5 Systematischer Rückblick
 
@@ -1142,7 +1148,7 @@ Drei weitere Beobachtungen:
   rechtfertigen; Apple ist kein Einzelfall ([5.2](#52-fallbeispiel-apple-zum-16102024)).
 - **Auswahl.** Unternehmen mit Verlust fehlen, weil das Modell für sie keinen Wert bestimmt.
 
-Der Befund passt zu Damodarans Unterscheidung zwischen Wert und Preis: Eine Bewertung sagt, was ein
+Der Befund passt zur Unterscheidung zwischen Wert und Preis: Eine Bewertung sagt, was ein
 Unternehmen wert ist, nicht, wann sich der Kurs diesem Wert annähert. Ob sich das über längere Haltedauern
 anders darstellt, prüft diese Auswertung nicht ([7](#7-fazit-und-ausblick)).
 

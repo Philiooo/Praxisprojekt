@@ -88,6 +88,16 @@ with st.spinner("Lade Geschäftsjahre und Branche …"):
     years = years_of(v.ticker, request["day"], financial)
     peers = peers_of(company.get("sector"), request["day"]) if company.get("sector") else []
 full = [y for y in years if not y["label"].startswith("TTM")]          # vollständige Geschäftsjahre
+# Verlauf: fehlende Quartalsbewertungen automatisch nachrechnen (seit Modell 2.3 rund 0,1 s je Stichtag, vorher
+# per Knopf). Stichtage, die schon einmal nicht bewertbar waren, werden in dieser Sitzung nicht erneut versucht.
+skipped = st.session_state.setdefault("history_skipped", {}).get(v.ticker, {})
+missing = [d for d in missing_dates(db, v.ticker, history_dates(db, v.ticker, stichtag)) if d not in skipped]
+if missing:
+    bar = st.progress(0.0, text=f"Berechne den Verlauf ({len(missing)} Quartalsbewertungen) …")
+    errors = run_history(db, v.ticker, missing,
+                         lambda n, count: bar.progress(n / count, text=f"Verlauf: Stichtag {n} von {count}"))
+    st.session_state.history_skipped[v.ticker] = {**skipped, **errors}
+    bar.empty()
 history = [r for r in load_history(db, v.ticker) if r["date"] <= stichtag]
 
 # --------------------------------------------------------------------------- Kriterien berechnen
@@ -134,8 +144,8 @@ st.caption(f"{company.get('sector') or 'Sektor unbekannt'} · Geschäftszahlen b
 counts = {light: sum(ch.light == light for ch in checks) for light in (GREEN, YELLOW, RED)}
 with st.container(border=True):
     st.markdown(f"### {verdict(checks)}")
-    st.caption(f"{counts[GREEN]} Kriterien erfüllt, {counts[YELLOW]} teilweise, {counts[RED]} nicht erfüllt · "
-               "Modellindikation, keine Anlageberatung.")
+    st.caption(f"{counts[GREEN]} {'Kriterium' if counts[GREEN] == 1 else 'Kriterien'} erfüllt, "
+               f"{counts[YELLOW]} teilweise, {counts[RED]} nicht erfüllt · Modellindikation, keine Anlageberatung.")
 for start in (0, 3):
     for column, check in zip(st.columns(3), checks[start:start + 3]):
         with column.container(border=True):
@@ -153,18 +163,6 @@ with st.container(border=True):
     low = min([v.intrinsic_value] + [r[2] for r in t_rows])
     high = max([v.intrinsic_value] + [r[1] for r in t_rows])
     st.plotly_chart(charts.value_band(v, low, high), width="stretch", config=plotly_config)
-    dates = history_dates(db, v.ticker, stichtag)
-    skipped = st.session_state.setdefault("history_skipped", {}).get(v.ticker, {})
-    missing = [d for d in missing_dates(db, v.ticker, dates) if d not in skipped]
-    if missing:
-        st.caption(f"Für den Verlauf fehlen noch {len(missing)} von {len(dates)} Quartalsbewertungen "
-                   "(einmalig, etwa 1–2 Sekunden je Stichtag).")
-        if st.button("Verlauf jetzt berechnen"):
-            bar = st.progress(0.0, text="Rechne …")
-            errors = run_history(db, v.ticker, missing,
-                                 lambda n, count: bar.progress(n / count, text=f"Stichtag {n} von {count}"))
-            st.session_state.history_skipped[v.ticker] = {**skipped, **errors}
-            st.rerun()
     if len(history) >= 2:
         prices = price_series(db, v.ticker, history[0]["date"] - timedelta(days=30), stichtag)
         st.plotly_chart(charts.history_zones(history, prices), width="stretch", config=plotly_config)
@@ -198,10 +196,9 @@ with st.container(border=True):
                "über der roten, schafft das Unternehmen Wert.")
     costs = cost_by_year(years, history)
     costs[-1] = cost                                          # letzte Säule: Kapitalkosten dieser Bewertung
-    if all(k is None for k in costs[:-1]):                    # Verlauf noch nicht berechnet (Abschnitt 1)
+    if all(k is None for k in costs[:-1]):                    # keine früheren Bewertungen (nicht bewertbar)
         costs = [cost] * len(years)
-        st.caption(f"Ohne Verlauf ist der {cost_name} für alle Jahre der heutige. Mit „Verlauf jetzt berechnen“ "
-                   "(Abschnitt 1) kommt der Wert des jeweiligen Jahres.")
+        st.caption(f"Für frühere Jahre liegt keine Bewertung vor; dort gilt der heutige {cost_name}.")
     st.plotly_chart(charts.returns_chart(years, costs, financial), width="stretch", config=plotly_config)
     if return_rate is not None:
         say(f"Mit jedem investierten Dollar verdient das Unternehmen **{de(return_rate * 100)} Cent** nach Steuern – "

@@ -218,8 +218,8 @@ with st.container(border=True):
     market = price_series(db, MARKET_INDEX, history[0]["date"] - timedelta(days=10), now) if history else []
     points = backtest(history, prices, market)
     if len(points) < 4:
-        st.caption("Dafür fehlen noch die Quartalsbewertungen – auf der Seite **Investment-Check** in Abschnitt 1 "
-                   "„Verlauf jetzt berechnen“ klicken.")
+        st.caption("Dafür liegen zu wenige Quartalsbewertungen vor. Der Verlauf wird beim Bewerten auf der Seite "
+                   "**Investment-Check** berechnet; Stichtage, an denen das Modell abbricht, fehlen.")
     else:
         st.plotly_chart(charts.backtest_chart(points), width="stretch", config=plotly_config)
         beat = sum(p["excess"] > 0 for p in points)
@@ -227,6 +227,10 @@ with st.container(border=True):
         say(f"Die Aktie lief nach **{beat} von {len(points)}** Stichtagen besser als der S&P 500. Die Richtung des "
             f"Modells (günstig → besser als der Markt, teuer → schlechter) traf in **{right} von {len(points)}** "
             "Fällen zu.")
+        st.caption("Zum Vergleich: Über alle S&P-500-Unternehmen der Jahre 2015 bis 2024 (4.439 Bewertungen, "
+                   "README 5.5) zeigt die Abweichung zwischen fairem Wert und Kurs keine Vorhersagekraft für das "
+                   "Folgejahr. Das Ergebnis eines einzelnen Unternehmens ist deshalb kein Beleg in die eine oder "
+                   "andere Richtung.")
         help_box("Rechts von der Mitte fand das Modell die Aktie günstig (fairer Wert über dem Kurs), links teuer. "
                  "Oben lief die Aktie im Jahr danach besser als der S&P 500, unten schlechter (Kursänderung der Aktie "
                  "minus Kursänderung des Index). So zählt nicht, dass in guten Börsenjahren fast alles steigt. Grün: "

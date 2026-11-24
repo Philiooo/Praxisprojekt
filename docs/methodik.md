@@ -394,8 +394,9 @@ Arbeit.
 - **Kennzahlen je Geschäftsjahr:** nur Geschäftsjahre, die am Stichtag bekannt waren, dazu die letzten vier
   Quartale (TTM). Die Kapitalrendite enthält die kapitalisierte F&E wie in der Bewertung.
 - **Kapitalkosten früherer Jahre** (Diagramm Profitabilität): WACC bzw. EK-Kosten der letzten gespeicherten
-  Quartalsbewertung bis 75 Tage nach Ende des Geschäftsjahres. Ohne gespeicherten Verlauf gilt für alle Jahre der
-  heutige Wert; die Seite weist darauf hin.
+  Quartalsbewertung bis 75 Tage nach Ende des Geschäftsjahres. Die Quartalsbewertungen werden beim Bewerten
+  automatisch nachgerechnet; liegt für frühere Jahre keine vor (Modell bricht ab), gilt der heutige Wert, und
+  die Seite weist darauf hin.
 - **Branchenkennzahlen:** EBIT-Marge, FCFF in % vom Umsatz, Wachstum, ROC, FK-Quote (niedriger ist besser); bei
   Banken ROE, Ausschüttungsquote, Wachstum.
 - **Rating-Schreibweise:** Ältere ICR-Tabellen schreiben z. B. „Aaa/AAA“; gewertet wird der Teil nach dem

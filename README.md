@@ -1014,7 +1014,7 @@ darunter je Kriterium ein Diagramm:
 
 1. *Ist die Aktie günstig?* Wertband (fairer Wert, Spanne bei geänderten Annahmen, Kurs, Zonen aus Tab. 6.3)
    und Verlauf des fairen Werts je Quartal gegen den Kurs mit Kauf- und Verkaufszone. Fehlende
-   Quartalsbewertungen werden per Knopf nachgerechnet.
+   Quartalsbewertungen werden beim Bewerten automatisch nachgerechnet (Fortschrittsbalken).
 2. *Wächst das Unternehmen?* Umsatz und Free Cashflow je Geschäftsjahr (Balken)
 3. *Verdient es gut?* Kapitalrendite gegen WACC; die Fläche dazwischen zeigt die Wertschaffung
 4. *Ist es finanziell solide?* Kasse und Wertpapiere gegen Schulden je Geschäftsjahr (bei Banken ausgeblendet)
@@ -1069,7 +1069,7 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsbericht
 | Import aller Rohdaten (einmalig, gemessen mit 1.3.0; seitdem unverändert) | ca. 7 min |
 | Einzelbewertung (inkl. Branchenmedian und Bottom-up-Beta; Microsoft) | 0,98 s |
 | Einzelbewertung, Branche bereits berechnet (Nvidia, gleicher Sektor und Stichtag) | 0,78 s |
-| Verlauf: alle Quartale eines Unternehmens (40 Stichtage, Knopf „Verlauf jetzt berechnen“) | 4,3 s |
+| Verlauf: alle Quartale eines Unternehmens (40 Stichtage, beim ersten Bewerten automatisch) | 4,3 s |
 | Seite Branche (erster Aufruf) | 1,1 s |
 | Systematischer Rückblick: 4.823 Bewertungen an 10 Stichtagen (Modell 2.3.0, [5.5](#55-systematischer-rückblick)) | ca. 1,6 min |  
 
@@ -1317,8 +1317,8 @@ zwischengespeicherte Werte neu berechnet werden.
 
 Auf der Startseite **Investment-Check** Unternehmen und Stichtag wählen und **Bewerten** klicken. Die Seiten
 Herleitung, Rechenweg und Branche beziehen sich auf diese Auswahl. Beim ersten Aufruf eines Unternehmens
-berechnet der Knopf **Verlauf jetzt berechnen** einmalig alle Quartalsbewertungen (Verlauf, Kapitalkosten
-früherer Jahre und Rückblick).
+werden einmalig alle Quartalsbewertungen berechnet (Verlauf, Kapitalkosten früherer Jahre und Rückblick); das
+dauert wenige Sekunden und zeigt einen Fortschrittsbalken.
 
 Bewertung über die Kommandozeile:
 

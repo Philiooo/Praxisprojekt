@@ -422,11 +422,11 @@ Arbeit.
   mit Steuersatz 0 gerechnet (wie bei den Vorjahren der Normalisierung) und erscheint als negative Säule statt
   als Lücke. Diese Jahre zählen damit auch in der Summe des Kriteriums Ausschüttung mit ihrem negativen Wert
   (vorher als 0). Die Bewertung selbst bricht bei einem Verlust in den letzten vier Quartalen weiterhin ab.
-- **Linien in Grafik 2** (rechte Achse): oben das Umsatzwachstum zum Vorjahr, unten der Anteil des Cashflows am
-  Umsatz (FCFF ÷ Umsatz, bei Banken Jahresüberschuss ÷ Umsatz). Beim Cashflow bewusst keine Wachstumsrate: Ist
+- **Prozentzahlen in Grafik 2** (gelb über den Säulen): oben das Umsatzwachstum zum Vorjahr, unten der Anteil
+  des Cashflows am Umsatz (FCFF ÷ Umsatz, bei Banken Jahresüberschuss ÷ Umsatz). Beim Cashflow bewusst keine Wachstumsrate: Ist
   das Vorjahr negativ oder nahe null, wird sie irreführend (von −10 auf +5 Mrd. \$ wären −150 %). Der Anteil am
   Umsatz ist immer definiert, auch negativ. Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt
-  kein Umsatzwachstum. Die Nulllinien beider Achsen liegen auf derselben Höhe.
+  kein Umsatzwachstum.
 
 **Gesamturteil.** Preis (Ampel Bewertung) und Qualität (die übrigen bewerteten Kriterien) werden getrennt
 betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und keines rot ist.
@@ -439,8 +439,8 @@ betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und 
 
 ### 9.3 Ausreißer-Kästen
 
-Unter den Grafiken 2 bis 5 erklärt je ein Kasten auffällige Jahre; die Nummer (①, ②, …) steht auch im
-Diagramm. Erklärt wird nur das **Was**, nicht das **Warum**: Die Datenbank enthält die Zahlen der Berichte,
+Unter den Grafiken 2 bis 5 erklärt je ein Kasten auffällige Jahre; im Diagramm ist das Jahr weiß umrandet.
+Sichtbar ist ein Satz mit dem Wichtigsten, die vollständige Zerlegung lässt sich aufklappen. Erklärt wird nur das **Was**, nicht das **Warum**: Die Datenbank enthält die Zahlen der Berichte,
 nicht deren Text. Gründe wie eine Steuerreform, ein Produktzyklus oder eine Übernahme stehen im Lagebericht
 (10-K) und werden nicht erraten. Jeder Kasten ist deshalb mit „automatisch aus den Bausteinen“ gekennzeichnet.
 

@@ -427,7 +427,7 @@ der eigenen Aktie, sondern das der Vergleichsgruppe:
    Betas direkt.
 
 Das Beta der eigenen Aktie steht im Rechenweg weiter zum Vergleich. Liefert auch der Sektor weniger als fünf
-Betas, gilt das eigene. Ein manuell vorgegebenes Beta hat Vorrang.
+Betas, gilt das eigene. Ein manuell vorgegebenes Beta (nur über die Kommandozeile, Option `--beta`) hat Vorrang.
 
 **Fremdkapitalkosten.** $(r_f + \text{Default Spread}) \cdot (1-t)$ mit dem gesetzlichen Steuersatz $t$, denn
 Zinsen mindern die Steuer zum Grenzsteuersatz. Weist ein Unternehmen keinen Zinsaufwand aus, 
@@ -551,7 +551,8 @@ Auch die Kennzahlen des Investment-Checks folgen dem Stichtagsprinzip: Es zähle
 Quartale, die am Stichtag veröffentlicht waren.
 
 **Ausreißer.** Springt eine Größe in einem Jahr auffällig (z. B. der Free Cashflow um mindestens 30 %), erkennt
-die Seite das automatisch, nummeriert das Jahr im Diagramm und zerlegt den Sprung darunter in seine Bausteine:
+die Seite das automatisch, umrandet das Jahr im Diagramm weiß und erklärt den Sprung darunter in einem Satz;
+aufgeklappt zeigt der Kasten die Zerlegung in die Bausteine:
 beim Free Cashflow in EBIT, Steuern, Investitionen, Abschreibungen und Working Capital, bei der Kapitalrendite
 in Gewinn und eingesetztes Kapital, bei der Ausschüttung in die Veränderung von Kasse und Schulden. Erklärt wird
 damit, **was** sich verändert hat, nicht **warum**: Die Gründe (etwa eine Steuerreform oder ein Produktzyklus)
@@ -1041,15 +1042,15 @@ eine zeigt die Details, und eine ordnet alle Unternehmen an einem Stichtag ein. 
 Satz darüber eingeordnet (einschließlich der Ampelgrenzen), darunter fasst ein Satz mit den konkreten Zahlen das
 Ergebnis zusammen; auffällige Jahre erklärt ein nummerierter Kasten ([3.7](#37-investment-check)).
 
-**Investment-Check (Startseite): Soll ich investieren?** Unternehmen und Stichtag wählen, optional Beta oder
-Ziel-FK-Quote vorgeben. Oben stehen das Gesamturteil und sechs Kacheln mit Ampel ([3.7](#37-investment-check)),
+**Investment-Check (Startseite): Soll ich investieren?** Unternehmen und Stichtag wählen und **Bewerten**
+klicken; Beta und FK-Quote bestimmt das Modell automatisch. Oben stehen das Gesamturteil und sechs Kacheln mit Ampel ([3.7](#37-investment-check)),
 darunter je Kriterium ein Diagramm:
 
 1. *Ist die Aktie günstig?* Wertband (fairer Wert, Spanne bei geänderten Annahmen, Kurs, Zonen aus Tab. 6.3)
    und Verlauf des fairen Werts je Quartal gegen den Kurs mit Kauf- und Verkaufszone. Fehlende
    Quartalsbewertungen werden beim Bewerten automatisch nachgerechnet (Fortschrittsbalken).
-2. *Wächst das Unternehmen?* Umsatz und Free Cashflow je Geschäftsjahr (Balken), dazu als Linien das
-   Umsatzwachstum zum Vorjahr und der Anteil des Free Cashflows am Umsatz
+2. *Wächst das Unternehmen?* Umsatz und Free Cashflow je Geschäftsjahr (Balken), darüber gelb das
+   Umsatzwachstum zum Vorjahr bzw. der Anteil des Free Cashflows am Umsatz
 3. *Verdient es gut?* Kapitalrendite gegen WACC; die Fläche dazwischen zeigt die Wertschaffung
 4. *Ist es finanziell solide?* Kasse und Wertpapiere gegen Schulden je Geschäftsjahr (bei Banken ausgeblendet)
 5. *Was kommt bei mir als Aktionär an?* Dividenden und Aktienrückkäufe (gestapelt) gegen den Free Cashflow
@@ -1100,7 +1101,8 @@ alle Mitglieder bewertet (Fortschrittsbalken), danach ist die Seite sofort da.
 direkt beantworten: Abzinsung je Jahr, Sankey der Wertquellen, Sensitivitäts-Heatmap sowie die Seiten
 Cashflow Statement, Datenbestand und eine eigene Verlaufsseite (deren Inhalte stehen jetzt im
 Investment-Check bzw. in der Herleitung). Ebenso entfielen die ausklappbaren Lesehilfen „So liest du das
-Diagramm“; die Ampelgrenzen daraus stehen jetzt in der Unterzeile des jeweiligen Diagramms.
+Diagramm“ (die Ampelgrenzen daraus stehen jetzt in der Unterzeile des jeweiligen Diagramms) und die
+Eingabe eigener Annahmen (Beta, FK-Quote) in der Seitenleiste; sie ist nur noch über die Kommandozeile möglich.
 
 ### 5.4 Performance
 

@@ -47,6 +47,7 @@ def test_cash_note_names_driver_and_reversal():
     assert "2019 wieder" in note.title
     assert "**Working Capital** (+39,7 Mrd. $)" in note.text
     assert "Einmaleffekt" in note.text
+    assert note.short == "Größter Treiber: Working Capital (+39,7 Mrd. $), 2019 umgekehrt – ein Einmaleffekt."
 
 
 def test_ttm_is_not_checked():
@@ -65,6 +66,7 @@ def test_return_note_splits_earnings_and_capital():
     note = return_notes(years, False)[0]
     assert note.title == "2021: Kapitalrendite von 33 % auf 52 %."
     assert "größeren Anteil hatte der **Gewinn**" in note.text
+    assert note.short == "Vor allem durch den höheren Gewinn (+61 %)."
     assert "Eigenkapital 90,5 Mrd. $ → 65,3 Mrd. $" in note.text
     assert "71,5 Mrd. $ in Aktienrückkäufe" in note.text
 

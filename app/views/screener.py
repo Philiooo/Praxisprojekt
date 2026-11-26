@@ -45,7 +45,7 @@ def table(rows: list[dict], key: str) -> None:
 
 st.title("Bewertungsübersicht")
 st.caption("Alle Mitglieder des S&P 500 am Stichtag, bewertet mit demselben Modell wie der Investment-Check. "
-           "Einteilung nach der Abweichung zwischen fairem Wert und Kurs, Grenzen ±20 % (WI Tab. 6.3).")
+           "Einteilung nach der Abweichung zwischen fairem Wert und Kurs, Grenzen ±20 %.")
 db = require_database()
 left, right = st.columns([2, 1], vertical_alignment="bottom")
 chosen = left.date_input("Stichtag", value=st.session_state.get("screen_day", date(2024, 10, 16)),

@@ -9,7 +9,8 @@ stehen in den Geschäftsberichten, nicht in den Zahlen der Datenbank. Die Grenze
 - Rendite:     Veränderung um mindestens 30 % und mindestens 5 Prozentpunkte.
 - Kasse/Schulden: wie Ausreißer, aber mindestens 5 % des Umsatzes.
 - Ausschüttung: mehr ausgeschüttet als der Cashflow des Jahres, Lücke mindestens 2 % des Umsatzes.
-- Je Diagramm höchstens zwei Kästen (die größten). Folgt auf einen Sprung im nächsten Jahr die Gegenbewegung,
+- Je Diagramm höchstens zwei Kästen (die größten). Sichtbar ist ein Satz (short), die Zerlegung zum Aufklappen.
+  Im Diagramm wird das Jahr farbig hervorgehoben. Folgt auf einen Sprung im nächsten Jahr die Gegenbewegung,
   wird beides in einem Kasten erklärt (Einmaleffekt).
 Die letzte Säule (TTM) überlappt mit dem letzten Geschäftsjahr und wird nicht geprüft.
 """
@@ -29,9 +30,10 @@ NUMBERS = "①②③④⑤⑥⑦⑧⑨⑩"
 class Note:
     label: str          # Spalte im Diagramm, z. B. "2018"
     title: str          # fett: was ist auffällig
-    text: str           # Zerlegung in Bausteine
+    short: str          # ein Satz: das Wichtigste aus der Zerlegung (immer sichtbar)
+    text: str           # Zerlegung in Bausteine (zum Aufklappen)
     score: float        # Größe des Ausreißers (für die Auswahl der größten)
-    number: str = ""    # ①, ②, … – wird auf der Seite fortlaufend vergeben
+    number: str = ""    # ①, ②, … – fortlaufend vergeben (nur noch in Tests und zur Zuordnung genutzt)
 
 
 # --------------------------------------------------------------------------- Formatierung
@@ -145,10 +147,12 @@ def cash_notes(years: list[dict], financial: bool, cash_name: str) -> list[Note]
                  f"auf {mrd(cur['cash'])}")
         if financial:
             text = net_income_text(prev, cur)
+            short = text.rsplit(". ", 1)[-1].replace("**", "").replace("Den größeren Anteil hatte", "Vor allem durch")
         else:
             blocks = fcff_blocks(prev, cur)
             name, contribution = max(blocks, key=lambda b: abs(b[1]))
             others = [f"{n} {plus_mrd(c)}" for n, c in blocks if n != name and abs(c) >= 0.1 * abs(change)]
+            short = f"Größter Treiber: {name} ({plus_mrd(contribution)})."
             text = (f"Größter Treiber: **{name}** ({plus_mrd(contribution)}). {level_text(name, prev, cur)}."
                     + (f" Weitere Beiträge: {', '.join(others)}." if others else "")
                     + f" Ohne die Veränderung bei diesem Baustein hätte der {cash_name} bei rund "
@@ -159,10 +163,12 @@ def cash_notes(years: list[dict], financial: bool, cash_name: str) -> list[Note]
             title += f", {nxt['label']} wieder {mrd(nxt['cash'])}"
             if not financial and has_fcff_blocks(nxt):
                 back_name, back = max(fcff_blocks(cur, nxt), key=lambda b: abs(b[1]))
+                one_off = back_name == name and back * contribution < 0
                 text += (f" {nxt['label']}: größter Treiber {back_name} ({plus_mrd(back)})"
-                         + (" – derselbe Baustein in die Gegenrichtung, also ein Einmaleffekt." if back_name == name
-                            and back * contribution < 0 else "."))
-        notes.append(Note(cur["label"], title + ".", text, abs(change) / abs(cur["revenue"])))
+                         + (" – derselbe Baustein in die Gegenrichtung, also ein Einmaleffekt." if one_off else "."))
+                if one_off:
+                    short = short[:-1] + f", {nxt['label']} umgekehrt – ein Einmaleffekt."
+        notes.append(Note(cur["label"], title + ".", short, text, abs(change) / abs(cur["revenue"])))
     return pick(notes)
 
 
@@ -206,9 +212,14 @@ def return_notes(years: list[dict], financial: bool) -> list[Note]:
                  for n, a, b in parts]
         text = "; ".join(lines) + "."
         (_, e0, e1), (_, c0, c1) = parts
+        short = f"Gewinn {mrd(e0)} → {mrd(e1)}, Kapital {mrd(c0)} → {mrd(c1)}."
         if min(e0, e1, c0, c1) > 0:              # Anteil am Sprung über die Logarithmen: ln(R) = ln(Gewinn) − ln(Kapital)
             from_earnings, from_capital = math.log(e1 / e0), -math.log(c1 / c0)
             small, large = sorted((abs(from_earnings), abs(from_capital)))
+            short = ("Gewinn und Kapital trugen etwa gleich viel dazu bei." if small >= 0.75 * large else
+                     f"Vor allem durch den {'höheren' if e1 > e0 else 'niedrigeren'} Gewinn "
+                     f"({plus_pct(e1 / e0 - 1)})." if abs(from_earnings) > abs(from_capital) else
+                     f"Vor allem durch das {'kleinere' if c1 < c0 else 'größere'} Kapital ({plus_pct(c1 / c0 - 1)}).")
             text += (" Gewinn und Kapital trugen etwa gleich viel dazu bei." if small >= 0.75 * large else
                      " Den größeren Anteil hatte der **Gewinn**." if abs(from_earnings) > abs(from_capital) else
                      " Den größeren Anteil hatte das **Kapital**.")
@@ -219,7 +230,7 @@ def return_notes(years: list[dict], financial: bool) -> list[Note]:
             if k == "equity" and cur["capital"][k] < prev["capital"][k] and prev.get("buybacks"):
                 text += f" Im Geschäftsjahr {prev['label']} flossen {mrd(prev['buybacks'])} in Aktienrückkäufe."
         title = f"{cur['label']}: {name} von {pct(r0)} auf {pct(r1)}."
-        notes.append(Note(cur["label"], title, text, abs(r1 - r0)))
+        notes.append(Note(cur["label"], title, short, text, abs(r1 - r0)))
     return pick(notes)
 
 
@@ -238,6 +249,7 @@ def solidity_notes(years: list[dict]) -> list[Note]:
             continue
         text = "; ".join(f"{n} {mrd(prev[k])} → {mrd(cur[k])} ({plus_mrd(cur[k] - prev[k])})" for n, k in moved)
         net0, net1 = prev["cash_assets"] - prev["debt"], cur["cash_assets"] - cur["debt"]
+        short = f"Kasse minus Schulden: {mrd(net0)} → {mrd(net1)}."
         text += (f". Kasse minus Schulden: {mrd(net0)} → {mrd(net1)}."
                  + (" Seitdem übersteigen die Schulden die Kasse." if net0 >= 0 > net1 else
                     " Seitdem übersteigt die Kasse die Schulden." if net1 >= 0 > net0 else ""))
@@ -246,7 +258,7 @@ def solidity_notes(years: list[dict]) -> list[Note]:
             text += " Im selben Jahr wurde mehr ausgeschüttet als verdient (siehe Ausschüttung)."
         title = f"{cur['label']}: " + " und ".join(f"{n} {plus_mrd(cur[k] - prev[k])}" for n, k in moved) + "."
         score = max(abs(cur[k] - prev[k]) for _, k in moved) / abs(cur["revenue"])
-        notes.append(Note(cur["label"], title, text, score))
+        notes.append(Note(cur["label"], title, short, text, score))
     return pick(notes)
 
 
@@ -266,6 +278,7 @@ def payout_notes(years: list[dict], financial: bool, cash_name: str) -> list[Not
         title = (f"{cur['label']}: {mrd(cur['payout'])} ausgeschüttet bei {mrd(cur['cash'])} {cash_name} – "
                  f"Lücke {mrd(gap)}.")
         text = f"Davon Dividenden {mrd(cur['dividends'])} und Aktienrückkäufe {mrd(cur['buybacks'])}."
+        short = text
         prev = rows[i - 1] if i > 0 else None
         if prev is not None and not financial:
             used_cash = prev["cash_assets"] - cur["cash_assets"]
@@ -273,10 +286,13 @@ def payout_notes(years: list[dict], financial: bool, cash_name: str) -> list[Not
             text += (f" Kasse & Wertpapiere {mrd(prev['cash_assets'])} → {mrd(cur['cash_assets'])}, "
                      f"Schulden {mrd(prev['debt'])} → {mrd(cur['debt'])}.")
             if used_cash <= 0 and new_debt <= 0:
+                short = "Weder Kasse noch Schulden erklären die Lücke."
                 text += (" Weder Kasse noch Schulden erklären die Lücke; die übrigen Posten des Cashflows "
                          "(z. B. Zukäufe, Verkäufe von Geschäftsteilen) sind hier nicht aufgeschlüsselt.")
             else:
+                short = ("Bezahlt vor allem aus der Kasse." if used_cash >= new_debt else
+                         "Bezahlt vor allem mit neuen Schulden.")
                 text += (" Bezahlt wurde die Lücke vor allem **aus der Kasse**." if used_cash >= new_debt else
                          " Bezahlt wurde die Lücke vor allem **mit neuen Schulden**.")
-        notes.append(Note(cur["label"], title, text, gap / abs(cur["revenue"])))
+        notes.append(Note(cur["label"], title, short, text, gap / abs(cur["revenue"])))
     return pick(notes)

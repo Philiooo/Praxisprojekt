@@ -349,25 +349,74 @@ def peer_position(peers: list[dict], tickers: list[str], rows: list[tuple[str, s
 # --------------------------------------------------------------------------- Investment-Check
 
 
-def growth_bars(years: list[dict], cash_name: str) -> go.Figure:
-    """Grafik 2: Umsatz und Cashflow je Geschäftsjahr – zwei Reihen übereinander, jede mit eigener Skala,
-    damit auch die kleinere Größe gut lesbar bleibt."""
+def mark(fig: go.Figure, marks: dict[str, str], tops: dict[str, float], row: int | None = None,
+         inside: bool = False) -> None:
+    """Nummer eines Ausreißer-Kastens (①, ②, …) über die Säule bzw. den Punkt des Jahres schreiben
+    (inside=True: unten in die Säule, wenn darüber eine Linie verläuft).
+    marks: Jahr -> Nummer, tops: Jahr -> Höhe des höchsten Elements an dieser Stelle."""
+    order = list(tops)                     # Kategorie-Achse: Position statt Text, sonst liest Plotly "2018" als Zahl
+    for label, number in marks.items():
+        if label in tops:
+            in_bar = inside and tops[label] > 0          # negative Säule: Nummer über die Nulllinie
+            fig.add_annotation(x=order.index(label), y=0 if inside else tops[label], text=f"<b>{number}</b>",
+                               showarrow=False, yshift=18 if inside else 34,
+                               font=dict(color="#0B1628" if in_bar else COLORS["highlight"], size=20),
+                               row=row, col=1 if row else None)
+
+
+def growth_bars(years: list[dict], cash_name: str, financial: bool = False,
+                marks: dict[str, str] | None = None) -> go.Figure:
+    """Grafik 2: Umsatz und Cashflow je Geschäftsjahr – zwei Reihen übereinander, jede mit eigener Skala.
+    Linien (rechte Achse): oben das Umsatzwachstum zum Vorjahr, unten der Anteil des Cashflows am Umsatz.
+    Beim Cashflow bewusst keine Wachstumsrate: Bei negativem oder sehr kleinem Vorjahr ergäbe sie irreführende
+    Werte (von −10 auf +5 wären −150 %). Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt
+    deshalb kein Wachstum, wohl aber einen Anteil am Umsatz."""
     labels = [y["label"] for y in years]
-    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.12, subplot_titles=("Umsatz", cash_name))
-    for row, key, color in [(1, "revenue", COLORS["present"]), (2, "cash", COLORS["plus"])]:
+    margin_name = "Nettomarge" if financial else "Anteil am Umsatz"
+    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.14,
+                        specs=[[{"secondary_y": True}], [{"secondary_y": True}]],
+                        subplot_titles=("Umsatz · Linie: Veränderung zum Vorjahr",
+                                        f"{cash_name} · Linie: {margin_name}"))
+    growth = [None] + [y["revenue"] / p["revenue"] - 1 if p["revenue"] and not y["label"].startswith("TTM") else None
+                       for p, y in zip(years, years[1:])]
+    margin = [y["cash"] / y["revenue"] if y["cash"] is not None and y["revenue"] else None for y in years]
+    tops = {}
+    for row, key, color, line, line_name in [(1, "revenue", COLORS["present"], growth, "Veränderung zum Vorjahr"),
+                                             (2, "cash", COLORS["plus"], margin, margin_name)]:
         values = [None if y[key] is None else y[key] / 1e9 for y in years]
+        known = [v for v in values if v is not None] or [1]
         fig.add_bar(x=labels, y=values, marker_color=color, text=[de(v) if v is not None else "" for v in values],
-                    textposition="outside", hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra></extra>", row=row, col=1)
-        top = max([v for v in values if v is not None] or [1])
-        fig.update_yaxes(title="Mrd. $", range=[min(0, *[v for v in values if v is not None]) * 1.2, top * 1.22],
-                         row=row, col=1)
-    style(fig, 460, showlegend=False)
+                    textposition="outside", hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra></extra>",
+                    row=row, col=1, secondary_y=False)
+        fig.add_scatter(x=labels, y=[None if v is None else v * 100 for v in line], name=line_name,
+                        mode="lines+markers", line=dict(color=COLORS["highlight"], width=2), marker=dict(size=7),
+                        connectgaps=False, hovertemplate="%{x}: %{y:.1f} %<extra>" + line_name + "</extra>",
+                        row=row, col=1, secondary_y=True)
+        bars = [min(0, *known) * 1.2, max(0, *known) * 1.3 or 1]
+        shown = [v * 100 for v in line if v is not None] or [0]
+        pad = (max(0, *shown) - min(0, *shown)) * 0.15 or 5
+        lines = [min(0, *shown) - pad * (min(shown) < 0), max(0, *shown) + pad]
+        # Nulllinien beider Achsen auf dieselbe Höhe legen, sonst steht 0 % neben z. B. −10 Mrd. $
+        f_bars, f_lines = -bars[0] / bars[1], -lines[0] / lines[1]
+        if f_bars > f_lines:
+            lines[0] = -f_bars * lines[1]
+        else:
+            bars[0] = -f_lines * bars[1]
+        fig.update_yaxes(title="Mrd. $", range=bars, row=row, col=1, secondary_y=False)
+        step = next((d for d in (5, 10, 20, 25, 50, 100, 200, 500) if (lines[1] - lines[0]) / d <= 6), 1000)
+        fig.update_yaxes(ticksuffix=" %", tick0=0, dtick=step, showgrid=False, zeroline=False, range=lines,
+                         row=row, col=1, secondary_y=True)
+        if row == 2:
+            tops = {lab: max(v or 0, 0) for lab, v in zip(labels, values)}
+    style(fig, 520, showlegend=False)
     fig.update_xaxes(type="category")
     fig.update_annotations(font=dict(color="#8FA8C8", size=13), x=0, xanchor="left")
+    mark(fig, marks or {}, tops, row=2, inside=True)
     return fig
 
 
-def returns_chart(years: list[dict], costs: list[float | None], financial: bool) -> go.Figure:
+def returns_chart(years: list[dict], costs: list[float | None], financial: bool,
+                  marks: dict[str, str] | None = None) -> go.Figure:
     """Grafik 3: Rendite gegen Kapitalkosten. Grüne Fläche = Abstand, also der Wert, den das Unternehmen schafft."""
     key, name = ("roe", "Eigenkapitalrendite (ROE)") if financial else ("roc", "Kapitalrendite (ROC)")
     cost_name = "Eigenkapitalkosten" if financial else "Kapitalkosten (WACC)"
@@ -386,10 +435,12 @@ def returns_chart(years: list[dict], costs: list[float | None], financial: bool)
         fig.add_scatter(x=labels, y=[None if y["ebit_margin"] is None else y["ebit_margin"] * 100 for y, _ in shown],
                         name="EBIT-Marge", mode="lines", line=dict(color="#8FA8C8", width=1.5),
                         hovertemplate="%{x}: %{y:.1f} %<extra>EBIT-Marge</extra>")
-    return style(fig, 380, yaxis=dict(ticksuffix=" %", rangemode="tozero"), xaxis=dict(type="category"))
+    style(fig, 400, yaxis=dict(ticksuffix=" %", rangemode="tozero"), xaxis=dict(type="category"))
+    mark(fig, marks or {}, {y["label"]: y[key] * 100 for y, _ in shown})
+    return fig
 
 
-def solidity_chart(years: list[dict]) -> go.Figure:
+def solidity_chart(years: list[dict], marks: dict[str, str] | None = None) -> go.Figure:
     """Grafik 4: Kasse und Wertpapiere gegen Schulden zum Ende jedes Geschäftsjahres."""
     labels = [y["label"] for y in years]
     fig = go.Figure()
@@ -397,10 +448,13 @@ def solidity_chart(years: list[dict]) -> go.Figure:
                 marker_color=COLORS["plus"], hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>Kasse & Wertpapiere</extra>")
     fig.add_bar(x=labels, y=[y["debt"] / 1e9 for y in years], name="Schulden", marker_color=COLORS["minus"],
                 hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>Schulden</extra>")
-    return style(fig, 380, barmode="group", yaxis=dict(title="Mrd. $"), xaxis=dict(type="category"))
+    top = max(max(y["cash_assets"], y["debt"]) / 1e9 for y in years) if years else 1
+    style(fig, 400, barmode="group", yaxis=dict(title="Mrd. $", range=[0, top * 1.2]), xaxis=dict(type="category"))
+    mark(fig, marks or {}, {y["label"]: max(y["cash_assets"], y["debt"]) / 1e9 for y in years})
+    return fig
 
 
-def payout_chart(years: list[dict], cash_name: str) -> go.Figure:
+def payout_chart(years: list[dict], cash_name: str, marks: dict[str, str] | None = None) -> go.Figure:
     """Grafik 5: Ausschüttung (Dividenden + Netto-Rückkäufe) gegen den Cashflow, aus dem sie bezahlt werden soll."""
     labels = [y["label"] for y in years]
     fig = go.Figure()
@@ -411,4 +465,9 @@ def payout_chart(years: list[dict], cash_name: str) -> go.Figure:
     fig.add_scatter(x=labels, y=[None if y["cash"] is None else y["cash"] / 1e9 for y in years], name=cash_name,
                     mode="lines+markers", line=dict(color=COLORS["plus"], width=3),
                     hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>" + cash_name + "</extra>")
-    return style(fig, 380, barmode="stack", yaxis=dict(title="Mrd. $"), xaxis=dict(type="category"))
+    tops = {y["label"]: max(y["payout"], y["cash"] or 0) / 1e9 for y in years}
+    style(fig, 400, barmode="stack", yaxis=dict(title="Mrd. $", range=[min(0, *[(y["cash"] or 0) / 1e9 for y in years])
+                                                                       * 1.2, max(tops.values() or [1]) * 1.2]),
+          xaxis=dict(type="category"))
+    mark(fig, marks or {}, tops)
+    return fig

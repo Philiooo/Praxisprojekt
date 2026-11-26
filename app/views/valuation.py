@@ -36,12 +36,6 @@ def say(text: str) -> None:
     st.info(text.replace("$", "\\$"))
 
 
-def help_box(text: str) -> None:
-    """Aufklappbarer Kasten unter einem Diagramm."""
-    with st.expander("So liest du das Diagramm"):
-        st.write(text.replace("$", "\\$"))
-
-
 def fmt(name: str, value) -> str:
     if value is None:
         return "–"
@@ -177,7 +171,9 @@ with st.container(border=True):
 
 with st.container(border=True):
     st.subheader("4 · Wie sicher ist diese Zahl?")
-    st.caption("Welche Annahme bewegt den fairen Wert am stärksten? Jeder Balken ändert genau eine Annahme.")
+    st.caption("Welche Annahme bewegt den fairen Wert am stärksten? Jeder Balken ändert genau eine Annahme; ein langer "
+               "Balken heißt: Diese Annahme verdient besondere Sorgfalt. Im Satz darunter zählen nur Kombinationen, "
+               "bei denen das Dauerwachstum nicht über dem risikolosen Zins liegt (WI 3.18).")
     st.plotly_chart(charts.tornado(t_rows, v), width="stretch", config=plotly_config)
     allowed = [not bad for bad in charts.above_risk_free(grid, x.risk_free_rate)]   # Regel 3.18: g ≤ Zins
     cells = [val for row in grid["values"] for val, ok in zip(row, allowed) if val is not None and ok]
@@ -189,9 +185,6 @@ with st.container(border=True):
                f"erreicht den Kurs von {de(v.market_price, 2)} $ – das Urteil ist robust.")
     say(f"Am stärksten wirkt **{top[0]}**: Der Wert schwankt dann zwischen **{de(top[2], 2)} $** und "
         f"**{de(top[1], 2)} $**. {verdict}")
-    help_box("Ein langer Balken bedeutet: Diese Annahme ist sehr wichtig und sollte besonders sorgfältig geprüft "
-             "werden. Für den Satz oben zählen nur Kombinationen, bei denen das Dauerwachstum nicht über dem "
-             "risikolosen Zins liegt – mehr lässt das Modell nicht zu (WI 3.18).")
     st.markdown(f"**Selbst ausprobieren:** {discount_name} frei wählen – die Bewertung wird komplett neu gerechnet.")
     base_rate = round(discount * 100, 1)
     slider_col, result_col = st.columns([3, 1])
@@ -210,8 +203,10 @@ with st.container(border=True):
 
 with st.container(border=True):
     st.subheader("5 · Hat das Modell früher gestimmt?")
-    st.caption("Jeder Punkt ist eine frühere Quartalsbewertung: was das Modell damals sagte (links/rechts) und ob die "
-               "Aktie im Jahr danach besser oder schlechter lief als der S&P 500 (oben/unten).")
+    st.caption("Jeder Punkt ist eine frühere Quartalsbewertung: was das Modell damals sagte (rechts = günstig, links = "
+               "teuer) und ob die Aktie im Jahr danach besser oder schlechter lief als der S&P 500 (oben/unten, "
+               "Kursänderung der Aktie minus Index). Grün: Die Richtung stimmte, rot: nicht. Genutzt werden alle "
+               "gespeicherten Quartalsbewertungen, auch die nach dem gewählten Stichtag.")
     history = load_history(db, v.ticker)
     now = datetime.now(timezone.utc)
     prices = price_series(db, v.ticker, history[0]["date"], now) if history else []
@@ -231,12 +226,6 @@ with st.container(border=True):
                    "README 5.5) zeigt die Abweichung zwischen fairem Wert und Kurs keine Vorhersagekraft für das "
                    "Folgejahr. Das Ergebnis eines einzelnen Unternehmens ist deshalb kein Beleg in die eine oder "
                    "andere Richtung.")
-        help_box("Rechts von der Mitte fand das Modell die Aktie günstig (fairer Wert über dem Kurs), links teuer. "
-                 "Oben lief die Aktie im Jahr danach besser als der S&P 500, unten schlechter (Kursänderung der Aktie "
-                 "minus Kursänderung des Index). So zählt nicht, dass in guten Börsenjahren fast alles steigt. Grün: "
-                 "Die Richtung des Modells stimmte (rechts oben oder links unten), rot: Sie stimmte nicht. Der "
-                 "Rückblick nutzt alle gespeicherten Quartalsbewertungen, auch die nach dem gewählten Stichtag. Er "
-                 "ist eine Einordnung, kein statistischer Test.")
 
 # --------------------------------------------------------------------------- Alle Zahlen
 

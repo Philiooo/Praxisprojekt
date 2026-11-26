@@ -3,7 +3,7 @@
 Statt der echten MongoDB läuft eine Datenbank im Arbeitsspeicher (mongomock) mit einem kleinen, künstlichen
 Datenbestand: sechs Softwareunternehmen, sechs Banken, der S&P 500, Zins, Risikoprämie und Bonitätstabelle.
 Geprüft wird, was die Rechentests allein nicht zeigen: Stichtagsregel in den Abfragen, Pfadwahl, Bottom-up-Beta
-aus der Vergleichsgruppe, Speicherung in drei Phasen und der systematische Rückblick.
+aus der Vergleichsgruppe, Speicherung in drei Phasen, der systematische Rückblick und die Bewertungsübersicht.
 """
 
 import math
@@ -14,7 +14,8 @@ import pytest
 
 from app.db.schema import COMPANIES, COMPUTED_INPUTS, DCF_RESULTS, INDEX_CHANGES, MARKET_DATA, PRICES, RAW_DATA, STATEMENTS
 from app.domain.valuation import MODEL_VERSION
-from app.pipeline import backtest
+from app.pipeline import backtest, screener
+from app.pipeline.check import yearly_figures
 from app.pipeline.inputs import collect_inputs
 from app.pipeline.run import run_valuation
 
@@ -143,3 +144,32 @@ def test_systematic_backtest_values_all_members_and_measures_excess_returns(db):
     market = backtest.price_return(db, "^GSPC", day, end)
     p = next(p for p in points if p["ticker"] == "S2")
     assert p["excess"] == pytest.approx(backtest.price_return(db, "S2", day, end) - market)
+
+
+def test_screener_values_all_members_once_and_groups_them(db):
+    day = datetime(2022, 11, 15, tzinfo=UTC)
+    calls = []
+    members, errors = screener.screen(db, day, lambda n, count: calls.append((n, count)))
+    assert len(members) == 12 and calls[-1] == (12, 12)
+    rows = screener.load_results(db, day)
+    assert len(rows) + len(errors) == 12
+    assert {r["group"] for r in rows} <= {screener.UNDER, screener.SLIGHTLY_UNDER, screener.SLIGHTLY_OVER,
+                                          screener.OVER}
+    assert [r["difference_percent"] for r in rows] == sorted((r["difference_percent"] for r in rows), reverse=True)
+    assert screener.screen(db, day)[1] == errors                        # zweiter Lauf: nur die Abbrüche erneut
+    assert db[DCF_RESULTS].count_documents({"series": screener.SERIES, "valuation_date": day}) == len(rows)
+
+
+def test_group_limits_match_the_model_signal():
+    assert screener.group_of(0.20) == screener.UNDER
+    assert screener.group_of(0.0) == screener.SLIGHTLY_UNDER
+    assert screener.group_of(-0.01) == screener.SLIGHTLY_OVER
+    assert screener.group_of(-0.21) == screener.OVER
+
+
+def test_yearly_figures_carry_the_fcff_building_blocks(db):
+    """Die Bausteine für die Ausreißer-Kästen ergeben zusammen den FCFF des Jahres."""
+    years = yearly_figures(db, "S0", datetime(2024, 11, 15, tzinfo=UTC), False)
+    y = years[-2]                                                        # letztes volles Geschäftsjahr
+    assert y["ebit"] - y["taxes"] - y["capex"] + y["depreciation"] - y["delta_wc"] == pytest.approx(y["cash"])
+    assert y["roc"] == pytest.approx(y["roc_earnings"] / y["roc_capital"])

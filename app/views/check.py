@@ -1,6 +1,7 @@
 """Seite „Investment-Check“: Soll ich in dieses Unternehmen investieren?
 
-Oben ein Gesamturteil und sechs Kriterien mit Ampel, darunter je Kriterium ein Diagramm.
+Oben ein Gesamturteil und sechs Kriterien mit Ampel, darunter je Kriterium ein Diagramm. Auffällige Jahre
+(Ausreißer) werden automatisch erkannt, im Diagramm nummeriert und darunter in ihre Bausteine zerlegt.
 Die Herleitung des fairen Werts steht auf der Seite „Herleitung“, jede einzelne Zahl im „Rechenweg“.
 """
 
@@ -10,6 +11,7 @@ import streamlit as st
 
 from app.domain.scorecard import (GREEN, GREY, RED, YELLOW, Check, cagr, rate_growth, rate_payout, rate_peers,
                                   rate_profitability, rate_stability, rate_valuation, verdict)
+from app.domain.outliers import Note, cash_notes, number_notes, payout_notes, return_notes, solidity_notes
 from app.domain.valuation import ValuationError
 from app.pipeline.check import cost_by_year, peer_rows, peer_score
 from app.pipeline.history import history_dates, load_history, missing_dates, price_series, run_history
@@ -28,9 +30,16 @@ def say(text: str) -> None:
     st.info(text.replace("$", "\\$"))
 
 
-def help_box(text: str) -> None:
-    with st.expander("So liest du das Diagramm"):
-        st.write(text.replace("$", "\\$"))
+def explain(notes: list[Note]) -> None:
+    """Ausreißer-Kästen unter einem Diagramm: das Was aus den Bausteinen, nicht das Warum (siehe outliers.py)."""
+    for note in notes:
+        with st.container(border=True):
+            st.markdown(f"**{note.number} {note.title}** :orange-badge[automatisch aus den Bausteinen]  \n"
+                        f"{note.text}".replace("$", "\\$"))
+
+
+def marks(notes: list[Note]) -> dict[str, str]:
+    return {n.label: n.number for n in notes}
 
 
 def mrd(x: float | None) -> str:
@@ -42,11 +51,13 @@ def mrd(x: float | None) -> str:
 st.title("Investment-Check")
 db = require_database()
 companies = {c["ticker"]: c for c in company_list()}
+previous = st.session_state.get("request") or {}         # z. B. aus der Bewertungsübersicht geöffnet
+start = previous.get("ticker") if previous.get("ticker") in companies else "AAPL"
 with st.sidebar:
     ticker = st.selectbox("Unternehmen", list(companies),
                           format_func=lambda t: f"{t} – {companies[t].get('name') or ''}",
-                          index=list(companies).index("AAPL") if "AAPL" in companies else 0)
-    day = st.date_input("Stichtag", value=date(2024, 10, 16), format="DD.MM.YYYY")
+                          index=list(companies).index(start) if start in companies else 0)
+    day = st.date_input("Stichtag", value=previous.get("day", date(2024, 10, 16)), format="DD.MM.YYYY")
     with st.expander("Annahmen anpassen"):
         use_beta = st.checkbox("Beta vorgeben")
         beta = st.number_input("Beta", value=1.0, step=0.01, format="%.3f", disabled=not use_beta)
@@ -112,6 +123,11 @@ payout_sum = sum(y["payout"] for y in recent)
 cash_sum = sum(y["cash"] or 0 for y in recent)
 rows = peer_rows(financial)
 better, total = peer_score(peers, v.ticker, rows)
+notes_cash = cash_notes(years, financial, cash_short)
+notes_return = return_notes(years, financial)
+notes_solidity = [] if financial else solidity_notes(years)
+notes_payout = payout_notes(years, financial, cash_short)
+number_notes([notes_cash, notes_return, notes_solidity, notes_payout])     # ①, ②, … fortlaufend auf der Seite
 
 checks = [
     Check("Bewertung", rate_valuation(v.difference_percent),
@@ -158,7 +174,9 @@ for start in (0, 3):
 
 with st.container(border=True):
     st.subheader("1 · Ist die Aktie günstig?")
-    st.caption("Fairer Wert, Spanne bei geänderten Annahmen und Kurs auf einer Achse; darunter der Verlauf je Quartal.")
+    st.caption("Fairer Wert, Spanne bei geänderten Annahmen und Kurs auf einer Achse; darunter der Verlauf je Quartal. "
+               "Kaufzone: fairer Wert mindestens 20 % über dem Kurs, „Nicht kaufen“: mindestens 20 % darunter "
+               "(WI Tab. 6.3).")
     t_rows = charts.tornado_rows(sensitivity(collected, v), v, cost_name)
     low = min([v.intrinsic_value] + [r[2] for r in t_rows])
     high = max([v.intrinsic_value] + [r[1] for r in t_rows])
@@ -170,73 +188,76 @@ with st.container(border=True):
         say(f"Der faire Wert liegt **{de(abs(v.difference_percent) * 100, 1)} % "
             f"{'über' if v.difference_percent >= 0 else 'unter'}** dem Kurs ({v.investment_signal}). "
             f"In den letzten {len(history)} Quartalen lag die Aktie **{in_buy}-mal** in der Kaufzone.")
-    help_box("Oben: Die Raute ist der faire Wert, der helle Balken die Spanne, wenn sich Kapitalkosten, Wachstum oder "
-             "Cashflow ändern; die gelbe Linie ist der Kurs. Unten: Liegt der Kurs (gelb) unter der grünen Linie, war "
-             "der faire Wert mindestens 20 % höher als der Kurs – nach WI Tab. 6.3 ein Kauf. Über der roten Linie war "
-             "die Aktie mehr als 20 % zu teuer.")
 
 # --------------------------------------------------------------------------- 2 Wachstum
 
 with st.container(border=True):
     st.subheader("2 · Wächst das Unternehmen?")
-    st.caption(f"Umsatz und {cash_name} je Geschäftsjahr; die letzte Säule sind die letzten vier Quartale (TTM).")
-    st.plotly_chart(charts.growth_bars(years, cash_name), width="stretch", config=plotly_config)
+    st.caption(f"Umsatz und {cash_name} je Geschäftsjahr; die letzte Säule sind die letzten vier Quartale (TTM). "
+               f"Linien (rechte Achse): Umsatzwachstum zum Vorjahr und Anteil des {cash_short}s am Umsatz. "
+               "Grün, wenn der Umsatz mindestens 2 %-Punkte schneller wächst als das Dauerwachstum des Modells und "
+               "der Cashflow mitwächst.")
+    st.plotly_chart(charts.growth_bars(years, cash_name, financial, marks(notes_cash)), width="stretch",
+                    config=plotly_config)
+    margins = [y["cash"] / y["revenue"] for y in full[-span - 1:] if y["cash"] is not None and y["revenue"]]
     say(f"Über {span} Jahre wuchs der Umsatz um **{'–' if revenue_cagr is None else signed(revenue_cagr)} pro Jahr**, "
         f"der {cash_name} um **{'–' if cash_cagr is None else signed(cash_cagr)}**. Zum Vergleich: Das Modell "
-        f"rechnet langfristig mit {de(c['g_stable'] * 100, 2)} %.")
-    help_box("Die durchschnittliche Wachstumsrate (CAGR) ist das gleichmäßige jährliche Wachstum, das vom ersten zum "
-             "letzten Jahr führt. Grün gilt, wenn der Umsatz mindestens 2 %-Punkte schneller wächst als das "
-             "Dauerwachstum des Modells und auch der Cashflow mitwächst.")
+        f"rechnet langfristig mit {de(c['g_stable'] * 100, 2)} %."
+        + (f" Vom Umsatz blieben im Schnitt **{de(sum(margins) / len(margins) * 100)} %** als {cash_short} übrig "
+           f"({full[-span - 1]['label']}: {de(margins[0] * 100)} %, zuletzt {de(margins[-1] * 100)} %)."
+           if len(margins) == span + 1 else ""))
+    explain(notes_cash)
 
 # --------------------------------------------------------------------------- 3 Profitabilität
 
 with st.container(border=True):
     st.subheader("3 · Verdient es gut?")
     st.caption(f"{'Eigenkapitalrendite' if financial else 'Kapitalrendite'} gegen {cost_name}. Liegt die grüne Linie "
-               "über der roten, schafft das Unternehmen Wert.")
+               "über der roten, schafft das Unternehmen Wert (grün ab 2 %-Punkten Vorsprung). Die Kapitalkosten "
+               "früherer Jahre stammen aus den gespeicherten Quartalsbewertungen."
+               + ("" if financial else " Zum Kapital zählt auch die Forschung und Entwicklung der letzten 2 bis 10 "
+                                       "Jahre (je nach Branche, Damodaran)."))
     costs = cost_by_year(years, history)
     costs[-1] = cost                                          # letzte Säule: Kapitalkosten dieser Bewertung
     if all(k is None for k in costs[:-1]):                    # keine früheren Bewertungen (nicht bewertbar)
         costs = [cost] * len(years)
         st.caption(f"Für frühere Jahre liegt keine Bewertung vor; dort gilt der heutige {cost_name}.")
-    st.plotly_chart(charts.returns_chart(years, costs, financial), width="stretch", config=plotly_config)
+    st.plotly_chart(charts.returns_chart(years, costs, financial, marks(notes_return)), width="stretch",
+                    config=plotly_config)
     if return_rate is not None:
         say(f"Mit jedem investierten Dollar verdient das Unternehmen **{de(return_rate * 100)} Cent** nach Steuern – "
             f"die Kapitalgeber erwarten **{de(cost * 100, 1)} Cent**.")
-    help_box("Damodaran: Wachstum schafft nur dann Wert, wenn die Rendite auf das eingesetzte Kapital über den "
-             "Kapitalkosten liegt. Die grüne Fläche ist dieser Vorsprung. Die Kapitalkosten früherer Jahre stammen "
-             "aus den gespeicherten Quartalsbewertungen."
-             + ("" if financial else " Zum eingesetzten Kapital zählt auch die Forschung und Entwicklung der letzten "
-                                     "Jahre – je nach Branche 2 bis 10 Jahre (Damodaran), wie in der Bewertung."))
+    explain(notes_return)
 
 # --------------------------------------------------------------------------- 4 Stabilität
 
 if not financial:
     with st.container(border=True):
         st.subheader("4 · Ist es finanziell solide?")
-        st.caption("Kasse und Wertpapiere gegen Schulden zum Ende jedes Geschäftsjahres.")
-        st.plotly_chart(charts.solidity_chart(years), width="stretch", config=plotly_config)
+        st.caption("Kasse und Wertpapiere gegen Schulden zum Ende jedes Geschäftsjahres. Das Rating ergibt sich aus "
+                   "der Zinsdeckung (EBIT ÷ Zinsaufwand, Damodaran): grün ab A-, rot schlechter als BBB.")
+        st.plotly_chart(charts.solidity_chart(years, marks(notes_solidity)), width="stretch", config=plotly_config)
         net = last.get("cash_assets", 0) - last.get("debt", 0)
         say(f"Synthetisches Rating **{c.get('rating')}**. "
             + (f"Die Kasse übersteigt die Schulden um **{mrd(net)}** – das Unternehmen könnte alles sofort tilgen."
                if net >= 0 else f"Die Schulden übersteigen die Kasse um **{mrd(-net)}**."))
-        help_box("Das Rating ergibt sich aus der Zinsdeckung (EBIT ÷ Zinsaufwand) nach Damodarans Tabelle. "
-                 "A- oder besser gilt als solide, schlechter als BBB als riskant.")
+        explain(notes_solidity)
 
 # --------------------------------------------------------------------------- 5 Ausschüttung
 
 with st.container(border=True):
     st.subheader(f"{'4' if financial else '5'} · Was kommt bei mir als Aktionär an?")
-    st.caption(f"Balken: Dividenden und Aktienrückkäufe. Linie: {cash_name}, aus dem die Ausschüttung bezahlt wird.")
-    st.plotly_chart(charts.payout_chart(years, cash_name), width="stretch", config=plotly_config)
+    st.caption(f"Balken: Dividenden und Aktienrückkäufe (zählen wie Dividenden). Linie: {cash_name}, aus dem die "
+               "Ausschüttung bezahlt wird. Grün, wenn die Ausschüttung der letzten 5 Jahre gedeckt ist, rot ab "
+               "25 % darüber.")
+    st.plotly_chart(charts.payout_chart(years, cash_name, marks(notes_payout)), width="stretch", config=plotly_config)
     if cash_sum > 0:
         share = payout_sum / cash_sum
         say(f"In den letzten {len(recent)} Jahren gingen **{mrd(payout_sum)}** an die Aktionäre – "
             f"**{de(share * 100)} %** vom {cash_short}. "
             + ("Die Ausschüttung ist vollständig verdient." if share <= 1 else
                "Ein Teil wird aus der Kasse oder mit Schulden bezahlt – auf Dauer geht das nicht."))
-    help_box("Aktienrückkäufe zählen wie Dividenden: Sie geben Geld an die Aktionäre zurück, weil jede verbleibende "
-             "Aktie danach einen größeren Anteil am Unternehmen hat.")
+    explain(notes_payout)
 
 # --------------------------------------------------------------------------- 6 Branche
 

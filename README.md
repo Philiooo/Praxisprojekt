@@ -7,7 +7,8 @@ Discounted-Cashflow-Modell nach Aswath Damodaran bewertet und daraus die Frage b
 in dieses Unternehmen zu investieren?** Dazu stellt sie dem fairen Wert fünf Qualitätskriterien (Wachstum,
 Profitabilität, finanzielle Stabilität, Ausschüttung, Branche) gegenüber, zeigt den Rechenweg vollständig,
 rechnet dieselbe Bewertung für jedes Quartal der letzten zehn Jahre nach und vergleicht das Unternehmen mit
-seiner Branche. Das Bewertungsmodell selbst wurde im vorangegangenen WI-Projekt konzipiert. Diese Arbeit setzt es
+seiner Branche. Eine Bewertungsübersicht zeigt, wie das Modell alle Unternehmen des S&P 500 an einem Stichtag
+einordnet (unterbewertet, fair bewertet, überbewertet). Das Bewertungsmodell selbst wurde im vorangegangenen WI-Projekt konzipiert. Diese Arbeit setzt es
 um, legt dabei besonderes Gewicht auf **stichtagsgenaue Daten** (eine Bewertung zum 16.10.2024 verwendet nur
 Informationen, die an diesem Tag öffentlich bekannt waren) und ergänzt die im WI-Projekt für das Praxisprojekt
 **geplanten Verfeinerungen** nach Damodaran: normalisiertes Basisjahr, gesetzlicher Steuersatz und eine am
@@ -549,6 +550,21 @@ bewerteten Qualitätskriterien grün und keines rot ist. Daraus ergeben sich sec
 Auch die Kennzahlen des Investment-Checks folgen dem Stichtagsprinzip: Es zählen nur Geschäftsjahre und
 Quartale, die am Stichtag veröffentlicht waren.
 
+**Ausreißer.** Springt eine Größe in einem Jahr auffällig (z. B. der Free Cashflow um mindestens 30 %), erkennt
+die Seite das automatisch, nummeriert das Jahr im Diagramm und zerlegt den Sprung darunter in seine Bausteine:
+beim Free Cashflow in EBIT, Steuern, Investitionen, Abschreibungen und Working Capital, bei der Kapitalrendite
+in Gewinn und eingesetztes Kapital, bei der Ausschüttung in die Veränderung von Kasse und Schulden. Erklärt wird
+damit, **was** sich verändert hat, nicht **warum**: Die Gründe (etwa eine Steuerreform oder ein Produktzyklus)
+stehen im Text der Geschäftsberichte, der nicht in der Datenbank liegt. Regeln und Grenzen:
+[methodik.md, 9.3](docs/methodik.md#93-ausreißer-kästen).
+
+**Bewertungsübersicht.** Eine eigene Seite bewertet alle Mitglieder des S&P 500 an einem frei wählbaren
+Stichtag mit demselben Modell und teilt sie nach der Abweichung zwischen fairem Wert und Kurs ein, mit
+denselben Grenzen wie die Indikation (±20 %, Tab. 6.3): unterbewertet, fair bewertet (leicht unter- bzw.
+überbewertet), überbewertet und nicht bewertbar (mit Grund). Sie zeigt bewusst keine Kaufliste, sondern nur
+die Einordnung durch das Modell; wie wenig diese über das Folgejahr aussagt, zeigt
+[5.5](#55-systematischer-rückblick).
+
 ### 3.8 Verfeinerungen des Modells
 
 Das WI-Projekt bezeichnet seine Vereinfachungen ausdrücklich als vorläufig und nennt in Kap. 9.5.6 sechs
@@ -655,6 +671,7 @@ dcf/
     │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation, Normalisierung, F&E, Steuersatz
     │   ├── rd_life.py        Nutzungsdauer der F&E je Branche (Damodaran, R&DConv.xls)
     │   ├── scorecard.py      Investment-Check: Ampelgrenzen und Gesamturteil
+    │   ├── outliers.py       Investment-Check: Ausreißer erkennen und in Bausteine zerlegen
     │   ├── evaluation.py     Statistik des systematischen Rückblicks (Quintile, Rangkorrelation)
     │   ├── beta.py           Beta-Regression, Bottom-up-Beta (bereinigen, zurückrechnen, Median)
     │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
@@ -680,12 +697,14 @@ dcf/
     │   ├── run.py            Bewertung ausführen und speichern
     │   ├── history.py        Verlauf je Quartal, Rückblick, Branchenkennzahlen
     │   ├── check.py          Kennzahlen je Geschäftsjahr für den Investment-Check
-    │   └── backtest.py       systematischer Rückblick über alle S&P-500-Unternehmen
+    │   ├── backtest.py       systematischer Rückblick über alle S&P-500-Unternehmen
+    │   └── screener.py       Bewertungsübersicht: alle S&P-500-Unternehmen an einem Stichtag
     ├── views/
     │   ├── check.py          Seite Investment-Check (Startseite)
     │   ├── valuation.py      Seite Herleitung
     │   ├── calculation.py    Seite Rechenweg
     │   ├── sector.py         Seite Branche
+    │   ├── screener.py       Seite Bewertungsübersicht
     │   ├── charts.py         alle Diagramme
     │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
     └── tests/
@@ -693,7 +712,8 @@ dcf/
         ├── test_scorecard.py automatische Tests des Investment-Checks (5)
         ├── test_damodaran.py automatische Tests der Verfeinerungen (20)
         ├── test_evaluation.py   Tests der Statistik des Rückblicks (4)
-        └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (6)
+        ├── test_outliers.py  Tests der Ausreißer-Kästen (7)
+        └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (9)
 ```
 
 ### 4.3 Datenfluss
@@ -816,6 +836,10 @@ Ergebnis vor Steuern, negatives investiertes Kapital, Kapitalkosten ≤ Dauerwac
 (`rate_valuation`, `rate_growth`, …) und das Gesamturteil (`verdict`). Alle Grenzen stehen als Konstanten am
 Dateianfang, damit sie sich begründen und ändern lassen ([3.7](#37-investment-check)).
 
+**`domain/outliers.py`** erkennt die Ausreißer der Grafiken 2 bis 5 und zerlegt sie in Bausteine
+(`cash_notes`, `return_notes`, `solidity_notes`, `payout_notes`). Wie `scorecard.py` reine Funktionen mit den
+Grenzen als Konstanten am Dateianfang; die Seite vergibt nur noch die Nummern und zeichnet die Kästen.
+
 **`domain/beta.py`** bildet Monatsschlusskurse, Monatsrenditen und die Regression, dazu die Bausteine des
 Bottom-up-Betas: `unlever`, `relever` und `peer_median` ([3.4](#34-kapitalkosten-und-beta)). `pipeline/inputs.py`
 sucht die Vergleichsgruppe (`bottom_up_beta`); die Monatsrenditen jedes Unternehmens werden dabei nur einmal
@@ -842,12 +866,18 @@ S&P 500) und Branchenvergleich.
 bekannt waren) plus die letzten vier Quartale (TTM) Umsatz, Free Cashflow, Kapital- und Eigenkapitalrendite,
 Kasse, Schulden und Ausschüttung zusammen. Es verwendet dieselbe Stichtagsregel (`known_at`), dieselbe
 FCFF-Formel und dieselbe Kapitalisierung der Forschung wie die Bewertung. Die Kapitalkosten früherer Jahre stammen aus den gespeicherten
-Quartalsbewertungen.
+Quartalsbewertungen. Für die Ausreißer-Kästen liefert es zusätzlich die Bausteine des FCFF und der
+Kapitalrendite je Jahr. Verlustjahre werden mit Steuersatz 0 gerechnet und erscheinen als negativer Free
+Cashflow statt als Lücke.
 
 **`pipeline/backtest.py`** bewertet für den systematischen Rückblick ([5.5](#55-systematischer-rückblick)) alle
 Mitglieder des S&P 500 an je einem Stichtag pro Jahr, speichert die Läufe mit `series = "rueckblick"` und
 setzt nach einem Abbruch dort fort, wo er aufgehört hat. Die Statistik (Quintile, Rangkorrelation nach
 Spearman) liegt als reine Funktionen in `domain/evaluation.py`.
+
+**`pipeline/screener.py`** bewertet für die Bewertungsübersicht alle Mitglieder am gewählten Stichtag
+(`screen`), speichert mit `series = "uebersicht"`, rechnet bei einem zweiten Aufruf nur Fehlendes und liest die
+Ergebnisse mit Name, Sektor und Gruppe (`load_results`, `group_of`).
 
 **`views/`** enthält je Seite eine Datei. Alle Diagramme liegen in `charts.py`, damit Farben und Beschriftungen
 einheitlich sind. Aufwendige Abfragen (Branche: rund 80 Unternehmen je Sektor) werden mit `st.cache_data`
@@ -880,8 +910,9 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 53 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
-`test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_integration.py`, alle unter `app/tests/`):
+**Automatische Tests** (`pytest`, 63 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
+`test_damodaran.py`, 4 in `test_evaluation.py`, 7 in `test_outliers.py`, 9 in `test_integration.py`, alle unter
+`app/tests/`):
 
 | Bereich | Geprüft wird |
 |---|---|
@@ -904,7 +935,8 @@ dem dort dokumentierten Wert verglichen.
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Systematischer Rückblick | Rangplätze bei gleichen Werten, Rangkorrelation, Quintile je Jahr, Mehrrendite je Gruppe |
-| Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig |
+| Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig; Bewertungsübersicht bewertet alle Mitglieder einmal, sortiert und gruppiert sie; die FCFF-Bausteine eines Jahres ergeben den FCFF |
+| Ausreißer-Kästen | Bausteine ergeben genau die Veränderung des FCFF; 30-%- und 2-%-Grenze; Vorzeichenwechsel ohne irreführende Prozentzahl; Sprung und Gegenbewegung in einem Kasten (Einmaleffekt); TTM wird nicht geprüft; Rendite nach Gewinn und Kapital zerlegt; Ausschüttungslücke aus der Kasse; fortlaufende Nummern |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
 
 Die Tests benötigen keine laufende Datenbank und laufen in wenigen Sekunden. Die Integrationstests bauen
@@ -1004,9 +1036,10 @@ Fragen der Datenabgrenzung und der Messung von Reinvestition ab.
 
 ### 5.3 Dashboard
 
-Die Oberfläche besteht aus vier Seiten mit klarer Rolle: Eine Seite gibt die Antwort, zwei begründen sie,
-eine zeigt die Details. Jedes Diagramm wird in einem Satz darüber eingeordnet, darunter fasst ein Satz mit den
-konkreten Zahlen das Ergebnis zusammen, und ein ausklappbarer Hilfetext erklärt, wie man es liest.
+Die Oberfläche besteht aus fünf Seiten mit klarer Rolle: Eine Seite gibt die Antwort, zwei begründen sie,
+eine zeigt die Details, und eine ordnet alle Unternehmen an einem Stichtag ein. Jedes Diagramm wird in einem
+Satz darüber eingeordnet (einschließlich der Ampelgrenzen), darunter fasst ein Satz mit den konkreten Zahlen das
+Ergebnis zusammen; auffällige Jahre erklärt ein nummerierter Kasten ([3.7](#37-investment-check)).
 
 **Investment-Check (Startseite): Soll ich investieren?** Unternehmen und Stichtag wählen, optional Beta oder
 Ziel-FK-Quote vorgeben. Oben stehen das Gesamturteil und sechs Kacheln mit Ampel ([3.7](#37-investment-check)),
@@ -1015,7 +1048,8 @@ darunter je Kriterium ein Diagramm:
 1. *Ist die Aktie günstig?* Wertband (fairer Wert, Spanne bei geänderten Annahmen, Kurs, Zonen aus Tab. 6.3)
    und Verlauf des fairen Werts je Quartal gegen den Kurs mit Kauf- und Verkaufszone. Fehlende
    Quartalsbewertungen werden beim Bewerten automatisch nachgerechnet (Fortschrittsbalken).
-2. *Wächst das Unternehmen?* Umsatz und Free Cashflow je Geschäftsjahr (Balken)
+2. *Wächst das Unternehmen?* Umsatz und Free Cashflow je Geschäftsjahr (Balken), dazu als Linien das
+   Umsatzwachstum zum Vorjahr und der Anteil des Free Cashflows am Umsatz
 3. *Verdient es gut?* Kapitalrendite gegen WACC; die Fläche dazwischen zeigt die Wertschaffung
 4. *Ist es finanziell solide?* Kasse und Wertpapiere gegen Schulden je Geschäftsjahr (bei Banken ausgeblendet)
 5. *Was kommt bei mir als Aktionär an?* Dividenden und Aktienrückkäufe (gestapelt) gegen den Free Cashflow
@@ -1054,10 +1088,19 @@ gemeinsamen Skala (besser als … % der Branche), ergänzt um die genauen Werte.
 ![Seite Branche](docs/img/branche.png)
 *Abb. 8: Seite Branche. Quelle: eigene Anwendung.*
 
+**Bewertungsübersicht.** Stichtag wählen und **Alle bewerten** klicken. Kacheln zählen die Unternehmen je
+Gruppe, Reiter zeigen sie als Tabelle (Kurs, fairer Wert, Abweichung, Pfad), filterbar nach Sektor und Name.
+Ein Klick auf eine Zeile öffnet das Unternehmen im Investment-Check. Beim ersten Aufruf eines Stichtags werden
+alle Mitglieder bewertet (Fortschrittsbalken), danach ist die Seite sofort da.
+
+![Seite Bewertungsübersicht](docs/img/bewertungsuebersicht.png)
+*Abb. 9: Seite Bewertungsübersicht. Quelle: eigene Anwendung.*
+
 **Bewusst entfernt** wurden nach Rücksprache mit dem Betreuer Diagramme, die die Investitionsfrage nicht
 direkt beantworten: Abzinsung je Jahr, Sankey der Wertquellen, Sensitivitäts-Heatmap sowie die Seiten
 Cashflow Statement, Datenbestand und eine eigene Verlaufsseite (deren Inhalte stehen jetzt im
-Investment-Check bzw. in der Herleitung).
+Investment-Check bzw. in der Herleitung). Ebenso entfielen die ausklappbaren Lesehilfen „So liest du das
+Diagramm“; die Ampelgrenzen daraus stehen jetzt in der Unterzeile des jeweiligen Diagramms.
 
 ### 5.4 Performance
 
@@ -1071,7 +1114,8 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsbericht
 | Einzelbewertung, Branche bereits berechnet (Nvidia, gleicher Sektor und Stichtag) | 0,78 s |
 | Verlauf: alle Quartale eines Unternehmens (40 Stichtage, beim ersten Bewerten automatisch) | 4,3 s |
 | Seite Branche (erster Aufruf) | 1,1 s |
-| Systematischer Rückblick: 4.823 Bewertungen an 10 Stichtagen (Modell 2.3.0, [5.5](#55-systematischer-rückblick)) | ca. 1,6 min |  
+| Systematischer Rückblick: 4.823 Bewertungen an 10 Stichtagen (Modell 2.3.0, [5.5](#55-systematischer-rückblick)) | ca. 1,6 min |
+| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf, 16.10.2024) | XX s |
 
 Maßnahmen für kurze Antwortzeiten:
 
@@ -1199,6 +1243,9 @@ anders darstellt, prüft diese Auswertung nicht ([7](#7-fazit-und-ausblick)).
   unabhängig, und ein Ergebnis wie 14 von 36 kann ebenso Zufall sein wie 24 von 36. Ob das Modell 2.x
   treffsicherer ist als der WI-Rechenweg, ist damit **nicht belegt**; belegt ist nur, dass es stabiler ist.
   Die Auswertung über alle Unternehmen steht in [5.5](#55-systematischer-rückblick).
+- **Ausreißer-Kästen erklären das Was, nicht das Warum.** Sie zerlegen einen Sprung in Bausteine der
+  Berichte, kennen aber keine Ursachen (Steuerreform, Übernahme, Produktzyklus). Die Grenzen (30 %, 2 % des
+  Umsatzes) sind gesetzt; kleinere, aber inhaltlich wichtige Veränderungen erscheinen nicht.
 - **Systematischer Rückblick nur über ein Jahr.** Kursrenditen ohne Dividenden, ohne Risikobereinigung und
   gegen einen nach Börsenwert gewichteten Index; Unternehmen mit Verlust (rund 10 % der Fälle) fehlen.
 
@@ -1247,6 +1294,9 @@ Mögliche Erweiterungen:
 - **Normalisierte Gewinnhöhe.** Bisher werden nur Quoten normalisiert; für zyklische Unternehmen wäre auch eine
   normalisierte Marge sinnvoll.
 - **Bankspezifische Datenquellen** (regulatorisches Eigenkapital) für den FCFE-Pfad.
+- **Das Warum zu den Ausreißern.** Die Rohdateien enthalten zu jedem Bericht einen Link zur Einreichung bei
+  der SEC (`finalLink`), der beim Import bisher verworfen wird. Gespeichert, könnte jeder Ausreißer-Kasten auf
+  den Geschäftsbericht des Jahres verweisen, in dem die Gründe stehen.
 
 ---
 
@@ -1316,7 +1366,8 @@ zwischengespeicherte Werte neu berechnet werden.
 <http://localhost:8501>
 
 Auf der Startseite **Investment-Check** Unternehmen und Stichtag wählen und **Bewerten** klicken. Die Seiten
-Herleitung, Rechenweg und Branche beziehen sich auf diese Auswahl. Beim ersten Aufruf eines Unternehmens
+Herleitung, Rechenweg und Branche beziehen sich auf diese Auswahl. Die **Bewertungsübersicht** hat einen
+eigenen Stichtag; ein Klick auf eine Zeile öffnet das Unternehmen im Investment-Check. Beim ersten Aufruf eines Unternehmens
 werden einmalig alle Quartalsbewertungen berechnet (Verlauf, Kapitalkosten früherer Jahre und Rückblick); das
 dauert wenige Sekunden und zeigt einen Fortschrittsbalken.
 

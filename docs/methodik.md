@@ -14,7 +14,7 @@ und nachgeprüft werden kann. Stand: **Modellversion 2.3.0**.
 6. [Rechenweg FCFE](#6-rechenweg-fcfe)
 7. [Ersatzregeln und Abbruch](#7-ersatzregeln-und-abbruch)
 8. [Abweichungen vom WI-Konzept](#8-abweichungen-vom-wi-konzept)
-9. [Investment-Check](#9-investment-check)
+9. [Investment-Check und Bewertungsübersicht](#9-investment-check-und-bewertungsübersicht)
 10. [Bewusst anders als Damodaran](#10-bewusst-anders-als-damodaran)
 11. [Versionen des Modells](#11-versionen-des-modells)
 12. [Systematischer Rückblick](#12-systematischer-rückblick)
@@ -96,6 +96,23 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `PAYOUT_TOLERANCE` | 1,25 | Ausschüttung bis 125 % des Free Cashflows noch gelb |
 | `YEARS` | 10 | Geschäftsjahre in den Diagrammen |
 | `FILING_WINDOW` | 75 Tage | Kapitalkosten eines Geschäftsjahres: letzte gespeicherte Bewertung bis 75 Tage nach Jahresende |
+
+### Ausreißer-Kästen (`app/domain/outliers.py`)
+
+| Konstante | Wert | Bedeutung |
+|---|---|---|
+| `JUMP` | 0,30 | Veränderung zum Vorjahr, ab der ein Wert als Ausreißer gilt |
+| `MIN_SHARE` | 0,02 | … und mindestens 2 % des Umsatzes (Cashflow, Ausschüttungslücke) |
+| `MIN_SHARE_BALANCE` | 0,05 | Kasse und Schulden: mindestens 5 % des Umsatzes |
+| `MIN_POINTS` | 0,05 | Rendite: mindestens 5 Prozentpunkte |
+| `MAX_NOTES` | 2 | höchstens zwei Kästen je Diagramm (die größten) |
+
+### Bewertungsübersicht (`app/pipeline/screener.py`)
+
+| Konstante | Wert | Bedeutung |
+|---|---|---|
+| `SERIES` | `"uebersicht"` | Kennzeichen der gespeicherten Bewertungen |
+| Grenzen | ±20 % (`SIGNAL_THRESHOLD`) | Einteilung wie die Indikation des Modells (WI Tab. 6.3) |
 
 ---
 
@@ -348,7 +365,7 @@ ist, ist nicht untersucht.
 
 ---
 
-## 9 Investment-Check
+## 9 Investment-Check und Bewertungsübersicht
 
 Umsetzung: `domain/scorecard.py` (Ampeln, Urteil), `pipeline/check.py` (Kennzahlen je Geschäftsjahr).
 Alle Grenzen sind Annahmen dieser Arbeit, nicht empirisch kalibriert.
@@ -401,6 +418,15 @@ Arbeit.
   Banken ROE, Ausschüttungsquote, Wachstum.
 - **Rating-Schreibweise:** Ältere ICR-Tabellen schreiben z. B. „Aaa/AAA“; gewertet wird der Teil nach dem
   Schrägstrich.
+- **Verlustjahre in den Diagrammen:** Ist das Ergebnis vor Steuern eines Geschäftsjahres negativ, wird der FCFF
+  mit Steuersatz 0 gerechnet (wie bei den Vorjahren der Normalisierung) und erscheint als negative Säule statt
+  als Lücke. Diese Jahre zählen damit auch in der Summe des Kriteriums Ausschüttung mit ihrem negativen Wert
+  (vorher als 0). Die Bewertung selbst bricht bei einem Verlust in den letzten vier Quartalen weiterhin ab.
+- **Linien in Grafik 2** (rechte Achse): oben das Umsatzwachstum zum Vorjahr, unten der Anteil des Cashflows am
+  Umsatz (FCFF ÷ Umsatz, bei Banken Jahresüberschuss ÷ Umsatz). Beim Cashflow bewusst keine Wachstumsrate: Ist
+  das Vorjahr negativ oder nahe null, wird sie irreführend (von −10 auf +5 Mrd. \$ wären −150 %). Der Anteil am
+  Umsatz ist immer definiert, auch negativ. Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt
+  kein Umsatzwachstum. Die Nulllinien beider Achsen liegen auf derselben Höhe.
 
 **Gesamturteil.** Preis (Ampel Bewertung) und Qualität (die übrigen bewerteten Kriterien) werden getrennt
 betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und keines rot ist.
@@ -410,6 +436,46 @@ betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und 
 | grün | Attraktiv: gutes Unternehmen zu einem günstigen Preis. | Günstig bewertet – aber das Unternehmen zeigt Schwächen. |
 | gelb | Gutes Unternehmen zu einem fairen Preis – ohne Sicherheitsabstand. | Fair bewertet, mit Schwächen – eher abwarten. |
 | rot | Ausgezeichnetes Unternehmen – aber zum aktuellen Kurs zu teuer. | Zu teuer und mit Schwächen – kein Kauf. |
+
+### 9.3 Ausreißer-Kästen
+
+Unter den Grafiken 2 bis 5 erklärt je ein Kasten auffällige Jahre; die Nummer (①, ②, …) steht auch im
+Diagramm. Erklärt wird nur das **Was**, nicht das **Warum**: Die Datenbank enthält die Zahlen der Berichte,
+nicht deren Text. Gründe wie eine Steuerreform, ein Produktzyklus oder eine Übernahme stehen im Lagebericht
+(10-K) und werden nicht erraten. Jeder Kasten ist deshalb mit „automatisch aus den Bausteinen“ gekennzeichnet.
+
+| Grafik | Ausreißer, wenn … | Zerlegung |
+|---|---|---|
+| 2 Cashflow (FCFF) | Veränderung zum Vorjahr ≥ 30 % (bei Vorzeichenwechsel genügt der Betrag) und ≥ 2 % des Umsatzes | Beitrag je Baustein: EBIT, −Steuern, −CapEx, +Abschreibungen, −Zunahme Working Capital; die Beiträge ergeben genau die Veränderung (3.6, Tab. 5.2). Genannt werden der größte Treiber mit seinen Werten, weitere Beiträge ab 10 % der Veränderung und der Wert ohne den größten Treiber. |
+| 2 Jahresüberschuss (Banken) | wie oben | Umsatz × Nettomarge: Beitrag des Umsatzes (ΔUmsatz × Marge Vorjahr) und der Marge (Umsatz × ΔMarge) |
+| 3 Rendite | Veränderung ≥ 30 % und ≥ 5 Prozentpunkte | ROC = Gewinn ÷ Kapital: beide mit Vorjahreswert; Anteil am Sprung über ln(ROC) = ln(Gewinn) − ln(Kapital), „etwa gleich“ bei weniger als 25 % Unterschied; der Kapitalbaustein mit der größten Veränderung (Eigenkapital, Schulden, Kasse, kapitalisierte F&E); fiel das Eigenkapital, die Aktienrückkäufe des Jahres, in dem es fiel. Banken: Jahresüberschuss und Eigenkapital. |
+| 4 Kasse und Schulden | Schulden oder Kasse ändern sich um ≥ 30 % und ≥ 5 % des Umsatzes | beide Werte, Kasse minus Schulden vorher und nachher; Hinweis, wenn im selben Jahr mehr ausgeschüttet als verdient wurde |
+| 5 Ausschüttung | Ausschüttung > Cashflow des Jahres, Lücke ≥ 2 % des Umsatzes | Dividenden und Rückkäufe; Veränderung von Kasse und Schulden; ob die Lücke eher aus der Kasse oder mit neuen Schulden bezahlt wurde |
+
+Folgt auf einen Sprung im nächsten Jahr die Gegenbewegung, beschreibt ein Kasten beides; wirkt dabei derselbe
+Baustein in die Gegenrichtung, heißt er „Einmaleffekt“. Ist ein Wert nicht positiv, nennt der Kasten den
+Betrag statt einer Prozentzahl. Die TTM-Säule wird nicht geprüft. Alle Grenzen sind Annahmen dieser Arbeit.
+
+Beispiel Apple, FY2018: FCFF +133 % auf 90,2 Mrd. \$; größter Treiber Working Capital (+39,7 Mrd. \$: 2018
+34,7 Mrd. \$ freigesetzt, 2017 5,0 Mrd. \$ gebunden), 2019 derselbe Baustein −38,2 Mrd. \$ (Einmaleffekt).
+
+### 9.4 Bewertungsübersicht
+
+Eigene Seite: alle Mitglieder des S&P 500 an einem frei wählbaren Stichtag (`members_at`), bewertet mit
+demselben Modell wie der Investment-Check (Beta und FK-Quote automatisch), gespeichert mit
+`series = "uebersicht"`. Ein zweiter Aufruf desselben Stichtags rechnet nur Fehlendes; nach einer neuen
+Modellversion wird alles neu gerechnet. Einteilung nach der Abweichung $V/P - 1$:
+
+| Gruppe | Abweichung | entspricht der Indikation |
+|---|---|---|
+| unterbewertet | ≥ +20 % | Kaufen |
+| fair bewertet: leicht unterbewertet | 0 bis +20 % | Beobachten/Halten |
+| fair bewertet: leicht überbewertet | −20 bis 0 % | Beobachten/Halten |
+| überbewertet | < −20 % | Nicht kaufen |
+| nicht bewertbar | Abbruch nach Abschnitt 7, mit Grund | – |
+
+Die Seite zeigt bewusst keine Qualitätsampeln und keine Kaufliste: Sie beantwortet nur, wie das Modell den
+Kurs am Stichtag einordnet. Ob die Einordnung danach im Kurs sichtbar wird, untersucht Abschnitt 12.
 
 ---
 

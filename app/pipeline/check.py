@@ -54,15 +54,18 @@ def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) ->
         if b is None:
             continue
         net_income, revenue = value(inc, "netIncome"), value(inc, "revenue")
-        try:
-            base = fcff_from_statements(inc, cf)
-        except ValuationError:                       # z. B. Verlust vor Steuern: kein FCFF für dieses Jahr
+        try:                                         # Verlustjahre mit Steuersatz 0 statt Lücke (wie in der
+            base = fcff_from_statements(inc, cf, loss_without_tax=True)    # Normalisierung): FCFF wird negativ
+        except ValuationError:                       # z. B. fehlender Wert: kein FCFF für dieses Jahr
             base = None
+        capital = {}                                 # Bausteine des eingesetzten Kapitals (für die Ausreißer-Kästen)
+        earnings = invested = None
         if rd is None:                               # TTM
             roc = base_year.earnings / base_year.capital if base_year and base_year.capital > 0 else None
         elif base and b_prev:                        # Geschäftsjahr: F&E kapitalisieren wie in der Bewertung
-            invested = (b_prev["totalStockholdersEquity"] + b_prev.get("totalDebt", 0)
-                        - b_prev.get("cashAndCashEquivalents", 0) + research_asset(rd[1:], life)[0])
+            capital = {"equity": b_prev["totalStockholdersEquity"], "debt": b_prev.get("totalDebt", 0),
+                       "cash": b_prev.get("cashAndCashEquivalents", 0), "research": research_asset(rd[1:], life)[0]}
+            invested = capital["equity"] + capital["debt"] - capital["cash"] + capital["research"]
             earnings = base["after_tax_ebit"] + rd[0] - research_asset(rd, life)[1]
             roc = earnings / invested if invested > 0 else None
         else:
@@ -75,7 +78,17 @@ def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) ->
             "cash": net_income if financial else (base["fcff"] if base else None),
             "net_income": net_income,
             "ebit_margin": value(inc, "operatingIncome") / revenue if revenue else None,
+            # Bausteine des FCFF (Vorzeichen wie in der Formel: Ausgabe/Zunahme positiv) – für die Ausreißer-Kästen
+            "ebit": value(inc, "operatingIncome"),
+            "taxes": value(inc, "operatingIncome") - base["after_tax_ebit"] if base else None,
+            "capex": -value(cf, "capitalExpenditure", required=False),
+            "depreciation": value(inc, "depreciationAndAmortization", required=False),
+            "delta_wc": -value(cf, "changeInWorkingCapital", required=False),
             "roc": roc,
+            "roc_earnings": earnings,
+            "roc_capital": invested,
+            "capital": capital,
+            "equity_prev": equity_prev,
             "roe": net_income / equity_prev if equity_prev and equity_prev > 0 else None,
             "cash_assets": (b.get("cashAndCashEquivalents", 0) + b.get("shortTermInvestments", 0)
                             + b.get("longTermInvestments", 0)),

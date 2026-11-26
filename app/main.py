@@ -12,8 +12,8 @@ import streamlit as st  # noqa: E402
 st.set_page_config(page_title="DCF-Dashboard", page_icon="📊", layout="wide")
 
 pages = [
-    st.Page("views/screener.py", title="Bewertungsübersicht", icon=":material/table_view:", default=True),
-    st.Page("views/check.py", title="Investment-Check", icon=":material/fact_check:"),
+    st.Page("views/screener.py", title="Bewertungsübersicht", icon=":material/table_view:"),
+    st.Page("views/check.py", title="Investment-Check", icon=":material/fact_check:", default=True),
     st.Page("views/valuation.py", title="Herleitung", icon=":material/insights:"),
     st.Page("views/calculation.py", title="Rechenweg", icon=":material/calculate:"),
     st.Page("views/sector.py", title="Branche", icon=":material/scatter_plot:"),

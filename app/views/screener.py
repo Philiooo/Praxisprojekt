@@ -1,6 +1,6 @@
 """Seite „Bewertungsübersicht“: Wie ordnet das Modell alle Unternehmen des S&P 500 an einem Stichtag ein?
 
-Startseite der Anwendung. Einteilung nach der Abweichung zwischen fairem Wert und Kurs (±20 %, WI Tab. 6.3). Eine Zeile anklicken öffnet
+Einteilung nach der Abweichung zwischen fairem Wert und Kurs (±20 %, WI Tab. 6.3). Eine Zeile anklicken öffnet
 das Unternehmen im Investment-Check. Rechnen und Speichern: app/pipeline/screener.py.
 """
 
@@ -36,7 +36,8 @@ def table(rows: list[dict], key: str) -> None:
     if event.selection.rows:
         ticker = frame.iloc[event.selection.rows[0]]["ticker"]
         if st.button(f"{ticker} im Investment-Check öffnen →", key=f"{key}_open", type="primary"):
-            st.session_state.request = dict(ticker=ticker, day=st.session_state.screen_day, beta=None, ratio=None)
+            st.session_state.request = dict(ticker=ticker, day=st.session_state.screen_day, beta=None, ratio=None,
+                                            save=False, saved=False)
             st.switch_page("views/check.py")
 
 
@@ -56,8 +57,7 @@ if right.button("Alle bewerten", type="primary", width="stretch"):
 day = st.session_state.get("screen_day")
 if day is None:
     st.info("Stichtag wählen, dann **Alle bewerten** klicken. Beim ersten Mal je Stichtag werden rund 500 "
-            "Unternehmen gerechnet und gespeichert; danach ist die Übersicht sofort da. Ein Klick auf ein "
-            "Unternehmen öffnet seinen Investment-Check.")
+            "Unternehmen gerechnet und gespeichert; danach ist die Übersicht sofort da.")
     st.stop()
 
 stichtag = as_stichtag(day)

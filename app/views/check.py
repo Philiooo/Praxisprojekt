@@ -3,10 +3,9 @@
 Oben ein Gesamturteil und sechs Kriterien mit Ampel, darunter je Kriterium ein Diagramm. Auffällige Jahre
 (Ausreißer) werden automatisch erkannt, im Diagramm nummeriert und darunter in ihre Bausteine zerlegt.
 Die Herleitung des fairen Werts steht auf der Seite „Herleitung“, jede einzelne Zahl im „Rechenweg“.
-Unternehmen und Stichtag werden in der Bewertungsübersicht (Startseite) gewählt (session_state.request).
 """
 
-from datetime import timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import streamlit as st
 
@@ -17,6 +16,7 @@ from app.domain.valuation import ValuationError
 from app.pipeline.check import cost_by_year, peer_rows, peer_score
 from app.pipeline.history import history_dates, load_history, missing_dates, price_series, run_history
 from app.pipeline.inputs import sensitivity
+from app.pipeline.run import save_valuation
 from app.views import charts
 from app.views.charts import de, signed
 from app.views.state import as_stichtag, company_list, compute, peers_of, require_database, years_of
@@ -51,14 +51,28 @@ def mrd(x: float | None) -> str:
 st.title("Investment-Check")
 db = require_database()
 companies = {c["ticker"]: c for c in company_list()}
-# Unternehmen und Stichtag kommen aus der Bewertungsübersicht (Startseite) oder der Seite Branche – ohne eigene
-# Eingaben, mit automatischem Beta und automatischer FK-Quote wie in der Übersicht.
+previous = st.session_state.get("request") or {}         # z. B. aus der Bewertungsübersicht geöffnet
+start = previous.get("ticker") if previous.get("ticker") in companies else "AAPL"
+with st.sidebar:
+    ticker = st.selectbox("Unternehmen", list(companies),
+                          format_func=lambda t: f"{t} – {companies[t].get('name') or ''}",
+                          index=list(companies).index(start) if start in companies else 0)
+    day = st.date_input("Stichtag", value=previous.get("day", date(2024, 10, 16)), format="DD.MM.YYYY")
+    with st.expander("Annahmen anpassen"):
+        use_beta = st.checkbox("Beta vorgeben")
+        beta = st.number_input("Beta", value=1.0, step=0.01, format="%.3f", disabled=not use_beta)
+        use_ratio = st.checkbox("FK-Quote der stabilen Phase vorgeben")
+        ratio = st.number_input("FK-Quote (%)", value=10.0, step=0.1, disabled=not use_ratio)
+    save = st.checkbox("Ergebnis speichern", value=True)
+    if st.button("Bewerten", type="primary", width="stretch"):
+        # Auftrag merken: Bei jeder späteren Eingabe läuft das Skript neu, die Bewertung soll stehen bleiben.
+        st.session_state.request = dict(ticker=ticker, day=day, beta=beta if use_beta else None,
+                                        ratio=ratio / 100 if use_ratio else None, save=save, saved=False)
+
 request = st.session_state.get("request")
 if request is None:
-    st.info("Zuerst auf der Seite **Bewertungsübersicht** einen Stichtag wählen und ein Unternehmen anklicken.")
-    st.page_link("views/screener.py", label="Zur Bewertungsübersicht", icon=":material/table_view:")
+    st.info("Unternehmen und Stichtag wählen, dann **Bewerten** klicken.")
     st.stop()
-st.page_link("views/screener.py", label="Zurück zur Bewertungsübersicht", icon=":material/arrow_back:")
 
 try:
     with st.spinner("Rechne …"):
@@ -66,6 +80,10 @@ try:
 except ValuationError as exc:
     st.error(f"Bewertung nicht möglich: {exc}")
     st.stop()
+
+if request["save"] and not request["saved"]:      # nur einmal je Klick speichern, nicht bei jedem Neuladen
+    request["run_id"] = save_valuation(db, as_stichtag(request["day"]), collected, v, datetime.now(timezone.utc))
+    request["saved"] = True
 
 c = v.computed
 company = companies.get(v.ticker, {})

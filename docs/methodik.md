@@ -411,7 +411,7 @@ Arbeit.
 - **Kennzahlen je Geschäftsjahr:** nur Geschäftsjahre, die am Stichtag bekannt waren, dazu die letzten vier
   Quartale (TTM). Die Kapitalrendite enthält die kapitalisierte F&E wie in der Bewertung.
 - **Kapitalkosten früherer Jahre** (Diagramm Profitabilität): WACC bzw. EK-Kosten der letzten gespeicherten
-  Quartalsbewertung bis 75 Tage nach Ende des Geschäftsjahres. Die Quartalsbewertungen werden beim Öffnen
+  Quartalsbewertung bis 75 Tage nach Ende des Geschäftsjahres. Die Quartalsbewertungen werden beim Bewerten
   automatisch nachgerechnet; liegt für frühere Jahre keine vor (Modell bricht ab), gilt der heutige Wert, und
   die Seite weist darauf hin.
 - **Branchenkennzahlen:** EBIT-Marge, FCFF in % vom Umsatz, Wachstum, ROC, FK-Quote (niedriger ist besser); bei
@@ -461,8 +461,8 @@ Beispiel Apple, FY2018: FCFF +133 % auf 90,2 Mrd. \$; größter Treiber Working 
 
 ### 9.4 Bewertungsübersicht
 
-Startseite der Anwendung: alle Mitglieder des S&P 500 an einem frei wählbaren Stichtag (`members_at`),
-bewertet mit demselben Modell wie der Investment-Check (Beta und FK-Quote automatisch), gespeichert mit
+Eigene Seite: alle Mitglieder des S&P 500 an einem frei wählbaren Stichtag (`members_at`), bewertet mit
+demselben Modell wie der Investment-Check (Beta und FK-Quote automatisch), gespeichert mit
 `series = "uebersicht"`. Ein zweiter Aufruf desselben Stichtags rechnet nur Fehlendes; nach einer neuen
 Modellversion wird alles neu gerechnet. Einteilung nach der Abweichung $V/P - 1$:
 
@@ -474,8 +474,6 @@ Modellversion wird alles neu gerechnet. Einteilung nach der Abweichung $V/P - 1$
 | überbewertet | < −20 % | Nicht kaufen |
 | nicht bewertbar | Abbruch nach Abschnitt 7, mit Grund | – |
 
-Ein Klick auf eine Zeile wählt Unternehmen und Stichtag für alle anderen Seiten; eigene Vorgaben für Beta oder
-FK-Quote gibt es im Dashboard nicht mehr (nur noch über die Kommandozeile, `--beta`, `--debt-ratio`).
 Die Seite zeigt bewusst keine Qualitätsampeln und keine Kaufliste: Sie beantwortet nur, wie das Modell den
 Kurs am Stichtag einordnet. Ob die Einordnung danach im Kurs sichtbar wird, untersucht Abschnitt 12.
 

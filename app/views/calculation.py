@@ -57,7 +57,7 @@ st.title("Rechenweg")
 require_database()
 request = st.session_state.get("request")
 if request is None:
-    st.info("Zuerst auf der Seite **Bewertungsübersicht** einen Stichtag wählen und ein Unternehmen anklicken.")
+    st.info("Zuerst auf der Seite **Investment-Check** ein Unternehmen und einen Stichtag wählen und **Bewerten** klicken.")
     st.stop()
 try:
     collected, v = compute(request["ticker"], request["day"], request["beta"], request["ratio"])

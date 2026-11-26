@@ -427,7 +427,7 @@ der eigenen Aktie, sondern das der Vergleichsgruppe:
    Betas direkt.
 
 Das Beta der eigenen Aktie steht im Rechenweg weiter zum Vergleich. Liefert auch der Sektor weniger als fünf
-Betas, gilt das eigene. Ein manuell vorgegebenes Beta hat Vorrang.
+Betas, gilt das eigene. Ein manuell vorgegebenes Beta (nur über die Kommandozeile, Option `--beta`) hat Vorrang.
 
 **Fremdkapitalkosten.** $(r_f + \text{Default Spread}) \cdot (1-t)$ mit dem gesetzlichen Steuersatz $t$, denn
 Zinsen mindern die Steuer zum Grenzsteuersatz. Weist ein Unternehmen keinen Zinsaufwand aus, 
@@ -522,7 +522,7 @@ verwenden dieselbe Formel und dieselbe Grenze (`SIGNAL_THRESHOLD = 0.20`).
 Der faire Wert beantwortet nur, ob eine Aktie **günstig** ist. Ob sich eine Investition lohnt, hängt auch von
 der **Qualität** des Unternehmens ab. Bei Damodaran steckt diese Qualität bereits in den Eingaben der Bewertung
 (Wachstum, Kapitalrendite, Risiko); er verlangt aber, dass hinter jeder Zahl eine schlüssige „Geschichte“ des
-Unternehmens steht und die Zahlen diese Geschichte stützen (vgl. Damodaran 2017). Die Startseite macht diese
+Unternehmens steht und die Zahlen diese Geschichte stützen (vgl. Damodaran 2017). Der Investment-Check macht diese
 Verbindung sichtbar: Sie prüft sechs Kriterien und vergibt je Kriterium eine Ampel. Alle Grenzen sind Annahmen dieser Arbeit und an einer Stelle gesammelt (`domain/scorecard.py`):
 
 | Kriterium | Frage | Grün | Rot | Grundlage |
@@ -700,11 +700,11 @@ dcf/
     │   ├── backtest.py       systematischer Rückblick über alle S&P-500-Unternehmen
     │   └── screener.py       Bewertungsübersicht: alle S&P-500-Unternehmen an einem Stichtag
     ├── views/
-    │   ├── check.py          Seite Investment-Check (Startseite)
+    │   ├── check.py          Seite Investment-Check
     │   ├── valuation.py      Seite Herleitung
     │   ├── calculation.py    Seite Rechenweg
     │   ├── sector.py         Seite Branche
-    │   ├── screener.py       Seite Bewertungsübersicht
+    │   ├── screener.py       Seite Bewertungsübersicht (Startseite)
     │   ├── charts.py         alle Diagramme
     │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
     └── tests/
@@ -1036,13 +1036,23 @@ Fragen der Datenabgrenzung und der Messung von Reinvestition ab.
 
 ### 5.3 Dashboard
 
-Die Oberfläche besteht aus fünf Seiten mit klarer Rolle: Eine Seite gibt die Antwort, zwei begründen sie,
-eine zeigt die Details, und eine ordnet alle Unternehmen an einem Stichtag ein. Jedes Diagramm wird in einem
+Die Oberfläche besteht aus fünf Seiten mit klarer Rolle: Die Startseite ordnet alle Unternehmen an einem
+Stichtag ein, eine Seite gibt für das gewählte Unternehmen die Antwort, zwei begründen sie, eine zeigt die
+Details. Jedes Diagramm wird in einem
 Satz darüber eingeordnet (einschließlich der Ampelgrenzen), darunter fasst ein Satz mit den konkreten Zahlen das
 Ergebnis zusammen; auffällige Jahre erklärt ein nummerierter Kasten ([3.7](#37-investment-check)).
 
-**Investment-Check (Startseite): Soll ich investieren?** Unternehmen und Stichtag wählen, optional Beta oder
-Ziel-FK-Quote vorgeben. Oben stehen das Gesamturteil und sechs Kacheln mit Ampel ([3.7](#37-investment-check)),
+**Bewertungsübersicht (Startseite): Wie ordnet das Modell alle Unternehmen ein?** Stichtag wählen und
+**Alle bewerten** klicken. Kacheln zählen die Unternehmen je Gruppe, Reiter zeigen sie als Tabelle (Kurs, fairer
+Wert, Abweichung, Pfad), filterbar nach Sektor und Name. Ein Klick auf eine Zeile öffnet das Unternehmen im
+Investment-Check; alle weiteren Seiten beziehen sich auf diese Auswahl. Beim ersten Aufruf eines Stichtags
+werden alle Mitglieder bewertet (Fortschrittsbalken), danach ist die Seite sofort da. Eigene Eingaben (Beta,
+FK-Quote) gibt es im Dashboard bewusst nicht mehr: Jedes Unternehmen wird so bewertet wie alle anderen.
+
+![Seite Bewertungsübersicht](docs/img/bewertungsuebersicht.png)
+*Abb. 5: Seite Bewertungsübersicht. Quelle: eigene Anwendung.*
+
+**Investment-Check: Soll ich investieren?** Das gewählte Unternehmen zum Stichtag der Übersicht. Oben stehen das Gesamturteil und sechs Kacheln mit Ampel ([3.7](#37-investment-check)),
 darunter je Kriterium ein Diagramm:
 
 1. *Ist die Aktie günstig?* Wertband (fairer Wert, Spanne bei geänderten Annahmen, Kurs, Zonen aus Tab. 6.3)
@@ -1056,7 +1066,7 @@ darunter je Kriterium ein Diagramm:
 6. *Wie steht es im Vergleich zur Konkurrenz?* Platz in der Branche je Kennzahl
 
 ![Seite Investment-Check](docs/img/investment-check.png)
-*Abb. 5: Seite Investment-Check. Quelle: eigene Anwendung.*
+*Abb. 6: Seite Investment-Check. Quelle: eigene Anwendung.*
 
 **Herleitung: Wie entsteht der faire Wert, und wie sicher ist er?** Das DCF-Ergebnis in fünf Schritten:
 
@@ -1070,7 +1080,7 @@ darunter je Kriterium ein Diagramm:
    Mehrrendite der Aktie gegenüber dem S&P 500 im Jahr danach
 
 ![Seite Herleitung](docs/img/herleitung.png)
-*Abb. 6: Seite Herleitung. Quelle: eigene Anwendung.*
+*Abb. 7: Seite Herleitung. Quelle: eigene Anwendung.*
 
 **Rechenweg.** Jede Zahl der aktuellen Bewertung als Tabelle mit Spalten *Größe · Quelle bzw. Formel · Rechnung ·
 Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl bis zur Rohdatei zurückverfolgen,
@@ -1078,29 +1088,24 @@ einschließlich der fünf Jahre der Normalisierung, der Kapitalisierung der Fors
 Projektionsjahr.
 
 ![Seite Rechenweg](docs/img/rechenweg.png)
-*Abb. 7: Seite Rechenweg. Quelle: eigene Anwendung.*
+*Abb. 8: Seite Rechenweg. Quelle: eigene Anwendung.*
 
 **Branche.** Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren, als Punktwolke (EBIT-Marge gegen
 FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien. Ein Klick auf einen
-Punkt öffnet dessen Investment-Check. Darunter zeigt „Platz in der Branche“ alle Kennzahlen auf einer
+Punkt öffnet dessen Herleitung. Darunter zeigt „Platz in der Branche“ alle Kennzahlen auf einer
 gemeinsamen Skala (besser als … % der Branche), ergänzt um die genauen Werte.
 
 ![Seite Branche](docs/img/branche.png)
-*Abb. 8: Seite Branche. Quelle: eigene Anwendung.*
-
-**Bewertungsübersicht.** Stichtag wählen und **Alle bewerten** klicken. Kacheln zählen die Unternehmen je
-Gruppe, Reiter zeigen sie als Tabelle (Kurs, fairer Wert, Abweichung, Pfad), filterbar nach Sektor und Name.
-Ein Klick auf eine Zeile öffnet das Unternehmen im Investment-Check. Beim ersten Aufruf eines Stichtags werden
-alle Mitglieder bewertet (Fortschrittsbalken), danach ist die Seite sofort da.
-
-![Seite Bewertungsübersicht](docs/img/bewertungsuebersicht.png)
-*Abb. 9: Seite Bewertungsübersicht. Quelle: eigene Anwendung.*
+*Abb. 9: Seite Branche. Quelle: eigene Anwendung.*
 
 **Bewusst entfernt** wurden nach Rücksprache mit dem Betreuer Diagramme, die die Investitionsfrage nicht
 direkt beantworten: Abzinsung je Jahr, Sankey der Wertquellen, Sensitivitäts-Heatmap sowie die Seiten
 Cashflow Statement, Datenbestand und eine eigene Verlaufsseite (deren Inhalte stehen jetzt im
-Investment-Check bzw. in der Herleitung). Ebenso entfielen die ausklappbaren Lesehilfen „So liest du das
-Diagramm“; die Ampelgrenzen daraus stehen jetzt in der Unterzeile des jeweiligen Diagramms.
+Investment-Check bzw. in der Herleitung). Auf seine Anregung entfielen später auch die ausklappbaren
+Lesehilfen „So liest du das Diagramm“; die Ampelgrenzen daraus stehen jetzt in der Unterzeile des jeweiligen
+Diagramms. Mit der Bewertungsübersicht als Startseite entfielen außerdem die Eingaben in der Seitenleiste des
+Investment-Checks (Unternehmen, Stichtag, Beta, FK-Quote, Speichern): Die Auswahl erfolgt in der Übersicht,
+die alle Bewertungen ohnehin speichert, und jedes Unternehmen wird mit denselben automatischen Annahmen bewertet.
 
 ### 5.4 Performance
 
@@ -1365,9 +1370,9 @@ zwischengespeicherte Werte neu berechnet werden.
 
 <http://localhost:8501>
 
-Auf der Startseite **Investment-Check** Unternehmen und Stichtag wählen und **Bewerten** klicken. Die Seiten
-Herleitung, Rechenweg und Branche beziehen sich auf diese Auswahl. Die **Bewertungsübersicht** hat einen
-eigenen Stichtag; ein Klick auf eine Zeile öffnet das Unternehmen im Investment-Check. Beim ersten Aufruf eines Unternehmens
+Auf der Startseite **Bewertungsübersicht** einen Stichtag wählen, **Alle bewerten** klicken und ein
+Unternehmen anklicken; **im Investment-Check öffnen** zeigt es an. Die Seiten Herleitung, Rechenweg und Branche
+beziehen sich auf diese Auswahl. Beim ersten Aufruf eines Unternehmens
 werden einmalig alle Quartalsbewertungen berechnet (Verlauf, Kapitalkosten früherer Jahre und Rückblick); das
 dauert wenige Sekunden und zeigt einen Fortschrittsbalken.
 

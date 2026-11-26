@@ -1,6 +1,6 @@
 """Seite „Herleitung“: Wie entsteht der faire Wert, wie sicher ist er und hat das Modell früher gestimmt?
 
-Unternehmen und Stichtag werden auf der Seite „Investment-Check“ gewählt (session_state.request)."""
+Unternehmen und Stichtag werden in der Bewertungsübersicht (Startseite) gewählt (session_state.request)."""
 
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
@@ -55,8 +55,7 @@ db = require_database()
 companies = {c["ticker"]: c for c in company_list()}
 request = st.session_state.get("request")
 if request is None:
-    st.info("Zuerst auf der Seite **Investment-Check** ein Unternehmen und einen Stichtag wählen und "
-            "**Bewerten** klicken.")
+    st.info("Zuerst auf der Seite **Bewertungsübersicht** einen Stichtag wählen und ein Unternehmen anklicken.")
     st.stop()
 
 try:

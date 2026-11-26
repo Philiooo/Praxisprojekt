@@ -31,11 +31,15 @@ def say(text: str) -> None:
 
 
 def explain(notes: list[Note]) -> None:
-    """Ausreißer-Kästen unter einem Diagramm: das Was aus den Bausteinen, nicht das Warum (siehe outliers.py)."""
+    """Ausreißer-Kästen unter einem Diagramm: ein Satz sichtbar, die Zerlegung in Bausteine zum Aufklappen.
+    Erklärt wird das Was aus den Zahlen, nicht das Warum (siehe domain/outliers.py)."""
+    if notes:
+        st.caption("Weiß umrandet: Jahre mit auffälliger Veränderung – automatisch aus den Bausteinen erklärt.")
     for note in notes:
         with st.container(border=True):
-            st.markdown(f"**{note.number} {note.title}** :orange-badge[automatisch aus den Bausteinen]  \n"
-                        f"{note.text}".replace("$", "\\$"))
+            st.markdown(f"**{note.title}** {note.short}".replace("$", "\\$"))
+            with st.expander("Bausteine anzeigen"):
+                st.markdown(note.text.replace("$", "\\$"))
 
 
 def marks(notes: list[Note]) -> dict[str, str]:
@@ -58,16 +62,10 @@ with st.sidebar:
                           format_func=lambda t: f"{t} – {companies[t].get('name') or ''}",
                           index=list(companies).index(start) if start in companies else 0)
     day = st.date_input("Stichtag", value=previous.get("day", date(2024, 10, 16)), format="DD.MM.YYYY")
-    with st.expander("Annahmen anpassen"):
-        use_beta = st.checkbox("Beta vorgeben")
-        beta = st.number_input("Beta", value=1.0, step=0.01, format="%.3f", disabled=not use_beta)
-        use_ratio = st.checkbox("FK-Quote der stabilen Phase vorgeben")
-        ratio = st.number_input("FK-Quote (%)", value=10.0, step=0.1, disabled=not use_ratio)
     save = st.checkbox("Ergebnis speichern", value=True)
     if st.button("Bewerten", type="primary", width="stretch"):
         # Auftrag merken: Bei jeder späteren Eingabe läuft das Skript neu, die Bewertung soll stehen bleiben.
-        st.session_state.request = dict(ticker=ticker, day=day, beta=beta if use_beta else None,
-                                        ratio=ratio / 100 if use_ratio else None, save=save, saved=False)
+        st.session_state.request = dict(ticker=ticker, day=day, beta=None, ratio=None, save=save, saved=False)
 
 request = st.session_state.get("request")
 if request is None:
@@ -175,8 +173,7 @@ for start in (0, 3):
 with st.container(border=True):
     st.subheader("1 · Ist die Aktie günstig?")
     st.caption("Fairer Wert, Spanne bei geänderten Annahmen und Kurs auf einer Achse; darunter der Verlauf je Quartal. "
-               "Kaufzone: fairer Wert mindestens 20 % über dem Kurs, „Nicht kaufen“: mindestens 20 % darunter "
-               "(WI Tab. 6.3).")
+               "Kaufzone: fairer Wert mindestens 20 % über dem Kurs, „Nicht kaufen“: mindestens 20 % darunter.")
     t_rows = charts.tornado_rows(sensitivity(collected, v), v, cost_name)
     low = min([v.intrinsic_value] + [r[2] for r in t_rows])
     high = max([v.intrinsic_value] + [r[1] for r in t_rows])
@@ -194,7 +191,8 @@ with st.container(border=True):
 with st.container(border=True):
     st.subheader("2 · Wächst das Unternehmen?")
     st.caption(f"Umsatz und {cash_name} je Geschäftsjahr; die letzte Säule sind die letzten vier Quartale (TTM). "
-               f"Linien (rechte Achse): Umsatzwachstum zum Vorjahr und Anteil des {cash_short}s am Umsatz. "
+               f"Gelb über den Säulen: oben die Veränderung des Umsatzes zum Vorjahr, unten wie viel Prozent vom "
+               f"Umsatz als {cash_short} übrig bleiben. "
                "Grün, wenn der Umsatz mindestens 2 %-Punkte schneller wächst als das Dauerwachstum des Modells und "
                "der Cashflow mitwächst.")
     st.plotly_chart(charts.growth_bars(years, cash_name, financial, marks(notes_cash)), width="stretch",

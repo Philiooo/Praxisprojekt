@@ -1,7 +1,6 @@
 """Seite „Investment-Check“: Soll ich in dieses Unternehmen investieren?
 
-Oben ein Gesamturteil und sechs Kriterien mit Ampel, darunter je Kriterium ein Diagramm. Auffällige Jahre
-(Ausreißer) werden automatisch erkannt, im Diagramm nummeriert und darunter in ihre Bausteine zerlegt.
+Oben ein Gesamturteil und sechs Kriterien mit Ampel, darunter je Kriterium ein Diagramm.
 Die Herleitung des fairen Werts steht auf der Seite „Herleitung“, jede einzelne Zahl im „Rechenweg“.
 """
 
@@ -11,7 +10,6 @@ import streamlit as st
 
 from app.domain.scorecard import (GREEN, GREY, RED, YELLOW, Check, cagr, rate_growth, rate_payout, rate_peers,
                                   rate_profitability, rate_stability, rate_valuation, verdict)
-from app.domain.outliers import Note, cash_notes, number_notes, payout_notes, return_notes, solidity_notes
 from app.domain.valuation import ValuationError
 from app.pipeline.check import cost_by_year, peer_rows, peer_score
 from app.pipeline.history import history_dates, load_history, missing_dates, price_series, run_history
@@ -28,22 +26,6 @@ BADGE = {GREEN: ("green", "erfüllt"), YELLOW: ("orange", "teilweise"), RED: ("r
 def say(text: str) -> None:
     """Erklärsatz im Info-Kasten. "$" muss maskiert werden, sonst liest Markdown es als Formel (LaTeX)."""
     st.info(text.replace("$", "\\$"))
-
-
-def explain(notes: list[Note]) -> None:
-    """Ausreißer-Kästen unter einem Diagramm: ein Satz sichtbar, die Zerlegung in Bausteine zum Aufklappen.
-    Erklärt wird das Was aus den Zahlen, nicht das Warum (siehe domain/outliers.py)."""
-    if notes:
-        st.caption("Weiß umrandet: Jahre mit auffälliger Veränderung – automatisch aus den Bausteinen erklärt.")
-    for note in notes:
-        with st.container(border=True):
-            st.markdown(f"**{note.title}** {note.short}".replace("$", "\\$"))
-            with st.expander("Bausteine anzeigen"):
-                st.markdown(note.text.replace("$", "\\$"))
-
-
-def marks(notes: list[Note]) -> dict[str, str]:
-    return {n.label: n.number for n in notes}
 
 
 def mrd(x: float | None) -> str:
@@ -121,11 +103,6 @@ payout_sum = sum(y["payout"] for y in recent)
 cash_sum = sum(y["cash"] or 0 for y in recent)
 rows = peer_rows(financial)
 better, total = peer_score(peers, v.ticker, rows)
-notes_cash = cash_notes(years, financial, cash_short)
-notes_return = return_notes(years, financial)
-notes_solidity = [] if financial else solidity_notes(years)
-notes_payout = payout_notes(years, financial, cash_short)
-number_notes([notes_cash, notes_return, notes_solidity, notes_payout])     # ①, ②, … fortlaufend auf der Seite
 
 checks = [
     Check("Bewertung", rate_valuation(v.difference_percent),
@@ -195,8 +172,7 @@ with st.container(border=True):
                f"Umsatz als {cash_short} übrig bleiben. "
                "Grün, wenn der Umsatz mindestens 2 %-Punkte schneller wächst als das Dauerwachstum des Modells und "
                "der Cashflow mitwächst.")
-    st.plotly_chart(charts.growth_bars(years, cash_name, financial, marks(notes_cash)), width="stretch",
-                    config=plotly_config)
+    st.plotly_chart(charts.growth_bars(years, cash_name, financial), width="stretch", config=plotly_config)
     margins = [y["cash"] / y["revenue"] for y in full[-span - 1:] if y["cash"] is not None and y["revenue"]]
     say(f"Über {span} Jahre wuchs der Umsatz um **{'–' if revenue_cagr is None else signed(revenue_cagr)} pro Jahr**, "
         f"der {cash_name} um **{'–' if cash_cagr is None else signed(cash_cagr)}**. Zum Vergleich: Das Modell "
@@ -204,7 +180,6 @@ with st.container(border=True):
         + (f" Vom Umsatz blieben im Schnitt **{de(sum(margins) / len(margins) * 100)} %** als {cash_short} übrig "
            f"({full[-span - 1]['label']}: {de(margins[0] * 100)} %, zuletzt {de(margins[-1] * 100)} %)."
            if len(margins) == span + 1 else ""))
-    explain(notes_cash)
 
 # --------------------------------------------------------------------------- 3 Profitabilität
 
@@ -220,12 +195,10 @@ with st.container(border=True):
     if all(k is None for k in costs[:-1]):                    # keine früheren Bewertungen (nicht bewertbar)
         costs = [cost] * len(years)
         st.caption(f"Für frühere Jahre liegt keine Bewertung vor; dort gilt der heutige {cost_name}.")
-    st.plotly_chart(charts.returns_chart(years, costs, financial, marks(notes_return)), width="stretch",
-                    config=plotly_config)
+    st.plotly_chart(charts.returns_chart(years, costs, financial), width="stretch", config=plotly_config)
     if return_rate is not None:
         say(f"Mit jedem investierten Dollar verdient das Unternehmen **{de(return_rate * 100)} Cent** nach Steuern – "
             f"die Kapitalgeber erwarten **{de(cost * 100, 1)} Cent**.")
-    explain(notes_return)
 
 # --------------------------------------------------------------------------- 4 Stabilität
 
@@ -234,12 +207,11 @@ if not financial:
         st.subheader("4 · Ist es finanziell solide?")
         st.caption("Kasse und Wertpapiere gegen Schulden zum Ende jedes Geschäftsjahres. Das Rating ergibt sich aus "
                    "der Zinsdeckung (EBIT ÷ Zinsaufwand, Damodaran): grün ab A-, rot schlechter als BBB.")
-        st.plotly_chart(charts.solidity_chart(years, marks(notes_solidity)), width="stretch", config=plotly_config)
+        st.plotly_chart(charts.solidity_chart(years), width="stretch", config=plotly_config)
         net = last.get("cash_assets", 0) - last.get("debt", 0)
         say(f"Synthetisches Rating **{c.get('rating')}**. "
             + (f"Die Kasse übersteigt die Schulden um **{mrd(net)}** – das Unternehmen könnte alles sofort tilgen."
                if net >= 0 else f"Die Schulden übersteigen die Kasse um **{mrd(-net)}**."))
-        explain(notes_solidity)
 
 # --------------------------------------------------------------------------- 5 Ausschüttung
 
@@ -248,14 +220,13 @@ with st.container(border=True):
     st.caption(f"Balken: Dividenden und Aktienrückkäufe (zählen wie Dividenden). Linie: {cash_name}, aus dem die "
                "Ausschüttung bezahlt wird. Grün, wenn die Ausschüttung der letzten 5 Jahre gedeckt ist, rot ab "
                "25 % darüber.")
-    st.plotly_chart(charts.payout_chart(years, cash_name, marks(notes_payout)), width="stretch", config=plotly_config)
+    st.plotly_chart(charts.payout_chart(years, cash_name), width="stretch", config=plotly_config)
     if cash_sum > 0:
         share = payout_sum / cash_sum
         say(f"In den letzten {len(recent)} Jahren gingen **{mrd(payout_sum)}** an die Aktionäre – "
             f"**{de(share * 100)} %** vom {cash_short}. "
             + ("Die Ausschüttung ist vollständig verdient." if share <= 1 else
                "Ein Teil wird aus der Kasse oder mit Schulden bezahlt – auf Dauer geht das nicht."))
-    explain(notes_payout)
 
 # --------------------------------------------------------------------------- 6 Branche
 

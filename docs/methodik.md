@@ -97,16 +97,6 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `YEARS` | 10 | Geschäftsjahre in den Diagrammen |
 | `FILING_WINDOW` | 75 Tage | Kapitalkosten eines Geschäftsjahres: letzte gespeicherte Bewertung bis 75 Tage nach Jahresende |
 
-### Ausreißer-Kästen (`app/domain/outliers.py`)
-
-| Konstante | Wert | Bedeutung |
-|---|---|---|
-| `JUMP` | 0,30 | Veränderung zum Vorjahr, ab der ein Wert als Ausreißer gilt |
-| `MIN_SHARE` | 0,02 | … und mindestens 2 % des Umsatzes (Cashflow, Ausschüttungslücke) |
-| `MIN_SHARE_BALANCE` | 0,05 | Kasse und Schulden: mindestens 5 % des Umsatzes |
-| `MIN_POINTS` | 0,05 | Rendite: mindestens 5 Prozentpunkte |
-| `MAX_NOTES` | 2 | höchstens zwei Kästen je Diagramm (die größten) |
-
 ### Bewertungsübersicht (`app/pipeline/screener.py`)
 
 | Konstante | Wert | Bedeutung |
@@ -437,29 +427,7 @@ betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und 
 | gelb | Gutes Unternehmen zu einem fairen Preis – ohne Sicherheitsabstand. | Fair bewertet, mit Schwächen – eher abwarten. |
 | rot | Ausgezeichnetes Unternehmen – aber zum aktuellen Kurs zu teuer. | Zu teuer und mit Schwächen – kein Kauf. |
 
-### 9.3 Ausreißer-Kästen
-
-Unter den Grafiken 2 bis 5 erklärt je ein Kasten auffällige Jahre; im Diagramm ist das Jahr weiß umrandet.
-Sichtbar ist ein Satz mit dem Wichtigsten, die vollständige Zerlegung lässt sich aufklappen. Erklärt wird nur das **Was**, nicht das **Warum**: Die Datenbank enthält die Zahlen der Berichte,
-nicht deren Text. Gründe wie eine Steuerreform, ein Produktzyklus oder eine Übernahme stehen im Lagebericht
-(10-K) und werden nicht erraten. Jeder Kasten ist deshalb mit „automatisch aus den Bausteinen“ gekennzeichnet.
-
-| Grafik | Ausreißer, wenn … | Zerlegung |
-|---|---|---|
-| 2 Cashflow (FCFF) | Veränderung zum Vorjahr ≥ 30 % (bei Vorzeichenwechsel genügt der Betrag) und ≥ 2 % des Umsatzes | Beitrag je Baustein: EBIT, −Steuern, −CapEx, +Abschreibungen, −Zunahme Working Capital; die Beiträge ergeben genau die Veränderung (3.6, Tab. 5.2). Genannt werden der größte Treiber mit seinen Werten, weitere Beiträge ab 10 % der Veränderung und der Wert ohne den größten Treiber. |
-| 2 Jahresüberschuss (Banken) | wie oben | Umsatz × Nettomarge: Beitrag des Umsatzes (ΔUmsatz × Marge Vorjahr) und der Marge (Umsatz × ΔMarge) |
-| 3 Rendite | Veränderung ≥ 30 % und ≥ 5 Prozentpunkte | ROC = Gewinn ÷ Kapital: beide mit Vorjahreswert; Anteil am Sprung über ln(ROC) = ln(Gewinn) − ln(Kapital), „etwa gleich“ bei weniger als 25 % Unterschied; der Kapitalbaustein mit der größten Veränderung (Eigenkapital, Schulden, Kasse, kapitalisierte F&E); fiel das Eigenkapital, die Aktienrückkäufe des Jahres, in dem es fiel. Banken: Jahresüberschuss und Eigenkapital. |
-| 4 Kasse und Schulden | Schulden oder Kasse ändern sich um ≥ 30 % und ≥ 5 % des Umsatzes | beide Werte, Kasse minus Schulden vorher und nachher; Hinweis, wenn im selben Jahr mehr ausgeschüttet als verdient wurde |
-| 5 Ausschüttung | Ausschüttung > Cashflow des Jahres, Lücke ≥ 2 % des Umsatzes | Dividenden und Rückkäufe; Veränderung von Kasse und Schulden; ob die Lücke eher aus der Kasse oder mit neuen Schulden bezahlt wurde |
-
-Folgt auf einen Sprung im nächsten Jahr die Gegenbewegung, beschreibt ein Kasten beides; wirkt dabei derselbe
-Baustein in die Gegenrichtung, heißt er „Einmaleffekt“. Ist ein Wert nicht positiv, nennt der Kasten den
-Betrag statt einer Prozentzahl. Die TTM-Säule wird nicht geprüft. Alle Grenzen sind Annahmen dieser Arbeit.
-
-Beispiel Apple, FY2018: FCFF +133 % auf 90,2 Mrd. \$; größter Treiber Working Capital (+39,7 Mrd. \$: 2018
-34,7 Mrd. \$ freigesetzt, 2017 5,0 Mrd. \$ gebunden), 2019 derselbe Baustein −38,2 Mrd. \$ (Einmaleffekt).
-
-### 9.4 Bewertungsübersicht
+### 9.3 Bewertungsübersicht
 
 Eigene Seite: alle Mitglieder des S&P 500 an einem frei wählbaren Stichtag (`members_at`), bewertet mit
 demselben Modell wie der Investment-Check (Beta und FK-Quote automatisch), gespeichert mit

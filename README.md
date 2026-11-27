@@ -550,15 +550,6 @@ bewerteten Qualitätskriterien grün und keines rot ist. Daraus ergeben sich sec
 Auch die Kennzahlen des Investment-Checks folgen dem Stichtagsprinzip: Es zählen nur Geschäftsjahre und
 Quartale, die am Stichtag veröffentlicht waren.
 
-**Ausreißer.** Springt eine Größe in einem Jahr auffällig (z. B. der Free Cashflow um mindestens 30 %), erkennt
-die Seite das automatisch, umrandet das Jahr im Diagramm weiß und erklärt den Sprung darunter in einem Satz;
-aufgeklappt zeigt der Kasten die Zerlegung in die Bausteine:
-beim Free Cashflow in EBIT, Steuern, Investitionen, Abschreibungen und Working Capital, bei der Kapitalrendite
-in Gewinn und eingesetztes Kapital, bei der Ausschüttung in die Veränderung von Kasse und Schulden. Erklärt wird
-damit, **was** sich verändert hat, nicht **warum**: Die Gründe (etwa eine Steuerreform oder ein Produktzyklus)
-stehen im Text der Geschäftsberichte, der nicht in der Datenbank liegt. Regeln und Grenzen:
-[methodik.md, 9.3](docs/methodik.md#93-ausreißer-kästen).
-
 **Bewertungsübersicht.** Eine eigene Seite bewertet alle Mitglieder des S&P 500 an einem frei wählbaren
 Stichtag mit demselben Modell und teilt sie nach der Abweichung zwischen fairem Wert und Kurs ein, mit
 denselben Grenzen wie die Indikation (±20 %, Tab. 6.3): unterbewertet, fair bewertet (leicht unter- bzw.
@@ -672,7 +663,6 @@ dcf/
     │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation, Normalisierung, F&E, Steuersatz
     │   ├── rd_life.py        Nutzungsdauer der F&E je Branche (Damodaran, R&DConv.xls)
     │   ├── scorecard.py      Investment-Check: Ampelgrenzen und Gesamturteil
-    │   ├── outliers.py       Investment-Check: Ausreißer erkennen und in Bausteine zerlegen
     │   ├── evaluation.py     Statistik des systematischen Rückblicks (Quintile, Rangkorrelation)
     │   ├── beta.py           Beta-Regression, Bottom-up-Beta (bereinigen, zurückrechnen, Median)
     │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
@@ -713,7 +703,6 @@ dcf/
         ├── test_scorecard.py automatische Tests des Investment-Checks (5)
         ├── test_damodaran.py automatische Tests der Verfeinerungen (20)
         ├── test_evaluation.py   Tests der Statistik des Rückblicks (4)
-        ├── test_outliers.py  Tests der Ausreißer-Kästen (7)
         └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (9)
 ```
 
@@ -837,10 +826,6 @@ Ergebnis vor Steuern, negatives investiertes Kapital, Kapitalkosten ≤ Dauerwac
 (`rate_valuation`, `rate_growth`, …) und das Gesamturteil (`verdict`). Alle Grenzen stehen als Konstanten am
 Dateianfang, damit sie sich begründen und ändern lassen ([3.7](#37-investment-check)).
 
-**`domain/outliers.py`** erkennt die Ausreißer der Grafiken 2 bis 5 und zerlegt sie in Bausteine
-(`cash_notes`, `return_notes`, `solidity_notes`, `payout_notes`). Wie `scorecard.py` reine Funktionen mit den
-Grenzen als Konstanten am Dateianfang; die Seite vergibt nur noch die Nummern und zeichnet die Kästen.
-
 **`domain/beta.py`** bildet Monatsschlusskurse, Monatsrenditen und die Regression, dazu die Bausteine des
 Bottom-up-Betas: `unlever`, `relever` und `peer_median` ([3.4](#34-kapitalkosten-und-beta)). `pipeline/inputs.py`
 sucht die Vergleichsgruppe (`bottom_up_beta`); die Monatsrenditen jedes Unternehmens werden dabei nur einmal
@@ -867,8 +852,8 @@ S&P 500) und Branchenvergleich.
 bekannt waren) plus die letzten vier Quartale (TTM) Umsatz, Free Cashflow, Kapital- und Eigenkapitalrendite,
 Kasse, Schulden und Ausschüttung zusammen. Es verwendet dieselbe Stichtagsregel (`known_at`), dieselbe
 FCFF-Formel und dieselbe Kapitalisierung der Forschung wie die Bewertung. Die Kapitalkosten früherer Jahre stammen aus den gespeicherten
-Quartalsbewertungen. Für die Ausreißer-Kästen liefert es zusätzlich die Bausteine des FCFF und der
-Kapitalrendite je Jahr. Verlustjahre werden mit Steuersatz 0 gerechnet und erscheinen als negativer Free
+Quartalsbewertungen. Zusätzlich liefert es je Jahr die Bausteine des FCFF (EBIT, Steuern, Investitionen,
+Abschreibungen, Working Capital) und der Kapitalrendite (Gewinn, eingesetztes Kapital). Verlustjahre werden mit Steuersatz 0 gerechnet und erscheinen als negativer Free
 Cashflow statt als Lücke.
 
 **`pipeline/backtest.py`** bewertet für den systematischen Rückblick ([5.5](#55-systematischer-rückblick)) alle
@@ -911,9 +896,8 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 63 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
-`test_damodaran.py`, 4 in `test_evaluation.py`, 7 in `test_outliers.py`, 9 in `test_integration.py`, alle unter
-`app/tests/`):
+**Automatische Tests** (`pytest`, 56 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
+`test_damodaran.py`, 4 in `test_evaluation.py`, 9 in `test_integration.py`, alle unter `app/tests/`):
 
 | Bereich | Geprüft wird |
 |---|---|
@@ -937,7 +921,6 @@ dem dort dokumentierten Wert verglichen.
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Systematischer Rückblick | Rangplätze bei gleichen Werten, Rangkorrelation, Quintile je Jahr, Mehrrendite je Gruppe |
 | Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig; Bewertungsübersicht bewertet alle Mitglieder einmal, sortiert und gruppiert sie; die FCFF-Bausteine eines Jahres ergeben den FCFF |
-| Ausreißer-Kästen | Bausteine ergeben genau die Veränderung des FCFF; 30-%- und 2-%-Grenze; Vorzeichenwechsel ohne irreführende Prozentzahl; Sprung und Gegenbewegung in einem Kasten (Einmaleffekt); TTM wird nicht geprüft; Rendite nach Gewinn und Kapital zerlegt; Ausschüttungslücke aus der Kasse; fortlaufende Nummern |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
 
 Die Tests benötigen keine laufende Datenbank und laufen in wenigen Sekunden. Die Integrationstests bauen
@@ -1040,7 +1023,7 @@ Fragen der Datenabgrenzung und der Messung von Reinvestition ab.
 Die Oberfläche besteht aus fünf Seiten mit klarer Rolle: Eine Seite gibt die Antwort, zwei begründen sie,
 eine zeigt die Details, und eine ordnet alle Unternehmen an einem Stichtag ein. Jedes Diagramm wird in einem
 Satz darüber eingeordnet (einschließlich der Ampelgrenzen), darunter fasst ein Satz mit den konkreten Zahlen das
-Ergebnis zusammen; auffällige Jahre erklärt ein nummerierter Kasten ([3.7](#37-investment-check)).
+Ergebnis zusammen.
 
 **Investment-Check (Startseite): Soll ich investieren?** Unternehmen und Stichtag wählen und **Bewerten**
 klicken; Beta und FK-Quote bestimmt das Modell automatisch. Oben stehen das Gesamturteil und sechs Kacheln mit Ampel ([3.7](#37-investment-check)),
@@ -1245,9 +1228,6 @@ anders darstellt, prüft diese Auswertung nicht ([7](#7-fazit-und-ausblick)).
   unabhängig, und ein Ergebnis wie 14 von 36 kann ebenso Zufall sein wie 24 von 36. Ob das Modell 2.x
   treffsicherer ist als der WI-Rechenweg, ist damit **nicht belegt**; belegt ist nur, dass es stabiler ist.
   Die Auswertung über alle Unternehmen steht in [5.5](#55-systematischer-rückblick).
-- **Ausreißer-Kästen erklären das Was, nicht das Warum.** Sie zerlegen einen Sprung in Bausteine der
-  Berichte, kennen aber keine Ursachen (Steuerreform, Übernahme, Produktzyklus). Die Grenzen (30 %, 2 % des
-  Umsatzes) sind gesetzt; kleinere, aber inhaltlich wichtige Veränderungen erscheinen nicht.
 - **Systematischer Rückblick nur über ein Jahr.** Kursrenditen ohne Dividenden, ohne Risikobereinigung und
   gegen einen nach Börsenwert gewichteten Index; Unternehmen mit Verlust (rund 10 % der Fälle) fehlen.
 
@@ -1296,9 +1276,10 @@ Mögliche Erweiterungen:
 - **Normalisierte Gewinnhöhe.** Bisher werden nur Quoten normalisiert; für zyklische Unternehmen wäre auch eine
   normalisierte Marge sinnvoll.
 - **Bankspezifische Datenquellen** (regulatorisches Eigenkapital) für den FCFE-Pfad.
-- **Das Warum zu den Ausreißern.** Die Rohdateien enthalten zu jedem Bericht einen Link zur Einreichung bei
-  der SEC (`finalLink`), der beim Import bisher verworfen wird. Gespeichert, könnte jeder Ausreißer-Kasten auf
-  den Geschäftsbericht des Jahres verweisen, in dem die Gründe stehen.
+- **Auffällige Jahre erklären.** Sprünge (z. B. Apples Free Cashflow 2018) automatisch erkennen und in ihre
+  Bausteine zerlegen; die Bausteine je Jahr liefert `pipeline/check.py` bereits. Für die Gründe könnte jeder
+  Hinweis auf den Geschäftsbericht des Jahres verlinken: Die Rohdateien enthalten dazu einen Link zur SEC
+  (`finalLink`), der beim Import bisher verworfen wird.
 
 ---
 

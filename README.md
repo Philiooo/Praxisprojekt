@@ -550,6 +550,17 @@ bewerteten Qualitätskriterien grün und keines rot ist. Daraus ergeben sich sec
 Auch die Kennzahlen des Investment-Checks folgen dem Stichtagsprinzip: Es zählen nur Geschäftsjahre und
 Quartale, die am Stichtag veröffentlicht waren.
 
+**Warum hat sich ein Wert verändert?** Fährt man mit der Maus über eine Säule oder einen Punkt der Grafiken 2
+bis 5, erklärt ein Tooltip die Veränderung zum Vorjahr mit Zahlen, in zwei Stufen: Erstens, welcher Baustein den
+Wert bewegt hat – beim Free Cashflow EBIT, Steuern, Investitionen, Abschreibungen und Working Capital, nach Größe
+sortiert; bei der Kapitalrendite Gewinn und Kapital; bei Kasse und Schulden Cashflow, Ausschüttung und Übriges;
+bei der Ausschüttung, ob der Cashflow sie deckt und ob eine Lücke aus der Kasse oder mit neuen Schulden bezahlt
+wurde. Zweitens eine Ebene tiefer: das EBIT als Umsatz × Marge. Beispiel Apple 2018: Der Free Cashflow stieg um
+51,6 Mrd. \$, davon 39,7 aus dem Working Capital (34,7 Mrd. \$ freigesetzt statt 5,0 gebunden) und 9,6 aus dem
+EBIT – fast nur durch mehr Umsatz (+16 %) bei gleicher Marge. Die Beiträge ergeben zusammen genau die
+Veränderung. Die Ursachen dahinter (z. B. ein neues Produkt oder eine Steuerreform) stehen nicht in den Zahlen,
+sondern im Text der Geschäftsberichte ([methodik.md, 9.3](docs/methodik.md#93-erklärungen-im-tooltip)).
+
 **Bewertungsübersicht.** Eine eigene Seite bewertet alle Mitglieder des S&P 500 an einem frei wählbaren
 Stichtag mit demselben Modell und teilt sie nach der Abweichung zwischen fairem Wert und Kurs ein, mit
 denselben Grenzen wie die Indikation (±20 %, Tab. 6.3): unterbewertet, fair bewertet (leicht unter- bzw.
@@ -663,6 +674,7 @@ dcf/
     │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation, Normalisierung, F&E, Steuersatz
     │   ├── rd_life.py        Nutzungsdauer der F&E je Branche (Damodaran, R&DConv.xls)
     │   ├── scorecard.py      Investment-Check: Ampelgrenzen und Gesamturteil
+    │   ├── explain.py        Investment-Check: Tooltips „Warum hat sich der Wert verändert?“
     │   ├── evaluation.py     Statistik des systematischen Rückblicks (Quintile, Rangkorrelation)
     │   ├── beta.py           Beta-Regression, Bottom-up-Beta (bereinigen, zurückrechnen, Median)
     │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
@@ -704,6 +716,7 @@ dcf/
         ├── test_damodaran.py automatische Tests der Verfeinerungen (20)
         ├── test_evaluation.py   Tests der Statistik des Rückblicks (4)
         ├── test_charts.py    Tests der Diagramm-Hilfen für Grafik 2 und 3 (6)
+        ├── test_explain.py   Tests der Tooltip-Erklärungen (5)
         └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (9)
 ```
 
@@ -827,6 +840,10 @@ Ergebnis vor Steuern, negatives investiertes Kapital, Kapitalkosten ≤ Dauerwac
 (`rate_valuation`, `rate_growth`, …) und das Gesamturteil (`verdict`). Alle Grenzen stehen als Konstanten am
 Dateianfang, damit sie sich begründen und ändern lassen ([3.7](#37-investment-check)).
 
+**`domain/explain.py`** baut die Tooltips der Grafiken 2 bis 5 (`cash_tip`, `return_tip`, `solidity_tip`,
+`payout_tip`): reine Funktionen, die aus zwei Geschäftsjahren den Beitrag jedes Bausteins berechnen. Dort liegt
+auch `year_change`, die Beschriftung „Veränderung zum Vorjahr“ aus Grafik 2.
+
 **`domain/beta.py`** bildet Monatsschlusskurse, Monatsrenditen und die Regression, dazu die Bausteine des
 Bottom-up-Betas: `unlever`, `relever` und `peer_median` ([3.4](#34-kapitalkosten-und-beta)). `pipeline/inputs.py`
 sucht die Vergleichsgruppe (`bottom_up_beta`); die Monatsrenditen jedes Unternehmens werden dabei nur einmal
@@ -897,8 +914,8 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 62 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
-`test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_charts.py`, 9 in `test_integration.py`, alle unter
+**Automatische Tests** (`pytest`, 67 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
+`test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_charts.py`, 5 in `test_explain.py`, 9 in `test_integration.py`, alle unter
 `app/tests/`):
 
 | Bereich | Geprüft wird |
@@ -922,6 +939,7 @@ dem dort dokumentierten Wert verglichen.
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Diagramme (Grafik 2 und 3) | Prozent nur bei zwei positiven Jahren, ab +200 % gekappt; Vorzeichenwechsel als „ins Plus“/„ins Minus“; zwei Verlustjahre als Betrag mit richtiger Richtung (−29 → −9 = +20 Mrd. \$); Grafik 3 wechselt grün/rot genau am Schnittpunkt von Rendite und WACC |
+| Tooltip-Erklärungen | Bausteine ergeben genau die Veränderung des FCFF, größter Treiber zuerst; TTM ohne „Warum“; Rendite nach Gewinn, Kapital und Aktienrückkäufen; Kasse minus Schulden geht mit Cashflow, Ausschüttung und Übrigem genau auf; Ausschüttungslücke aus der Kasse |
 | Systematischer Rückblick | Rangplätze bei gleichen Werten, Rangkorrelation, Quintile je Jahr, Mehrrendite je Gruppe |
 | Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig; Bewertungsübersicht bewertet alle Mitglieder einmal, sortiert und gruppiert sie; die FCFF-Bausteine eines Jahres ergeben den FCFF |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
@@ -1235,6 +1253,10 @@ anders darstellt, prüft diese Auswertung nicht ([7](#7-fazit-und-ausblick)).
   unabhängig, und ein Ergebnis wie 14 von 36 kann ebenso Zufall sein wie 24 von 36. Ob das Modell 2.x
   treffsicherer ist als der WI-Rechenweg, ist damit **nicht belegt**; belegt ist nur, dass es stabiler ist.
   Die Auswertung über alle Unternehmen steht in [5.5](#55-systematischer-rückblick).
+- **Das Warum nur bis zu den Zahlen.** Die Tooltips zeigen, welcher Baustein einen Wert bewegt hat und ob das
+  EBIT über Umsatz oder Marge kam. Die Ursachen dahinter stehen nicht in den Daten. Bei Kasse und Schulden bleibt
+  ein Posten „Übriges“ (z. B. langfristige Wertpapiere, Zukäufe, Zinsen), der nicht weiter aufgeschlüsselt ist.
+  Tooltips sind nur mit der Maus sichtbar, nicht in Screenshots oder Ausdrucken.
 - **Systematischer Rückblick nur über ein Jahr.** Kursrenditen ohne Dividenden, ohne Risikobereinigung und
   gegen einen nach Börsenwert gewichteten Index; Unternehmen mit Verlust (rund 10 % der Fälle) fehlen.
 
@@ -1283,10 +1305,9 @@ Mögliche Erweiterungen:
 - **Normalisierte Gewinnhöhe.** Bisher werden nur Quoten normalisiert; für zyklische Unternehmen wäre auch eine
   normalisierte Marge sinnvoll.
 - **Bankspezifische Datenquellen** (regulatorisches Eigenkapital) für den FCFE-Pfad.
-- **Auffällige Jahre erklären.** Sprünge (z. B. Apples Free Cashflow 2018) automatisch erkennen und in ihre
-  Bausteine zerlegen; die Bausteine je Jahr liefert `pipeline/check.py` bereits. Für die Gründe könnte jeder
-  Hinweis auf den Geschäftsbericht des Jahres verlinken: Die Rohdateien enthalten dazu einen Link zur SEC
-  (`finalLink`), der beim Import bisher verworfen wird.
+- **Ursachen verlinken.** Für das Warum hinter den Zahlen könnte jeder Tooltip auf den Geschäftsbericht des
+  Jahres verweisen: Die Rohdateien enthalten dazu einen Link zur SEC (`finalLink`), der beim Import bisher
+  verworfen wird.
 
 ---
 

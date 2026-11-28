@@ -412,7 +412,7 @@ Arbeit.
   mit Steuersatz 0 gerechnet (wie bei den Vorjahren der Normalisierung) und erscheint als negative Säule statt
   als Lücke. Diese Jahre zählen damit auch in der Summe des Kriteriums Ausschüttung mit ihrem negativen Wert
   (vorher als 0). Die Bewertung selbst bricht bei einem Verlust in den letzten vier Quartalen weiterhin ab.
-- **Veränderung zum Vorjahr in Grafik 2** (gelb über den Säulen, `year_change` in `views/charts.py`), für
+- **Veränderung zum Vorjahr in Grafik 2** (gelb über den Säulen, `year_change` in `domain/explain.py`), für
   Umsatz und Cashflow gleich:
 
   | Vorjahr → Jahr | Anzeige | Beispiel (Boeing, FCFF in Mrd. \$) |
@@ -442,7 +442,28 @@ betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und 
 | gelb | Gutes Unternehmen zu einem fairen Preis – ohne Sicherheitsabstand. | Fair bewertet, mit Schwächen – eher abwarten. |
 | rot | Ausgezeichnetes Unternehmen – aber zum aktuellen Kurs zu teuer. | Zu teuer und mit Schwächen – kein Kauf. |
 
-### 9.3 Bewertungsübersicht
+### 9.3 Erklärungen im Tooltip
+
+Fährt man über eine Säule oder einen Punkt der Grafiken 2 bis 5, erklärt ein Tooltip die Veränderung zum
+Vorjahr (`domain/explain.py`). Die Beiträge ergeben zusammen immer genau die Veränderung.
+
+| Grafik | Stufe 1: welcher Baustein? | Stufe 2: eine Ebene tiefer |
+|---|---|---|
+| 2 Umsatz | Betrag und Veränderung zum Vorjahr | – |
+| 2 FCFF | Beitrag von EBIT, −Steuern, −Investitionen, +Abschreibungen, −Zunahme Working Capital (nach Größe sortiert, Beiträge unter 0,05 Mrd. \$ weggelassen) | EBIT = Umsatz × Marge (Veränderung des Umsatzes, Marge vorher → nachher); Working Capital gebunden oder freigesetzt, mit Vorjahr |
+| 2 Jahresüberschuss (Banken) | Beitrag des Umsatzes (ΔUmsatz × alte Nettomarge) und der Nettomarge (Umsatz × ΔMarge) | – |
+| 3 Rendite | Abstand zu WACC bzw. Eigenkapitalkosten; Gewinn und Kapital (Jahresbeginn) vorher → nachher, grün, wenn es die Rendite erhöht (mehr Gewinn, weniger Kapital) | Kapitalbaustein mit der größten Veränderung; fiel das Eigenkapital, die Aktienrückkäufe des Vorjahres |
+| 4 Kasse und Schulden | Veränderung von Kasse − Schulden = Free Cashflow − Ausschüttung + Übriges | Veränderung von Kasse und Schulden einzeln |
+| 5 Ausschüttung | Dividenden + Rückkäufe; gedeckt (Rest) oder Lücke gegenüber dem Cashflow | Lücke: Veränderung von Kasse und Schulden, bezahlt vor allem aus der Kasse oder mit neuen Schulden |
+
+Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt kein „Warum“. Die Ursachen hinter den
+Bausteinen (Produkte, Steuerreformen, Übernahmen) stehen nicht in den Daten.
+
+Beispiel Apple, FY2018: FCFF 38,6 → 90,2 Mrd. \$ (+51,6): Working Capital +39,7 (34,7 freigesetzt, Vorjahr
+5,0 gebunden), EBIT +9,6 (Umsatz +16 %, Marge 26,8 → 26,7 %), Steuern +2,1, Abschreibungen +0,7,
+Investitionen −0,5.
+
+### 9.4 Bewertungsübersicht
 
 Eigene Seite: alle Mitglieder des S&P 500 an einem frei wählbaren Stichtag (`members_at`), bewertet mit
 demselben Modell wie der Investment-Check (Beta und FK-Quote automatisch), gespeichert mit

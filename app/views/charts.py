@@ -6,6 +6,7 @@ import statistics
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from app.domain.explain import cash_tip, payout_tip, return_tip, revenue_tip, solidity_tip, year_change
 from app.domain.valuation import SIGNAL_THRESHOLD, Valuation
 
 # Farblogik: jede Größe hat überall dieselbe Farbe (passend zum Farbschema in .streamlit/config.toml)
@@ -26,6 +27,14 @@ MIO = 1e6
 def de(x: float, digits: int = 0) -> str:
     """Zahl im deutschen Format: 1234.5 -> '1.234,5'."""
     return f"{x:,.{digits}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+TOOLTIP = dict(bgcolor="#13253F", bordercolor="#3A5476", align="left", font=dict(color="#E6EDF7", size=13))
+
+
+def previous(years: list[dict]) -> list[dict | None]:
+    """Vorjahr zu jedem Jahr (für die Tooltips der Grafiken 2 bis 5)."""
+    return [None] + years[:-1]
 
 
 def style(fig: go.Figure, height: int = 340, **layout) -> go.Figure:
@@ -349,35 +358,12 @@ def peer_position(peers: list[dict], tickers: list[str], rows: list[tuple[str, s
 # --------------------------------------------------------------------------- Investment-Check
 
 
-CHANGE_CAP = 2.0     # Grafik 2: Veränderungen über +200 % werden als „> +200 %“ angezeigt
-
-
-def year_change(prev: float | None, cur: float | None) -> str:
-    """Veränderung zum Vorjahr als Text für Grafik 2. Prozent nur, wenn beide Jahre positiv sind: Bei negativem
-    Vorjahr dreht die Division das Vorzeichen um (von −29 auf −9 Mrd. $ wären −69 %, obwohl der Verlust kleiner
-    wurde). Sonst die Richtung in Worten oder der Betrag – so heißt „+“ immer besser und „−“ immer schlechter."""
-    if prev is None or cur is None:
-        return ""
-    if prev > 0 and cur > 0:
-        change = cur / prev - 1
-        if change > CHANGE_CAP:
-            return f"> +{de(CHANGE_CAP * 100)} %"
-        return f"{'+' if change >= 0 else '−'}{de(abs(change) * 100)} %"
-    if prev > 0:
-        return "ins Minus"
-    if cur > 0:
-        return "ins Plus"
-    diff = cur - prev                                # beide nicht positiv: Betrag statt Prozent
-    return f"{'+' if diff >= 0 else '−'}{de(abs(diff) / 1e9)} Mrd. $"
-
-
 def growth_bars(years: list[dict], cash_name: str, financial: bool = False) -> go.Figure:
     """Grafik 2: Umsatz und Cashflow je Geschäftsjahr – zwei Reihen übereinander, jede mit eigener Skala.
     Über jeder Säule der Betrag in Mrd. $ und gelb die Veränderung zum Vorjahr (year_change). Negative Säulen
     (Verlustjahre) sind rot. Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt keine Veränderung.
-    Der Anteil am Umsatz steht im Tooltip."""
+    Der Tooltip erklärt, warum sich der Wert verändert hat (domain/explain.py)."""
     labels = [y["label"] for y in years]
-    share_name = "Nettomarge" if financial else "Anteil am Umsatz"
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.16,
                         subplot_titles=("Umsatz in Mrd. $", f"{cash_name} in Mrd. $"))
     for row, key, color in [(1, "revenue", COLORS["present"]), (2, "cash", COLORS["plus"])]:
@@ -386,16 +372,14 @@ def growth_bars(years: list[dict], cash_name: str, financial: bool = False) -> g
                           for p, y in zip(years, years[1:])]
         texts = [("" if v is None else de(v)) + (f"<br><span style='color:{COLORS['highlight']}'>{c}</span>" if c else "")
                  for v, c in zip(values, changes)]
-        hover = [f"{lab}: {de(v, 1)} Mrd. $" + (f"<br>Veränderung: {c}" if c else "")
-                 + (f"<br>{share_name}: {de(y['cash'] / y['revenue'] * 100)} %"
-                    if row == 2 and y["cash"] is not None and y["revenue"] else "")
-                 if v is not None else "" for lab, v, c, y in zip(labels, values, changes, years)]
+        hover = [revenue_tip(p, y) if row == 1 else cash_tip(p, y, financial, cash_name.split(" (")[0])
+                 for p, y in zip(previous(years), years)]
         fig.add_bar(x=labels, y=values, text=texts, textposition="outside", cliponaxis=False,
                     marker_color=[COLORS["minus"] if v is not None and v < 0 else color for v in values],
                     customdata=hover, hovertemplate="%{customdata}<extra></extra>", row=row, col=1)
         known = [v for v in values if v is not None] or [1]
         fig.update_yaxes(title="Mrd. $", range=[min(0, *known) * 1.4, max(0, *known) * 1.4 or 1], row=row, col=1)
-    style(fig, 540, showlegend=False)
+    style(fig, 540, showlegend=False, hoverlabel=TOOLTIP)
     fig.update_xaxes(type="category")
     fig.update_annotations(font=dict(color="#8FA8C8", size=13), x=0, xanchor="left")
     return fig
@@ -447,39 +431,45 @@ def returns_chart(years: list[dict], costs: list[float | None], financial: bool)
         fig.add_scatter(x=xs or [None], y=ys or [None], mode="lines", line=dict(color=color, width=3),
                         name=f"{name.split(' (')[0]} {'über' if above else 'unter'} {short}",
                         showlegend=bool(xs), hoverinfo="skip")
-    fig.add_scatter(x=x, y=returns, name=name, mode="markers+text", customdata=labels, showlegend=False,
+    before = {y["label"]: p for p, y in zip(previous(years), years)}
+    tips = [return_tip(before[y["label"]], y, c, financial) for y, c in shown]
+    fig.add_scatter(x=x, y=returns, name=name, mode="markers+text", customdata=tips, showlegend=False,
                     marker=dict(color=[COLORS["plus"] if r >= c else COLORS["minus"]
                                        for r, c in zip(returns, cost_values)], size=8),
                     text=[f"{de(r)} %" for r in returns], textposition="top center",
-                    hovertemplate="%{customdata}: %{y:.1f} %<extra>" + name + "</extra>")
+                    hovertemplate="%{customdata}<extra></extra>")
     if not financial:
         fig.add_scatter(x=x, y=[None if y["ebit_margin"] is None else y["ebit_margin"] * 100 for y, _ in shown],
                         name="EBIT-Marge", mode="lines", line=dict(color="#8FA8C8", width=1.5), customdata=labels,
                         hovertemplate="%{customdata}: %{y:.1f} %<extra>EBIT-Marge</extra>")
-    return style(fig, 380, yaxis=dict(ticksuffix=" %", rangemode="tozero"),
+    return style(fig, 380, hoverlabel=TOOLTIP, yaxis=dict(ticksuffix=" %", rangemode="tozero"),
                  xaxis=dict(tickmode="array", tickvals=x, ticktext=labels, zeroline=False))
 
 
 def solidity_chart(years: list[dict]) -> go.Figure:
     """Grafik 4: Kasse und Wertpapiere gegen Schulden zum Ende jedes Geschäftsjahres."""
     labels = [y["label"] for y in years]
+    tips = [solidity_tip(p, y) for p, y in zip(previous(years), years)]
     fig = go.Figure()
     fig.add_bar(x=labels, y=[y["cash_assets"] / 1e9 for y in years], name="Kasse & Wertpapiere",
-                marker_color=COLORS["plus"], hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>Kasse & Wertpapiere</extra>")
+                marker_color=COLORS["plus"], customdata=tips, hovertemplate="%{customdata}<extra></extra>")
     fig.add_bar(x=labels, y=[y["debt"] / 1e9 for y in years], name="Schulden", marker_color=COLORS["minus"],
-                hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>Schulden</extra>")
-    return style(fig, 380, barmode="group", yaxis=dict(title="Mrd. $"), xaxis=dict(type="category"))
+                customdata=tips, hovertemplate="%{customdata}<extra></extra>")
+    return style(fig, 380, barmode="group", hoverlabel=TOOLTIP, yaxis=dict(title="Mrd. $"),
+                 xaxis=dict(type="category"))
 
 
-def payout_chart(years: list[dict], cash_name: str) -> go.Figure:
+def payout_chart(years: list[dict], cash_name: str, financial: bool = False) -> go.Figure:
     """Grafik 5: Ausschüttung (Dividenden + Netto-Rückkäufe) gegen den Cashflow, aus dem sie bezahlt werden soll."""
     labels = [y["label"] for y in years]
+    tips = [payout_tip(p, y, financial, cash_name.split(" (")[0]) for p, y in zip(previous(years), years)]
     fig = go.Figure()
     fig.add_bar(x=labels, y=[y["dividends"] / 1e9 for y in years], name="Dividenden", marker_color=COLORS["highlight"],
-                hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>Dividenden</extra>")
+                customdata=tips, hovertemplate="%{customdata}<extra></extra>")
     fig.add_bar(x=labels, y=[y["buybacks"] / 1e9 for y in years], name="Aktienrückkäufe (netto)",
-                marker_color=COLORS["terminal"], hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>Rückkäufe</extra>")
+                marker_color=COLORS["terminal"], customdata=tips, hovertemplate="%{customdata}<extra></extra>")
     fig.add_scatter(x=labels, y=[None if y["cash"] is None else y["cash"] / 1e9 for y in years], name=cash_name,
                     mode="lines+markers", line=dict(color=COLORS["plus"], width=3),
                     hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra>" + cash_name + "</extra>")
-    return style(fig, 380, barmode="stack", yaxis=dict(title="Mrd. $"), xaxis=dict(type="category"))
+    return style(fig, 380, barmode="stack", hoverlabel=TOOLTIP, yaxis=dict(title="Mrd. $"),
+                 xaxis=dict(type="category"))

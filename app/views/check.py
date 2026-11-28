@@ -171,7 +171,7 @@ with st.container(border=True):
                "Gelb über den Säulen: Veränderung zum Vorjahr – in Prozent, wenn beide Jahre positiv sind, sonst "
                "„ins Plus“, „ins Minus“ oder der Betrag in Mrd. \\$; rote Säulen sind Verlustjahre. "
                "Grün, wenn der Umsatz mindestens 2 %-Punkte schneller wächst als das Dauerwachstum des Modells und "
-               "der Cashflow mitwächst.")
+               "der Cashflow mitwächst. **Mit der Maus über eine Säule: warum sich der Wert verändert hat.**")
     st.plotly_chart(charts.growth_bars(years, cash_name, financial), width="stretch", config=plotly_config)
     margins = [y["cash"] / y["revenue"] for y in full[-span - 1:] if y["cash"] is not None and y["revenue"]]
     say(f"Über {span} Jahre wuchs der Umsatz um **{'–' if revenue_cagr is None else signed(revenue_cagr)} pro Jahr**, "
@@ -190,7 +190,8 @@ with st.container(border=True):
                "(rot). Die Ampel ist grün ab 2 %-Punkten Vorsprung. Die Kapitalkosten "
                "früherer Jahre stammen aus den gespeicherten Quartalsbewertungen."
                + ("" if financial else " Zum Kapital zählt auch die Forschung und Entwicklung der letzten 2 bis 10 "
-                                       "Jahre (je nach Branche, Damodaran)."))
+                                       "Jahre (je nach Branche, Damodaran).")
+               + " **Mit der Maus über einen Punkt: warum sich die Rendite verändert hat.**")
     costs = cost_by_year(years, history)
     costs[-1] = cost                                          # letzte Säule: Kapitalkosten dieser Bewertung
     if all(k is None for k in costs[:-1]):                    # keine früheren Bewertungen (nicht bewertbar)
@@ -207,7 +208,8 @@ if not financial:
     with st.container(border=True):
         st.subheader("4 · Ist es finanziell solide?")
         st.caption("Kasse und Wertpapiere gegen Schulden zum Ende jedes Geschäftsjahres. Das Rating ergibt sich aus "
-                   "der Zinsdeckung (EBIT ÷ Zinsaufwand, Damodaran): grün ab A-, rot schlechter als BBB.")
+                   "der Zinsdeckung (EBIT ÷ Zinsaufwand, Damodaran): grün ab A-, rot schlechter als BBB. "
+                   "**Mit der Maus über eine Säule: wohin das Geld geflossen ist.**")
         st.plotly_chart(charts.solidity_chart(years), width="stretch", config=plotly_config)
         net = last.get("cash_assets", 0) - last.get("debt", 0)
         say(f"Synthetisches Rating **{c.get('rating')}**. "
@@ -220,8 +222,8 @@ with st.container(border=True):
     st.subheader(f"{'4' if financial else '5'} · Was kommt bei mir als Aktionär an?")
     st.caption(f"Balken: Dividenden und Aktienrückkäufe (zählen wie Dividenden). Linie: {cash_name}, aus dem die "
                "Ausschüttung bezahlt wird. Grün, wenn die Ausschüttung der letzten 5 Jahre gedeckt ist, rot ab "
-               "25 % darüber.")
-    st.plotly_chart(charts.payout_chart(years, cash_name), width="stretch", config=plotly_config)
+               "25 % darüber. **Mit der Maus über eine Säule: ob der Cashflow reicht und woher eine Lücke kam.**")
+    st.plotly_chart(charts.payout_chart(years, cash_name, financial), width="stretch", config=plotly_config)
     if cash_sum > 0:
         share = payout_sum / cash_sum
         say(f"In den letzten {len(recent)} Jahren gingen **{mrd(payout_sum)}** an die Aktionäre – "

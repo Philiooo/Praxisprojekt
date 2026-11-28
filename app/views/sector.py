@@ -64,8 +64,10 @@ m4.metric("Median Wachstum", pct(medians["growth"]), border=True,
 
 with st.container(border=True):
     st.subheader(f"Wo steht {focus} unter den {sector}-Werten?")
-    st.caption(f"Rechts = höhere {labels[0]}, oben = höhere {labels[1]}. Gestrichelt: das typische Unternehmen "
-               "(Median). Klick auf einen Punkt zeigt, wie man dessen Bewertung öffnet.")
+    st.caption(f"Jeder Punkt ist ein Unternehmen. Rechts = höhere {labels[0]}, oben = höhere {labels[1]} – es geht "
+               "um Effizienz, nicht um Größe. Gestrichelt: das typische Unternehmen (Median). Die Achsen zeigen die "
+               "mittleren 90 % der Unternehmen, einzelne Ausreißer liegen außerhalb. Klick auf einen Punkt zeigt, wie "
+               "man dessen Bewertung öffnet.")
     others = sorted(p["ticker"] for p in shown if p["ticker"] != focus)
     highlight = st.multiselect("Zusätzlich hervorheben", others, max_selections=4, placeholder="z. B. MSFT, NVDA")
     event = st.plotly_chart(charts.peer_scatter(shown, focus, highlight, labels), width="stretch",
@@ -88,11 +90,6 @@ with st.container(border=True):
         if st.button(f"Bewertung von {clicked} zum {day:%d.%m.%Y} öffnen →"):
             st.session_state.request = dict(ticker=clicked, day=day, beta=None, ratio=None, save=False, saved=True)
             st.switch_page("views/check.py")
-    with st.expander("So liest du das Diagramm"):
-        st.write(f"Jeder Punkt ist ein Unternehmen. Je weiter rechts, desto mehr bleibt von 100 Einheiten "
-                 f"{'Eigenkapital als Gewinn' if financial else 'Umsatz als operativer Gewinn'}; je weiter oben, desto "
-                 f"mehr {'wird ausgeschüttet' if financial else 'bleibt als freies Geld'}. Es geht um Effizienz, nicht "
-                 "um Größe. Die Achsen zeigen die mittleren 90 % der Unternehmen – einzelne Ausreißer liegen außerhalb.")
 
 # --------------------------------------------------------------------------- Vergleichstabelle
 

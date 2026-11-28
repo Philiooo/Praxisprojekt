@@ -27,7 +27,7 @@ NORMALIZATION_YEARS = 5       # Basisjahr normalisieren: Durchschnitt über so v
 MIN_NORMALIZATION_YEARS = 3   # mit weniger Jahren wird nicht normalisiert (einzelnes Basisjahr wie im WI-Projekt)
 RD_LIFE_YEARS = 5             # Nutzungsdauer der F&E, wenn die Branche unbekannt ist (je Branche: rd_life.py)
 US_TAX_RATES = ((2018, 0.21), (1993, 0.35))   # gesetzlicher US-Körperschaftsteuersatz (Bund): (gültig ab Jahr, Satz)
-MODEL_VERSION = "2.3.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MODEL_VERSION = "2.4.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 
 
 class ValuationError(ValueError):
@@ -290,6 +290,7 @@ class FcffInputs:
     rd_asset_prev: float = 0.0                  # kapitalisierte F&E ein Jahr zuvor (Teil des investierten Kapitals)
     rd_life: int = RD_LIFE_YEARS                # Nutzungsdauer der F&E in Jahren (nur zur Anzeige, je Branche)
     roc_cap_on_stable_wacc: bool = False        # Modell 2.2: stabile Rendite am WACC der stabilen Phase begrenzen
+    sales_to_capital: float | None = None       # Modell 2.4: Umsatz ÷ Kapital der Branche, nur bei Kapital <= 0
     past_years: list[PastYear] | None = None    # Basisjahr und Vorjahre für die Normalisierung, neuestes zuerst
 
 
@@ -313,9 +314,21 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         notes.append(base["tax_note"])
     after_tax_ebit_adjusted = base["after_tax_ebit_adjusted"]                      # inkl. kapitalisierter F&E
     invested_capital = x.equity_prev + x.debt_prev - x.cash_prev + x.rd_asset_prev # (3.5) + Forschungsvermögen
-    if invested_capital <= 0 or after_tax_ebit_adjusted <= 0:
-        raise ValuationError("Investiertes Kapital oder EBIT nach Steuern <= 0: FCFF-Modell nicht anwendbar")
-    roc_base = after_tax_ebit_adjusted / invested_capital                           # (3.1)
+    if after_tax_ebit_adjusted <= 0:
+        raise ValuationError("EBIT nach Steuern <= 0: FCFF-Modell nicht anwendbar")
+    # Modell 2.4: Ist das Kapital in der Bilanz <= 0 (z. B. durch Aktienrückkäufe), sagt Gewinn ÷ Kapital nichts aus.
+    # Dann Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (Damodaran: Sales to Capital).
+    capital_from_industry = invested_capital <= 0
+    if capital_from_industry:
+        if not x.sales_to_capital:
+            raise ValuationError("Investiertes Kapital <= 0 und keine Branche mit mindestens 5 Vergleichs"
+                                 "unternehmen für Umsatz ÷ Kapital: FCFF-Modell nicht anwendbar")
+        roc_base = after_tax_ebit_adjusted / x.revenue * x.sales_to_capital
+        notes.append(f"Kapital in der Bilanz <= 0 – Kapitalrendite aus eigener Marge "
+                     f"({after_tax_ebit_adjusted / x.revenue:.1%}) × Umsatz ÷ Kapital der Branche "
+                     f"({x.sales_to_capital:.2f}) = {roc_base:.1%}")
+    else:
+        roc_base = after_tax_ebit_adjusted / invested_capital                       # (3.1)
     reinvestment = base["reinvestment"]                                             # Tab. 5.2
     reinvestment_rate_base = base["reinvestment_adjusted"] / after_tax_ebit_adjusted  # (3.4)
     fcff = base["fcff"]                                                             # (3.6)
@@ -323,6 +336,11 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     # --- 2. Wachstum (Kap. 3.2). Mit Vorjahren: normalisiert (Damodaran). Ohne: Basisjahr, sonst historisch (WI).
     g_historical = x.revenue / x.revenue_prev - 1 if x.revenue_prev else None
     normalized = normalized_base(x.past_years)
+    if capital_from_industry:                         # Kapital der Vorjahre ebenfalls unbrauchbar: nur die Quote
+        years = (x.past_years or [])[:NORMALIZATION_YEARS]
+        earnings = sum(y.earnings for y in years)
+        normalized = ((sum(y.reinvestment for y in years) / earnings, roc_base)
+                      if len(years) >= MIN_NORMALIZATION_YEARS and earnings > 0 else None)
     if normalized:
         reinvestment_rate, roc = normalized
         years_used = min(len(x.past_years), NORMALIZATION_YEARS)
@@ -398,6 +416,7 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
 
     computed = {
         "tax_rate": tax_rate, "invested_capital": invested_capital, "after_tax_ebit": after_tax_ebit,
+        "sales_to_capital": x.sales_to_capital if capital_from_industry else None,
         "roc": roc, "reinvestment": reinvestment, "reinvestment_rate": reinvestment_rate, "fcff": fcff,
         "g_fundamental": g_fundamental, "g_historical": g_historical, "g_start": g_start, "g_source": g_source,
         "cost_of_equity": cost_of_equity, "icr": icr, "rating": rating, "default_spread": spread,

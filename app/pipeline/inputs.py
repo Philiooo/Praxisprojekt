@@ -32,8 +32,8 @@ from pymongo.database import Database
 from app.db.repository import (get_all_quarters, get_company, get_daily_value, get_index_changes,
                                get_last_quarters, get_price_on_or_before, get_prices, get_tickers_in_sector,
                                get_yearly_value)
-from app.domain.beta import (BETA_MONTHS, beta_from_returns, estimate_beta, month_end_closes, monthly_returns,
-                             peer_median, relever, unlever)
+from app.domain.beta import (BETA_MONTHS, BOTTOM_UP_MIN_PEERS, beta_from_returns, estimate_beta, month_end_closes,
+                             monthly_returns, peer_median, relever, unlever)
 from app.domain.fiscal_year import FiscalYear, IncompleteYear, combine_quarters
 from app.domain.index_membership import members_at
 from app.domain.rd_life import RD_LIFE_MAX, rd_life
@@ -299,6 +299,7 @@ def cached_debt_ratio(db: Database, ticker: str, day: datetime) -> float | None:
 _returns_cache: dict[str, dict[int, float]] = {}
 _industry_cache: dict[str, str | None] = {}
 _peer_beta_cache: dict[tuple[str, datetime, bool], tuple[float | None, int]] = {}
+_sales_to_capital_cache: dict[tuple[str, datetime], tuple[float | None, int]] = {}
 
 
 def all_monthly_returns(db: Database, ticker: str, day: datetime) -> dict[int, float]:
@@ -380,6 +381,40 @@ def apply_bottom_up(db: Database, company: dict, day: datetime, m: dict, financi
     return detail, []
 
 
+def own_sales_to_capital(db: Database, ticker: str, day: datetime) -> float | None:
+    """Umsatz ÷ eingesetztes Kapital eines Unternehmens, wie in der Bewertung: Umsatz der letzten vier Quartale,
+    Kapital des Vorjahres (Eigenkapital + Schulden − Kasse + kapitalisierte F&E). None, wenn nicht positiv."""
+    try:
+        s = load_statements(db, ticker, day)
+        b = s["balance_prev"]
+        capital = (value(b, "totalStockholdersEquity") + value(b, "totalDebt") - value(b, "cashAndCashEquivalents")
+                   + research_asset(s["rd_by_year"][1:], s["rd_life"])[0])
+        revenue = value(s["income"], "revenue")
+    except (ValuationError, KeyError, ZeroDivisionError):
+        return None
+    return revenue / capital if capital > 0 and revenue > 0 else None
+
+
+def industry_sales_to_capital(db: Database, company: dict, day: datetime) -> tuple[float, int, str] | None:
+    """Modell 2.4: Median von Umsatz ÷ Kapital der S&P-500-Mitglieder derselben Branche am Stichtag (nur
+    Unternehmen mit positivem Kapital). Bewusst kein Rückgriff auf den Sektor: Kapitalbedarf je Dollar Umsatz
+    unterscheidet sich innerhalb eines Sektors stark (z. B. Großhändler gegen Pharmahersteller).
+    Rückgabe: (Median, Anzahl, Gruppe) oder None bei weniger als 5 Werten."""
+    sector, industry = company.get("sector"), company.get("industry")
+    if not sector or not industry:
+        return None
+    key = (industry, day)
+    if key not in _sales_to_capital_cache:
+        members = members_at(get_index_changes(db), day)
+        peers = [t for t in get_tickers_in_sector(db, sector)
+                 if t in members and t != company.get("ticker") and industry_of(db, t) == industry]
+        ratios = [r for r in (own_sales_to_capital(db, t, day) for t in peers) if r is not None]
+        _sales_to_capital_cache[key] = (statistics.median(ratios) if len(ratios) >= BOTTOM_UP_MIN_PEERS else None,
+                                        len(ratios))
+    median, count = _sales_to_capital_cache[key]
+    return (median, count, f"Branche „{industry}“") if median is not None else None
+
+
 # --------------------------------------------------------------------------- FCFF und FCFE
 
 
@@ -434,6 +469,14 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         notes.append(f"Nur {len(past_years)} Jahr(e) Daten – Basisjahr nicht normalisiert")
     if rd[0] > 0 and len(rd) <= life:
         notes.append(f"F&E-Aufwand nur für {len(rd)} Jahr(e) vorhanden – kapitalisierte Forschung unterschätzt")
+    capital_prev = (value(balance_prev, "totalStockholdersEquity") + value(balance_prev, "totalDebt")
+                    - value(balance_prev, "cashAndCashEquivalents") + research_asset(rd[1:], life)[0])
+    sales_to_capital, sales_to_capital_source = None, None
+    if capital_prev <= 0:                             # Modell 2.4: Kapital in der Bilanz unbrauchbar
+        peers = industry_sales_to_capital(db, company, day)
+        if peers is not None:
+            sales_to_capital = peers[0]
+            sales_to_capital_source = f"Median Umsatz ÷ Kapital, {peers[2]} (n = {peers[1]})"
     inputs = FcffInputs(
         ticker=ticker,
         sector=company.get("sector"),
@@ -467,6 +510,7 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         rd_asset_prev=research_asset(rd[1:], life)[0],
         rd_life=life,
         roc_cap_on_stable_wacc=True,
+        sales_to_capital=sales_to_capital,
         past_years=past_years,
     )
     table = [RatingClass(c["min_icr"], c["rating"], c["spread"]) for c in icr["classes"]]
@@ -477,6 +521,8 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
                "rd": f"F&E-Aufwand aus {len(rd)} Jahren, Nutzungsdauer {life} Jahre",
                "rd_life": s["rd_life_source"],
                "normalization": normalization_source(past_years)}
+    if sales_to_capital_source:
+        sources["sales_to_capital"] = sales_to_capital_source
     return CollectedInputs("FCFF", inputs, table, sources, notes, beta_detail)
 
 

@@ -1,6 +1,6 @@
 # DCF-Bewertung nach Damodaran für Unternehmen des S&P 500
 
-Praxisprojekt · Technische Hochschule Köln · Philipp Eichner (Matr.-Nr. 11249269) · Betreuung: Prof. Johann Schaible · 7. Semester
+Praxisprojekt · Technische Hochschule Köln · Philipp Eichner · Betreuung: Prof. Johann Schaible · 7. Semester
 
 Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit einem
 Discounted-Cashflow-Modell nach Aswath Damodaran bewertet und daraus die Frage beantwortet: **Lohnt es sich,
@@ -1125,7 +1125,7 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsbericht
 | Verlauf: alle Quartale eines Unternehmens (40 Stichtage, beim ersten Bewerten automatisch) | 4,3 s |
 | Seite Branche (erster Aufruf) | 1,1 s |
 | Systematischer Rückblick: 4.823 Bewertungen an 10 Stichtagen (Modell 2.3.0, [5.5](#55-systematischer-rückblick)) | ca. 1,6 min |
-| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf, 16.10.2024) | XX s |
+| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf, 16.10.2024) | 5,8 s |
 
 Maßnahmen für kurze Antwortzeiten:
 
@@ -1407,12 +1407,30 @@ docker compose run --rm app python -m pytest app/tests -q -p no:cacheprovider   
 
 ## 9 Hinweis zur Nutzung von KI
 
-> Bei der Programmierung wurde der KI-Assistent Claude (Anthropic) eingesetzt, unter anderem für
-> Codevorschläge, Fehlersuche, den Entwurf der Diagramme, der Seite Investment-Check und der Verfeinerungen
-> nach Damodaran (teils als vollständige Dateien), für Testrechnungen sowie für Entwürfe und die Durchsicht
-> dieser Dokumentation. Alle Vorschläge wurden
-> von mir geprüft, angepasst, selbst eingefügt und getestet. Fachliche Entscheidungen (Bewertungsmodell,
-> Stichtagsregeln, Annahmen) habe ich selbst getroffen und in dieser Dokumentation begründet.
+Nach Absprache mit dem Betreuer wurde bei diesem Projekt der KI-Assistent Claude (Anthropic) eingesetzt.
+
+**Wofür die KI genutzt wurde**
+
+- **Programmierung:** Codevorschläge, zum Teil als vollständige Dateien, und Hilfe bei der Fehlersuche,
+  besonders für die Diagramme, die Seiten Investment-Check und Bewertungsübersicht sowie die Verfeinerungen
+  nach Damodaran (u. a. Bottom-up-Beta, Nutzungsdauer von F&E je Branche).
+- **Prüfung:** automatische Tests und Testrechnungen, z. B. Vergleichswerte für Apple und JPMorgan und die
+  Auswertung des systematischen Rückblicks.
+- **Dokumentation:** Entwürfe und Durchsicht dieser README und der Methodik (`docs/methodik.md`).
+- **Erklärung:** Erläuterung von Fachbegriffen, Formeln und Diagrammen zur Vorbereitung auf die Präsentation.
+
+**Wie damit gearbeitet wurde**
+
+Die KI hat Vorschläge gemacht und Varianten gezeigt, häufig als Entwurf oder Bild. Ob und in welcher Form
+etwas übernommen wurde, habe ich entschieden; mehrere Vorschläge habe ich verworfen oder wieder
+zurückgenommen (z. B. die Bewertungsübersicht als Startseite und die Ausreißer-Kästen). Den Code habe ich
+selbst eingefügt, mit den automatischen Tests geprüft und im Dashboard getestet.
+
+**Verantwortung**
+
+Die fachlichen Entscheidungen – Bewertungsmodell, Stichtagsregeln, Annahmen und Grenzen – habe ich getroffen
+und in dieser Dokumentation begründet. Ich kann die Inhalte von Code und Dokumentation erklären und
+verantworte sie.
 
 ---
 

@@ -10,7 +10,7 @@ import pytest
 from app.domain.beta import beta_from_returns, peer_median, relever, unlever
 from app.domain.check_valuation import APPLE, ICR_2024, JPM
 from app.domain.rd_life import DAMODARAN_RD_GROUPS, DAMODARAN_RD_LIFE, FMP_TO_DAMODARAN, RD_LIFE_MAX, rd_life
-from app.domain.valuation import (PastYear, free_cash_flow_to_firm, marginal_tax_rate, normalized_base,
+from app.domain.valuation import (PastYear, ValuationError, free_cash_flow_to_firm, marginal_tax_rate, normalized_base,
                                   research_asset, value_fcfe, value_fcff)
 from app.pipeline.history import backtest
 
@@ -210,3 +210,15 @@ def test_backtest_compares_with_the_market():
     point = backtest(rows, prices, market)[0]
     assert point["market"] == pytest.approx(0.20)
     assert point["excess"] == pytest.approx(0.10)
+
+
+def test_negative_capital_roc_from_margin_times_industry_sales_to_capital():
+    """Modell 2.4: Kapital <= 0 -> Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (Sales to Capital)."""
+    negative = replace(APPLE, equity_prev=-200_000)
+    with pytest.raises(ValuationError, match="keine Branche"):
+        value_fcff(negative, ICR_2024)
+    v = value_fcff(replace(negative, sales_to_capital=1.5), ICR_2024)
+    margin = v.computed["after_tax_ebit_adjusted"] / APPLE.revenue
+    assert v.computed["roc_base"] == pytest.approx(margin * 1.5)
+    assert v.computed["sales_to_capital"] == 1.5
+    assert value_fcff(APPLE, ICR_2024).computed["sales_to_capital"] is None     # positives Kapital: unverändert

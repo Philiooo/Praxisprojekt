@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.3.0**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.4.0**.
 
 ## Inhalt
 
@@ -191,6 +191,7 @@ Umsetzung: `value_fcff` in `domain/valuation.py`. Jeder Schritt erscheint mit Za
 | Forschungsvermögen | $\sum_{k=0}^{n-1} R_{-k}\,(n-k)/n$ mit $R_{-k}$ = F&E-Aufwand vor $k$ Jahren | – (2.0.0) |
 | Investiertes Kapital | Eigenkapital + Schulden − Kasse (Vorjahr) + Forschungsvermögen (Vorjahr) | (3.5) |
 | Kapitalrendite (ROC) | (EBIT nach Steuern + Netto-Investition Forschung) ÷ investiertes Kapital | (3.1) |
+| Kapitalrendite bei Kapital ≤ 0 | (EBIT nach Steuern + Netto-Investition Forschung) ÷ Umsatz × Median(Umsatz ÷ Kapital) der Branche | – (2.4.0) |
 | Reinvestitionsquote | (Netto-Reinvestition + Netto-Investition Forschung) ÷ Gewinn wie in der Zeile darüber | (3.4) |
 | Normalisierung | ROC = Σ Gewinn ÷ Σ Kapital, Reinvestitionsquote = Σ Reinvestition ÷ Σ Gewinn über bis zu 5 Jahre | – (2.0.0) |
 | Startwachstum | Reinvestitionsquote × ROC, höchstens 15 % | (3.2) |
@@ -257,6 +258,8 @@ im FCFE-Pfad abgedeckt: Rückkäufe gehen über die Reinvestitionsquote als Fün
 | Auch Sektor mit weniger als 5 Betas | eigenes Beta statt Bottom-up-Beta, Hinweis | diese Arbeit (2.3.0) |
 | Vergleichsunternehmen ohne 36 Monatsrenditen oder ohne FK-Quote | fällt aus der Vergleichsgruppe | diese Arbeit (2.3.0) |
 | Weniger als 5 Vergleichsunternehmen | eigene FK-Quote statt Branchenmedian | diese Arbeit |
+| Investiertes Kapital ≤ 0 | Kapitalrendite = eigene Marge × Median Umsatz ÷ Kapital der Branche; Reinvestitionsquote normalisiert wie sonst | diese Arbeit nach Damodaran „Sales to Capital“ (2.4.0) |
+| … und weniger als 5 Werte in der Branche | Abbruch, bewusst kein Rückgriff auf den Sektor | diese Arbeit (2.4.0) |
 | F&E-Historie kürzer als die Nutzungsdauer | fehlende Jahre zählen als 0, Hinweis | diese Arbeit (2.0.0) |
 | Branche im Profil fehlt oder ist nicht zugeordnet | Nutzungsdauer der F&E 5 Jahre (`RD_LIFE_YEARS`), Quelle im Rechenweg | diese Arbeit (2.1.0) |
 | Typ nicht „Mature“ oder „Financial“ | Standardparameter, Hinweis | WI Kap. 4 |
@@ -267,7 +270,9 @@ im FCFE-Pfad abgedeckt: Rückkäufe gehen über die Reinvestitionsquote als Fün
 - kein Kurs innerhalb von 10 Tagen vor dem Stichtag; Zins, ERP oder ICR-Tabelle fehlen
 - kein Beta (weder Regression noch Profil)
 - Ergebnis vor Steuern ≤ 0 im Basisjahr (Steuersatz nicht bestimmbar)
-- investiertes Kapital oder EBIT nach Steuern ≤ 0 (FCFF-Pfad nicht anwendbar)
+- EBIT nach Steuern ≤ 0 (FCFF-Pfad nicht anwendbar)
+- investiertes Kapital ≤ 0 und weniger als 5 Unternehmen derselben Branche für Umsatz ÷ Kapital (seit 2.4.0;
+  vorher Abbruch bei jedem Kapital ≤ 0)
 - weder fundamentales noch historisches Wachstum bestimmbar
 - WACC bzw. Eigenkapitalkosten der stabilen Phase ≤ Dauerwachstum (Terminal Value nicht definiert)
 
@@ -311,14 +316,29 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | nur US-Unternehmen des S&P 500 |
 | Größenabhängige ICR-Tabelle | nicht nötig | nur Large Caps (so auch WI 9.5.4) |
 
-### 8.4 Über das WI-Konzept hinaus (Versionen 2.0.0 bis 2.3.0)
+### 8.4 Über das WI-Konzept hinaus (Versionen 2.0.0 bis 2.4.0)
 
 | Änderung | WI-Projekt | Umsetzung | Grund |
 |---|---|---|---|
 | Kapitalisierung von Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4) | Nutzungsdauer je Branche 2–10 Jahre nach Damodaran (seit 2.1.0; in 2.0.0 einheitlich 5 Jahre) | Ohne sie ergäbe die Normalisierung bei Apple ein Wachstum von −0,25 % und einen fairen Wert von 76,40 \$ |
 | Beta | FMP-Profil; seit 1.1.0 Regression der eigenen Aktie | Bottom-up-Beta der Branche bzw. des Sektors (2.3.0) | Standardfehler des Einzelbetas 0,1–0,2; Damodarans bevorzugtes Vorgehen |
+| Kapital in der Bilanz ≤ 0 | Abbruch | Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (2.4.0) | siehe unten |
 | Stichtagsregel | – | Einreichungsdatum statt 45 Tage | Jahresberichte in 70,6 % der Fälle später als 45 Tage eingereicht |
 | Rückblick | – | Kursänderung minus Änderung des S&P 500 | In guten Börsenjahren steigt fast jede Aktie |
+
+**Kapital ≤ 0 (2.4.0).** Unternehmen, die über Jahre mehr Aktien zurückgekauft haben, als sie Eigenkapital
+hatten (z. B. VeriSign, Booking), oder deren Kasse Eigenkapital und Schulden übersteigt (Fortinet), haben in der
+Bilanz ein investiertes Kapital ≤ 0, obwohl sie hoch profitabel sind. Gewinn ÷ Kapital sagt dann nichts aus.
+Damodaran schätzt den Kapitalbedarf in solchen Fällen über das Verhältnis von Umsatz zu Kapital („Sales to
+Capital“) und nimmt dafür Branchenwerte. Übertragen auf das Modell: Die Kapitalrendite lässt sich zerlegen in
+Marge × Umsatz ÷ Kapital. Die Marge (EBIT nach Steuern inkl. Forschung ÷ Umsatz) stammt aus der eigenen GuV und
+ist sauber; nur Umsatz ÷ Kapital wird durch den Median der S&P-500-Mitglieder derselben Branche mit positivem
+Kapital ersetzt (gleiche Kapitaldefinition wie in der Bewertung). Die Reinvestitionsquote bleibt die eigene
+(normalisiert); die Deckelung der stabilen Rendite (2.2.0) gilt unverändert. Bewusst kein Rückgriff auf den
+Sektor: Der Kapitalbedarf je Dollar Umsatz unterscheidet sich innerhalb eines Sektors stark (Cardinal Health als
+Großhändler gegen Pharmahersteller ergäbe eine Kapitalrendite von 0,7 %). Unternehmen mit positivem Kapital –
+also fast alle, darunter Apple und JPMorgan – rechnen genau wie in 2.3.0. Die Übertragung von „Sales to
+Capital“ auf den Fall Kapital ≤ 0 ist eine eigene Ableitung, keine wörtliche Vorgabe Damodarans.
 
 ### 8.5 Wirkung (Apple zum 16.10.2024)
 
@@ -521,6 +541,7 @@ Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rech
 | 2.1.0 | Nutzungsdauer der F&E je Branche nach Damodaran (R&DConv.xls) statt einheitlich 5 Jahre (4, 13) |
 | 2.2.0 | Überrendite der stabilen Phase am WACC der stabilen Phase begrenzt; letzte Verfeinerung aus WI 9.5.6 (8.3) |
 | 2.3.0 | Bottom-up-Beta: Median der Vergleichsgruppe statt Beta der einzelnen Aktie (8.4) |
+| 2.4.0 | Kapital ≤ 0: Kapitalrendite aus eigener Marge × Umsatz ÷ Kapital der Branche statt Abbruch (8.4) |
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`).
 

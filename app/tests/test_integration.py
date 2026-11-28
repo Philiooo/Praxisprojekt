@@ -173,3 +173,21 @@ def test_yearly_figures_carry_the_fcff_building_blocks(db):
     y = years[-2]                                                        # letztes volles Geschäftsjahr
     assert y["ebit"] - y["taxes"] - y["capex"] + y["depreciation"] - y["delta_wc"] == pytest.approx(y["cash"])
     assert y["roc"] == pytest.approx(y["roc_earnings"] / y["roc_capital"])
+
+
+def test_negative_capital_uses_the_industry_sales_to_capital(db):
+    """Modell 2.4: Kapital in der Bilanz <= 0 (z. B. nach Aktienrückkäufen) -> Kapitalrendite aus eigener Marge ×
+    Umsatz ÷ Kapital der Branche; die anderen fünf Softwarefirmen sind die Vergleichsgruppe."""
+    query = {"ticker": "S5", "statement_type": "balance_sheet"}
+    originals = {d["_id"]: d["data"]["totalStockholdersEquity"] for d in db[STATEMENTS].find(query)}
+    try:
+        for _id, equity in originals.items():
+            db[STATEMENTS].update_one({"_id": _id}, {"$set": {"data.totalStockholdersEquity": -10 * equity}})
+        collected = collect_inputs(db, "S5", datetime(2024, 11, 15, tzinfo=UTC))
+        assert collected.sources["sales_to_capital"].endswith("Branche „Software - Application“ (n = 5)")
+        _, v, _ = run_valuation(db, "S5", datetime(2024, 11, 15, tzinfo=UTC), save=False)
+        assert v.computed["sales_to_capital"] == pytest.approx(collected.inputs.sales_to_capital)
+        assert any("Umsatz ÷ Kapital der Branche" in n for n in v.notes)
+    finally:
+        for _id, equity in originals.items():
+            db[STATEMENTS].update_one({"_id": _id}, {"$set": {"data.totalStockholdersEquity": equity}})

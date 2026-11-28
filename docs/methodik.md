@@ -412,11 +412,21 @@ Arbeit.
   mit Steuersatz 0 gerechnet (wie bei den Vorjahren der Normalisierung) und erscheint als negative Säule statt
   als Lücke. Diese Jahre zählen damit auch in der Summe des Kriteriums Ausschüttung mit ihrem negativen Wert
   (vorher als 0). Die Bewertung selbst bricht bei einem Verlust in den letzten vier Quartalen weiterhin ab.
-- **Prozentzahlen in Grafik 2** (gelb über den Säulen): oben das Umsatzwachstum zum Vorjahr, unten der Anteil
-  des Cashflows am Umsatz (FCFF ÷ Umsatz, bei Banken Jahresüberschuss ÷ Umsatz). Beim Cashflow bewusst keine Wachstumsrate: Ist
-  das Vorjahr negativ oder nahe null, wird sie irreführend (von −10 auf +5 Mrd. \$ wären −150 %). Der Anteil am
-  Umsatz ist immer definiert, auch negativ. Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt
-  kein Umsatzwachstum.
+- **Veränderung zum Vorjahr in Grafik 2** (gelb über den Säulen, `year_change` in `views/charts.py`), für
+  Umsatz und Cashflow gleich:
+
+  | Vorjahr → Jahr | Anzeige | Beispiel (Boeing, FCFF in Mrd. \$) |
+  |---|---|---|
+  | positiv → positiv | Prozent, ab +200 % als „> +200 %“ | 11 → 13: +20 % |
+  | positiv → negativ | „ins Minus“ | 13 → −6 |
+  | negativ → positiv | „ins Plus“ | −9 → 1 |
+  | negativ → negativ | Betrag in Mrd. \$ | −6 → −29: −23 Mrd. \$; −29 → −9: +20 Mrd. \$ |
+
+  Grund: Die Prozentformel (Jahr − Vorjahr) ÷ Vorjahr teilt bei negativem Vorjahr durch eine negative Zahl und
+  dreht das Vorzeichen um (−29 → −9 ergäbe −69 %, obwohl der Verlust kleiner wurde). So bedeutet „+“ immer eine
+  Verbesserung. Die Kappung verhindert, dass ein sehr kleines Vorjahr eine riesige Prozentzahl erzeugt (0,5 → 5
+  wären +900 %). Negative Säulen (Verlustjahre) sind rot; der Anteil am Umsatz steht im Tooltip. Die TTM-Säule
+  überlappt mit dem letzten Geschäftsjahr und bekommt keine Veränderung.
 
 **Gesamturteil.** Preis (Ampel Bewertung) und Qualität (die übrigen bewerteten Kriterien) werden getrennt
 betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und keines rot ist.

@@ -349,36 +349,52 @@ def peer_position(peers: list[dict], tickers: list[str], rows: list[tuple[str, s
 # --------------------------------------------------------------------------- Investment-Check
 
 
+CHANGE_CAP = 2.0     # Grafik 2: Veränderungen über +200 % werden als „> +200 %“ angezeigt
+
+
+def year_change(prev: float | None, cur: float | None) -> str:
+    """Veränderung zum Vorjahr als Text für Grafik 2. Prozent nur, wenn beide Jahre positiv sind: Bei negativem
+    Vorjahr dreht die Division das Vorzeichen um (von −29 auf −9 Mrd. $ wären −69 %, obwohl der Verlust kleiner
+    wurde). Sonst die Richtung in Worten oder der Betrag – so heißt „+“ immer besser und „−“ immer schlechter."""
+    if prev is None or cur is None:
+        return ""
+    if prev > 0 and cur > 0:
+        change = cur / prev - 1
+        if change > CHANGE_CAP:
+            return f"> +{de(CHANGE_CAP * 100)} %"
+        return f"{'+' if change >= 0 else '−'}{de(abs(change) * 100)} %"
+    if prev > 0:
+        return "ins Minus"
+    if cur > 0:
+        return "ins Plus"
+    diff = cur - prev                                # beide nicht positiv: Betrag statt Prozent
+    return f"{'+' if diff >= 0 else '−'}{de(abs(diff) / 1e9)} Mrd. $"
+
+
 def growth_bars(years: list[dict], cash_name: str, financial: bool = False) -> go.Figure:
     """Grafik 2: Umsatz und Cashflow je Geschäftsjahr – zwei Reihen übereinander, jede mit eigener Skala.
-    Über jeder Säule zwei Zahlen: der Betrag in Mrd. $ und gelb eine Prozentzahl – oben die Veränderung des
-    Umsatzes zum Vorjahr, unten der Anteil des Cashflows am Umsatz (von 100 $ Umsatz bleiben x $ übrig).
-    Beim Cashflow bewusst keine Wachstumsrate: Bei negativem oder sehr kleinem Vorjahr wäre sie irreführend
-    (von −10 auf +5 wären −150 %). Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt deshalb kein
-    Wachstum."""
+    Über jeder Säule der Betrag in Mrd. $ und gelb die Veränderung zum Vorjahr (year_change). Negative Säulen
+    (Verlustjahre) sind rot. Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt keine Veränderung.
+    Der Anteil am Umsatz steht im Tooltip."""
     labels = [y["label"] for y in years]
     share_name = "Nettomarge" if financial else "Anteil am Umsatz"
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.16,
-                        subplot_titles=("Umsatz in Mrd. $ · <span style='color:#FAC775'>gelb: Veränderung zum "
-                                        "Vorjahr</span>",
-                                        f"{cash_name} in Mrd. $ · <span style='color:#FAC775'>gelb: {share_name}"
-                                        "</span>"))
-    growth = [None] + [y["revenue"] / p["revenue"] - 1 if p["revenue"] and not y["label"].startswith("TTM") else None
-                       for p, y in zip(years, years[1:])]
-    share = [y["cash"] / y["revenue"] if y["cash"] is not None and y["revenue"] else None for y in years]
-    for row, key, color, percent, signed_ in [(1, "revenue", COLORS["present"], growth, True),
-                                              (2, "cash", COLORS["plus"], share, False)]:
+                        subplot_titles=("Umsatz in Mrd. $", f"{cash_name} in Mrd. $"))
+    for row, key, color in [(1, "revenue", COLORS["present"]), (2, "cash", COLORS["plus"])]:
         values = [None if y[key] is None else y[key] / 1e9 for y in years]
-        texts = [("" if v is None else de(v))
-                 + ("" if p is None else f"<br><span style='color:{COLORS['highlight']}'>"
-                    f"{'+' if signed_ and p >= 0 else '−' if p < 0 else ''}{de(abs(p) * 100)} %</span>")
-                 for v, p in zip(values, percent)]
-        fig.add_bar(x=labels, y=values, marker_color=color, text=texts, textposition="outside",
-                    cliponaxis=False,
-                    customdata=[None if p is None else p * 100 for p in percent],
-                    hovertemplate="%{x}: %{y:,.1f} Mrd. $<extra></extra>", row=row, col=1)
+        changes = [""] + ["" if y["label"].startswith("TTM") else year_change(p[key], y[key])
+                          for p, y in zip(years, years[1:])]
+        texts = [("" if v is None else de(v)) + (f"<br><span style='color:{COLORS['highlight']}'>{c}</span>" if c else "")
+                 for v, c in zip(values, changes)]
+        hover = [f"{lab}: {de(v, 1)} Mrd. $" + (f"<br>Veränderung: {c}" if c else "")
+                 + (f"<br>{share_name}: {de(y['cash'] / y['revenue'] * 100)} %"
+                    if row == 2 and y["cash"] is not None and y["revenue"] else "")
+                 if v is not None else "" for lab, v, c, y in zip(labels, values, changes, years)]
+        fig.add_bar(x=labels, y=values, text=texts, textposition="outside", cliponaxis=False,
+                    marker_color=[COLORS["minus"] if v is not None and v < 0 else color for v in values],
+                    customdata=hover, hovertemplate="%{customdata}<extra></extra>", row=row, col=1)
         known = [v for v in values if v is not None] or [1]
-        fig.update_yaxes(title="Mrd. $", range=[min(0, *known) * 1.35, max(0, *known) * 1.4 or 1], row=row, col=1)
+        fig.update_yaxes(title="Mrd. $", range=[min(0, *known) * 1.4, max(0, *known) * 1.4 or 1], row=row, col=1)
     style(fig, 540, showlegend=False)
     fig.update_xaxes(type="category")
     fig.update_annotations(font=dict(color="#8FA8C8", size=13), x=0, xanchor="left")

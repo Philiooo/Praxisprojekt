@@ -427,6 +427,11 @@ Arbeit.
   Verbesserung. Die Kappung verhindert, dass ein sehr kleines Vorjahr eine riesige Prozentzahl erzeugt (0,5 → 5
   wären +900 %). Negative Säulen (Verlustjahre) sind rot; der Anteil am Umsatz steht im Tooltip. Die TTM-Säule
   überlappt mit dem letzten Geschäftsjahr und bekommt keine Veränderung.
+- **Farben in Grafik 3** (`spread_areas` in `views/charts.py`): Renditelinie und Fläche bis zu den
+  Kapitalkosten sind grün, wo die Rendite darüber liegt (Wert geschaffen), und rot, wo sie darunter liegt
+  (Wert vernichtet). Maßstab ist der WACC bzw. die Eigenkapitalkosten, nicht die Nulllinie: Auch eine positive
+  Rendite unter den Kapitalkosten vernichtet Wert. Kreuzen sich die Linien zwischen zwei Jahren, wird der
+  Abschnitt am Schnittpunkt geteilt (lineare Verbindung der Jahreswerte). Die Kapitalkosten sind gepunktet.
 
 **Gesamturteil.** Preis (Ampel Bewertung) und Qualität (die übrigen bewerteten Kriterien) werden getrennt
 betrachtet. Die Qualität gilt als stark, wenn mindestens die Hälfte grün und keines rot ist.

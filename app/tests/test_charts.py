@@ -1,4 +1,4 @@
-"""Tests der Beschriftung „Veränderung zum Vorjahr“ in Grafik 2 (views/charts.py, year_change).
+"""Tests der Diagramm-Hilfen: Beschriftung „Veränderung zum Vorjahr“ (Grafik 2) und grün/rote Fläche (Grafik 3).
 
 Prozent nur, wenn beide Jahre positiv sind; sonst Worte oder der Betrag, damit „+“ immer besser heißt.
 Zahlen von Boeing und Apple (Mrd. $).
@@ -30,3 +30,13 @@ def test_two_losses_show_the_amount_with_the_right_direction():
 
 def test_missing_value_gives_no_label():
     assert year_change(None, 5 * B) == ""
+
+
+def test_spread_areas_switch_colour_at_the_crossing():
+    """Grafik 3: Kreuzt die Rendite die Kapitalkosten zwischen zwei Jahren, wechselt die Farbe am Schnittpunkt."""
+    from app.views.charts import spread_areas
+    areas = spread_areas([45.0, -10.0], [8.5, 8.5])                  # Boeing 2018 -> 2019
+    assert [above for _, _, above in areas] == [True, False]
+    (x_green, y_green, _), (x_red, _, _) = areas
+    assert x_green[1] == x_red[0] and 0 < x_green[1] < 1             # Schnittpunkt zwischen den Jahren
+    assert y_green[1] == 8.5                                          # … genau auf der Linie der Kapitalkosten

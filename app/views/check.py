@@ -185,8 +185,9 @@ with st.container(border=True):
 
 with st.container(border=True):
     st.subheader("3 · Verdient es gut?")
-    st.caption(f"{'Eigenkapitalrendite' if financial else 'Kapitalrendite'} gegen {cost_name}. Liegt die grüne Linie "
-               "über der roten, schafft das Unternehmen Wert (grün ab 2 %-Punkten Vorsprung). Die Kapitalkosten "
+    st.caption(f"{'Eigenkapitalrendite' if financial else 'Kapitalrendite'} gegen {cost_name} (gepunktet). Liegt die Rendite "
+               "darüber, schafft das Unternehmen Wert (Linie und Fläche grün), liegt sie darunter, vernichtet es Wert "
+               "(rot). Die Ampel ist grün ab 2 %-Punkten Vorsprung. Die Kapitalkosten "
                "früherer Jahre stammen aus den gespeicherten Quartalsbewertungen."
                + ("" if financial else " Zum Kapital zählt auch die Forschung und Entwicklung der letzten 2 bis 10 "
                                        "Jahre (je nach Branche, Damodaran)."))

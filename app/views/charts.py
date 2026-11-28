@@ -401,26 +401,63 @@ def growth_bars(years: list[dict], cash_name: str, financial: bool = False) -> g
     return fig
 
 
+def spread_areas(returns: list[float], costs: list[float]) -> list[tuple[list[float], list[float], bool]]:
+    """Flächen zwischen Rendite und Kapitalkosten (x = Position 0, 1, 2, …): je Abschnitt ein Vieleck und ob die
+    Rendite darüber liegt. Kreuzen sich die Linien zwischen zwei Jahren, wird der Abschnitt am Schnittpunkt geteilt,
+    damit grün (Wert geschaffen) und rot (Wert vernichtet) genau dort wechseln."""
+    areas = []
+    for i in range(len(returns) - 1):
+        r0, r1, c0, c1 = returns[i], returns[i + 1], costs[i], costs[i + 1]
+        d0, d1 = r0 - c0, r1 - c1
+        if d0 * d1 < 0:                                  # Schnittpunkt zwischen den Jahren
+            t = d0 / (d0 - d1)
+            xc, yc = i + t, c0 + t * (c1 - c0)
+            areas.append(([i, xc, i], [r0, yc, c0], d0 > 0))
+            areas.append(([xc, i + 1, i + 1], [yc, r1, c1], d1 > 0))
+        else:
+            areas.append(([i, i + 1, i + 1, i], [r0, r1, c1, c0], d0 + d1 > 0))
+    return areas
+
+
 def returns_chart(years: list[dict], costs: list[float | None], financial: bool) -> go.Figure:
-    """Grafik 3: Rendite gegen Kapitalkosten. Grüne Fläche = Abstand, also der Wert, den das Unternehmen schafft."""
+    """Grafik 3: Rendite gegen Kapitalkosten. Fläche und Renditelinie grün, wo die Rendite über den Kapitalkosten
+    liegt (Wert geschaffen), rot, wo sie darunter liegt (Wert vernichtet)."""
     key, name = ("roe", "Eigenkapitalrendite (ROE)") if financial else ("roc", "Kapitalrendite (ROC)")
     cost_name = "Eigenkapitalkosten" if financial else "Kapitalkosten (WACC)"
-    # nur Jahre mit Rendite und Kapitalkosten – sonst zieht die grüne Fläche eine schräge Kante zum ersten Kostenwert
+    # nur Jahre mit Rendite und Kapitalkosten – sonst zieht die Fläche eine schräge Kante zum ersten Kostenwert
     shown = [(y, c) for y, c in zip(years, costs) if y[key] is not None and c is not None]
     labels = [y["label"] for y, _ in shown]
+    x = list(range(len(shown)))                          # Zahlen statt Text, damit Schnittpunkte zwischen Jahren gehen
+    returns = [y[key] * 100 for y, _ in shown]
+    cost_values = [c * 100 for _, c in shown]
     fig = go.Figure()
-    fig.add_scatter(x=labels, y=[c * 100 for _, c in shown], name=cost_name,
-                    mode="lines+markers", line=dict(color=COLORS["minus"], width=2, dash="dot"),
-                    hovertemplate="%{x}: %{y:.1f} %<extra>" + cost_name + "</extra>")
-    fig.add_scatter(x=labels, y=[y[key] * 100 for y, _ in shown], name=name, mode="lines+markers+text",
-                    fill="tonexty", fillcolor="rgba(151,196,89,0.18)", line=dict(color=COLORS["plus"], width=3),
-                    text=[f"{de(y[key] * 100)} %" for y, _ in shown], textposition="top center",
-                    hovertemplate="%{x}: %{y:.1f} %<extra>" + name + "</extra>")
+    for xs, ys, above in spread_areas(returns, cost_values):
+        fig.add_scatter(x=xs, y=ys, fill="toself", mode="none", showlegend=False, hoverinfo="skip",
+                        fillcolor="rgba(151,196,89,0.22)" if above else "rgba(240,149,149,0.28)")
+    fig.add_scatter(x=x, y=cost_values, name=cost_name, customdata=labels,
+                    mode="lines+markers", line=dict(color="#C9D4E3", width=2, dash="dot"), marker=dict(size=5),
+                    hovertemplate="%{customdata}: %{y:.1f} %<extra>" + cost_name + "</extra>")
+    short = "Eigenkapitalkosten" if financial else "WACC"
+    for above, color in [(True, COLORS["plus"]), (False, COLORS["minus"])]:   # Linie grün über, rot unter den Kosten
+        xs, ys = [], []
+        for area_x, area_y, area_above in spread_areas(returns, cost_values):
+            if area_above == above:                       # die ersten zwei Ecken = Renditelinie in diesem Abschnitt
+                xs += area_x[:2] + [None]
+                ys += area_y[:2] + [None]
+        fig.add_scatter(x=xs or [None], y=ys or [None], mode="lines", line=dict(color=color, width=3),
+                        name=f"{name.split(' (')[0]} {'über' if above else 'unter'} {short}",
+                        showlegend=bool(xs), hoverinfo="skip")
+    fig.add_scatter(x=x, y=returns, name=name, mode="markers+text", customdata=labels, showlegend=False,
+                    marker=dict(color=[COLORS["plus"] if r >= c else COLORS["minus"]
+                                       for r, c in zip(returns, cost_values)], size=8),
+                    text=[f"{de(r)} %" for r in returns], textposition="top center",
+                    hovertemplate="%{customdata}: %{y:.1f} %<extra>" + name + "</extra>")
     if not financial:
-        fig.add_scatter(x=labels, y=[None if y["ebit_margin"] is None else y["ebit_margin"] * 100 for y, _ in shown],
-                        name="EBIT-Marge", mode="lines", line=dict(color="#8FA8C8", width=1.5),
-                        hovertemplate="%{x}: %{y:.1f} %<extra>EBIT-Marge</extra>")
-    return style(fig, 380, yaxis=dict(ticksuffix=" %", rangemode="tozero"), xaxis=dict(type="category"))
+        fig.add_scatter(x=x, y=[None if y["ebit_margin"] is None else y["ebit_margin"] * 100 for y, _ in shown],
+                        name="EBIT-Marge", mode="lines", line=dict(color="#8FA8C8", width=1.5), customdata=labels,
+                        hovertemplate="%{customdata}: %{y:.1f} %<extra>EBIT-Marge</extra>")
+    return style(fig, 380, yaxis=dict(ticksuffix=" %", rangemode="tozero"),
+                 xaxis=dict(tickmode="array", tickvals=x, ticktext=labels, zeroline=False))
 
 
 def solidity_chart(years: list[dict]) -> go.Figure:

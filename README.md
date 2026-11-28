@@ -703,7 +703,7 @@ dcf/
         ├── test_scorecard.py automatische Tests des Investment-Checks (5)
         ├── test_damodaran.py automatische Tests der Verfeinerungen (20)
         ├── test_evaluation.py   Tests der Statistik des Rückblicks (4)
-        ├── test_charts.py    Tests der Beschriftung „Veränderung zum Vorjahr“ in Grafik 2 (5)
+        ├── test_charts.py    Tests der Diagramm-Hilfen für Grafik 2 und 3 (6)
         └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (9)
 ```
 
@@ -897,8 +897,8 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 61 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
-`test_damodaran.py`, 4 in `test_evaluation.py`, 5 in `test_charts.py`, 9 in `test_integration.py`, alle unter
+**Automatische Tests** (`pytest`, 62 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
+`test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_charts.py`, 9 in `test_integration.py`, alle unter
 `app/tests/`):
 
 | Bereich | Geprüft wird |
@@ -921,7 +921,7 @@ dem dort dokumentierten Wert verglichen.
 | Bottom-up-Beta | Bereinigen und Zurückrechnen um die Verschuldung; Median erst ab fünf Werten, Ausreißer ohne Wirkung; Renditen ab dem Stichtag ändern das Beta nicht |
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
-| Veränderung zum Vorjahr (Grafik 2) | Prozent nur bei zwei positiven Jahren, ab +200 % gekappt; Vorzeichenwechsel als „ins Plus“/„ins Minus“; zwei Verlustjahre als Betrag mit richtiger Richtung (−29 → −9 = +20 Mrd. \$) |
+| Diagramme (Grafik 2 und 3) | Prozent nur bei zwei positiven Jahren, ab +200 % gekappt; Vorzeichenwechsel als „ins Plus“/„ins Minus“; zwei Verlustjahre als Betrag mit richtiger Richtung (−29 → −9 = +20 Mrd. \$); Grafik 3 wechselt grün/rot genau am Schnittpunkt von Rendite und WACC |
 | Systematischer Rückblick | Rangplätze bei gleichen Werten, Rangkorrelation, Quintile je Jahr, Mehrrendite je Gruppe |
 | Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig; Bewertungsübersicht bewertet alle Mitglieder einmal, sortiert und gruppiert sie; die FCFF-Bausteine eines Jahres ergeben den FCFF |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
@@ -1039,7 +1039,9 @@ darunter je Kriterium ein Diagramm:
    Veränderung zum Vorjahr; Verlustjahre rot. Prozent nur, wenn beide Jahre positiv sind, sonst „ins Plus“,
    „ins Minus“ oder der Betrag in Mrd. \$ – eine Prozentrechnung mit negativem Vorjahr dreht das Vorzeichen um
    (von −29 auf −9 Mrd. \$ wären −69 %, obwohl der Verlust kleiner wurde)
-3. *Verdient es gut?* Kapitalrendite gegen WACC; die Fläche dazwischen zeigt die Wertschaffung
+3. *Verdient es gut?* Kapitalrendite gegen WACC (gepunktet); Linie und Fläche grün, solange die Rendite über
+   dem WACC liegt (Wert geschaffen), rot, sobald sie darunter fällt (Wert vernichtet). Die Farbe wechselt genau
+   am Schnittpunkt der beiden Linien
 4. *Ist es finanziell solide?* Kasse und Wertpapiere gegen Schulden je Geschäftsjahr (bei Banken ausgeblendet)
 5. *Was kommt bei mir als Aktionär an?* Dividenden und Aktienrückkäufe (gestapelt) gegen den Free Cashflow
 6. *Wie steht es im Vergleich zur Konkurrenz?* Platz in der Branche je Kennzahl

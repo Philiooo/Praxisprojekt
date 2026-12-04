@@ -67,3 +67,14 @@ def test_payout_gap_paid_from_cash():
                dividends=14.1 * B, buybacks=66.1 * B, payout=80.2 * B)
     text = plain(payout_tip(prev, cur, False, "Free Cashflow"))
     assert "Lücke 28,0 Mrd. $" in text and "aus der Kasse" in text
+
+
+def test_year_sentences_name_the_main_reason():
+    """Aufklappbare Jahresübersicht: je Jahr ein Satz mit dem wichtigsten Grund."""
+    from app.domain.explain import cash_story, payout_story, return_story
+    assert "vor allem durch das Working Capital (+39,7" in cash_story(Y2017, Y2018, False, "Free Cashflow")
+    prev = dict(Y2017, label="2020", roc=0.334, roc_earnings=63.4 * B, roc_capital=189.9 * B)
+    cur = dict(Y2018, label="2021", roc=0.52, roc_earnings=102.2 * B, roc_capital=196.5 * B)
+    assert "vor allem durch den höheren Gewinn (+61 %)" in return_story(prev, cur, 0.098, False)
+    nothing = dict(Y2018, payout=0.0, cash=-8.7 * B)
+    assert "keine Ausschüttung" in payout_story(Y2017, nothing, False, "Free Cashflow")

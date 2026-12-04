@@ -12,6 +12,8 @@ Was die Zahlen nicht liefern, sind die Ursachen dahinter (z. B. ein neues Produk
 im Text der Geschäftsberichte. Die Beiträge der Bausteine ergeben zusammen immer genau die Veränderung.
 """
 
+import math
+
 GREEN, RED, GREY = "#97C459", "#F09595", "#8FA8C8"
 B = 1e9
 
@@ -216,3 +218,136 @@ def payout_tip(prev: dict | None, cur: dict, financial: bool, cash_name: str) ->
             lines.append("Bezahlt vor allem " + ("<b>aus der Kasse</b>" if used_cash >= new_debt
                                                   else "<b>mit neuen Schulden</b>"))
     return "<br>".join(lines)
+
+
+# --------------------------------------------------------------------------- Jahresübersicht (aufklappbar)
+#
+# Dieselbe Zerlegung wie in den Tooltips, aber als ein Satz je Jahr in Markdown – für den Bereich „Warum hat sich
+# … verändert?“ unter jeder Grafik. So sind alle Jahre auf einen Blick lesbar, auch ohne Maus.
+
+BLOCK_NAMES = {"EBIT": "das EBIT", "Steuern": "die Steuern", "Investitionen": "die Investitionen",
+               "Abschreibungen": "die Abschreibungen", "Working Capital": "das Working Capital"}
+
+
+def block_phrase(name: str, value: float, prev: dict, cur: dict) -> str:
+    """Ein Baustein als Satzteil, eine Ebene tiefer erklärt (EBIT: Umsatz und Marge; Working Capital: Zustand)."""
+    text = f"{BLOCK_NAMES[name]} ({signed(value)}"
+    if name == "EBIT" and prev["revenue"] and cur["revenue"]:
+        _, _, m0, m1 = revenue_and_margin(prev, cur, "ebit")
+        text += f"; Umsatz {year_change(prev['revenue'], cur['revenue'])}, Marge {num(m0 * 100)} → {num(m1 * 100)} %"
+    elif name == "Working Capital":
+        def state(wc):
+            return f"{num(abs(wc) / B)} {'gebunden' if wc >= 0 else 'freigesetzt'}"
+        text += f"; {state(cur['delta_wc'])}, Vorjahr {state(prev['delta_wc'])}"
+    return text + ")"
+
+
+def moved(change: float, unit: str = "Mrd. $") -> str:
+    if abs(change) < 0.05:
+        return "praktisch unverändert"
+    return f"{'stieg' if change > 0 else 'sank'} um {num(abs(change))} {unit}"
+
+
+def cash_story(prev: dict, cur: dict, financial: bool, cash_name: str) -> str | None:
+    """Ein Satz: Wie hat sich der Cashflow verändert und welcher Baustein war der wichtigste?"""
+    if prev.get("cash") is None or cur.get("cash") is None:
+        return None
+    change = (cur["cash"] - prev["cash"]) / B
+    label = year_change(prev["cash"], cur["cash"])
+    text = (f"**{cur['label']}:** {num(cur['cash'] / B)} Mrd. $"
+            + ("" if label.endswith("$") else f" ({label})") + f" – {moved(change)}")
+    if abs(change) < 0.05:
+        return text + "."
+    if financial:
+        from_revenue, from_margin, m0, m1 = revenue_and_margin(prev, cur, "cash")
+        if abs(from_margin) >= abs(from_revenue):
+            return text + f", vor allem durch die Nettomarge ({num(m0 * 100)} → {num(m1 * 100)} %, {signed(from_margin)})."
+        return (text + f", vor allem durch den Umsatz ({year_change(prev['revenue'], cur['revenue'])}, "
+                f"{signed(from_revenue)}).")
+    if not (has_blocks(prev) and has_blocks(cur)):
+        return text + "."
+    blocks = sorted(fcff_blocks(prev, cur), key=lambda b: -abs(b[1]))
+    (name, value), rest = blocks[0], blocks[1:]
+    text += f", vor allem durch {block_phrase(name, value, prev, cur)}"
+    second = next((b for b in rest if abs(b[1]) >= 0.25 * abs(change) and abs(b[1]) >= 0.5), None)
+    if second:
+        phrase = block_phrase(second[0], second[1], prev, cur)
+        plural = second[0] in ("Steuern", "Investitionen", "Abschreibungen")
+        text += (f"; außerdem {phrase}" if second[1] * change > 0
+                 else f"; {phrase} {'wirkten' if plural else 'wirkte'} dagegen")
+    return text + "."
+
+
+def return_story(prev: dict, cur: dict, cost: float | None, financial: bool) -> str | None:
+    """Ein Satz: Rendite, Abstand zu den Kapitalkosten und ob Gewinn oder Kapital die Veränderung trieb."""
+    key, short = ("roe", "den Eigenkapitalkosten") if financial else ("roc", "dem WACC")
+    r0, r1 = prev.get(key), cur.get(key)
+    if r0 is None or r1 is None:
+        return None
+    text = f"**{cur['label']}:** {num(r1 * 100)} % (Vorjahr {num(r0 * 100)} %)"
+    if cost is not None:
+        spread = (r1 - cost) * 100
+        text += f", {num(abs(spread))} %-Punkte {'über' if spread >= 0 else 'unter'} {short}"
+    if abs(r1 - r0) < 0.01:
+        return text + " – praktisch unverändert."
+    if financial:
+        parts = [("Jahresüberschuss", prev.get("net_income"), cur.get("net_income")),
+                 ("Eigenkapital", prev.get("equity_prev"), cur.get("equity_prev"))]
+    else:
+        parts = [("Gewinn", prev.get("roc_earnings"), cur.get("roc_earnings")),
+                 ("Kapital", prev.get("roc_capital"), cur.get("roc_capital"))]
+    if any(a is None or b is None for _, a, b in parts):
+        return text + "."
+    (earn_name, e0, e1), (cap_name, c0, c1) = parts
+    if min(e0, e1, c0, c1) <= 0:
+        return text + f" – {earn_name} {num(e0 / B)} → {num(e1 / B)} Mrd. $, {cap_name} {num(c0 / B)} → {num(c1 / B)}."
+    from_earnings, from_capital = math.log(e1 / e0), -math.log(c1 / c0)
+    small, large = sorted((abs(from_earnings), abs(from_capital)))
+    if small >= 0.75 * large:
+        reason = (f"{earn_name} ({year_change(e0, e1)}) und {cap_name} ({year_change(c0, c1)}) wirkten etwa "
+                  "gleich stark")
+    elif abs(from_earnings) > abs(from_capital):
+        reason = f"vor allem durch den {'höheren' if e1 > e0 else 'niedrigeren'} {earn_name} ({year_change(e0, e1)})"
+    else:
+        reason = f"vor allem durch das {'kleinere' if c1 < c0 else 'größere'} {cap_name} ({year_change(c0, c1)})"
+        if (c1 < c0 and not financial and cur.get("capital") and prev.get("capital") and prev.get("buybacks")
+                and cur["capital"].get("equity", 0) < prev["capital"].get("equity", 0)):
+            reason += f", unter anderem nach Aktienrückkäufen von {num(prev['buybacks'] / B)} Mrd. $"
+    return text + f" – {reason}."
+
+
+def solidity_story(prev: dict, cur: dict) -> str:
+    """Ein Satz: Wie hat sich Kasse minus Schulden verändert und wohin floss das Geld?"""
+    net = (cur["cash_assets"] - cur["debt"]) / B
+    change = net - (prev["cash_assets"] - prev["debt"]) / B
+    text = f"**{cur['label']}:** Kasse − Schulden {num(net)} Mrd. $ – {moved(change)}"
+    if cur.get("cash") is None:
+        return text + "."
+    rest = change - cur["cash"] / B + cur["payout"] / B
+    return (text + f": Free Cashflow {signed(cur['cash'] / B)}, Ausschüttung {signed(-cur['payout'] / B)}, "
+            f"Übriges {signed(rest)} (Kasse {signed((cur['cash_assets'] - prev['cash_assets']) / B)}, "
+            f"Schulden {signed((cur['debt'] - prev['debt']) / B)}).")
+
+
+def payout_story(prev: dict, cur: dict, financial: bool, cash_name: str) -> str:
+    """Ein Satz: Wie viel wurde ausgeschüttet, war es gedeckt und woher kam eine Lücke?"""
+    if cur["payout"] < 0.05 * B:
+        return (f"**{cur['label']}:** keine Ausschüttung (Vorjahr {num(prev['payout'] / B)} Mrd. $)"
+                + (f" – der {cash_name} war negativ ({num(cur['cash'] / B)} Mrd. $)."
+                   if cur.get("cash") is not None and cur["cash"] < 0 else "."))
+    text = (f"**{cur['label']}:** {num(cur['payout'] / B)} Mrd. $ ausgeschüttet (Vorjahr {num(prev['payout'] / B)}; "
+            f"Dividenden {num(cur['dividends'] / B)}, Rückkäufe {num(cur['buybacks'] / B)})")
+    if cur.get("cash") is None:
+        return text + "."
+    gap = (cur["payout"] - cur["cash"]) / B
+    if gap <= 0:
+        return text + f" – aus dem {cash_name} gedeckt, {num(-gap)} Mrd. $ blieben übrig."
+    text += f" – {num(gap)} Mrd. $ mehr als der {cash_name}"
+    if financial:
+        return text + "."
+    used_cash = (prev["cash_assets"] - cur["cash_assets"]) / B
+    new_debt = (cur["debt"] - prev["debt"]) / B
+    if used_cash <= 0 and new_debt <= 0:
+        return text + "; weder Kasse noch Schulden erklären die Lücke."
+    return text + (f", bezahlt vor allem aus der Kasse ({signed(-used_cash)})." if used_cash >= new_debt else
+                   f", bezahlt vor allem mit neuen Schulden ({signed(new_debt)}).")

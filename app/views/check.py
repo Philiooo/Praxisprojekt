@@ -10,6 +10,7 @@ import streamlit as st
 
 from app.domain.scorecard import (GREEN, GREY, RED, YELLOW, Check, cagr, rate_growth, rate_payout, rate_peers,
                                   rate_profitability, rate_stability, rate_valuation, verdict)
+from app.domain.explain import cash_story, payout_story, return_story, solidity_story
 from app.domain.valuation import ValuationError
 from app.pipeline.check import cost_by_year, peer_rows, peer_score
 from app.pipeline.history import history_dates, load_history, missing_dates, price_series, run_history
@@ -26,6 +27,17 @@ BADGE = {GREEN: ("green", "erfüllt"), YELLOW: ("orange", "teilweise"), RED: ("r
 def say(text: str) -> None:
     """Erklärsatz im Info-Kasten. "$" muss maskiert werden, sonst liest Markdown es als Formel (LaTeX)."""
     st.info(text.replace("$", "\\$"))
+
+
+def why(subject: str, lines: list[str | None]) -> None:
+    """Aufklappbarer Bereich unter einer Grafik: je Geschäftsjahr ein Satz, warum sich der Wert verändert hat
+    (dieselbe Zerlegung wie im Tooltip, domain/explain.py)."""
+    lines = [line for line in lines if line]
+    if not lines:
+        return
+    first, last = lines[0].split(":**")[0][2:], lines[-1].split(":**")[0][2:]
+    with st.expander(f"Warum hat sich {subject} verändert? ({first}–{last})"):
+        st.markdown("\n".join(f"- {line}" for line in lines).replace("$", "\\$"))
 
 
 def mrd(x: float | None) -> str:
@@ -171,7 +183,7 @@ with st.container(border=True):
                "Gelb über den Säulen: Veränderung zum Vorjahr – in Prozent, wenn beide Jahre positiv sind, sonst "
                "„ins Plus“, „ins Minus“ oder der Betrag in Mrd. \\$; rote Säulen sind Verlustjahre. "
                "Grün, wenn der Umsatz mindestens 2 %-Punkte schneller wächst als das Dauerwachstum des Modells und "
-               "der Cashflow mitwächst. **Mit der Maus über eine Säule: warum sich der Wert verändert hat.**")
+               "der Cashflow mitwächst. **Warum sich der Wert verändert hat: mit der Maus über eine Säule oder unten aufklappen.**")
     st.plotly_chart(charts.growth_bars(years, cash_name, financial), width="stretch", config=plotly_config)
     margins = [y["cash"] / y["revenue"] for y in full[-span - 1:] if y["cash"] is not None and y["revenue"]]
     say(f"Über {span} Jahre wuchs der Umsatz um **{'–' if revenue_cagr is None else signed(revenue_cagr)} pro Jahr**, "
@@ -180,6 +192,8 @@ with st.container(border=True):
         + (f" Vom Umsatz blieben im Schnitt **{de(sum(margins) / len(margins) * 100)} %** als {cash_short} übrig "
            f"({full[-span - 1]['label']}: {de(margins[0] * 100)} %, zuletzt {de(margins[-1] * 100)} %)."
            if len(margins) == span + 1 else ""))
+    why(f"der {cash_short}" if not financial else "der Jahresüberschuss",
+        [cash_story(p, y, financial, cash_short) for p, y in zip(full, full[1:])])
 
 # --------------------------------------------------------------------------- 3 Profitabilität
 
@@ -191,7 +205,7 @@ with st.container(border=True):
                "früherer Jahre stammen aus den gespeicherten Quartalsbewertungen."
                + ("" if financial else " Zum Kapital zählt auch die Forschung und Entwicklung der letzten 2 bis 10 "
                                        "Jahre (je nach Branche, Damodaran).")
-               + " **Mit der Maus über einen Punkt: warum sich die Rendite verändert hat.**")
+               + " **Warum sich die Rendite verändert hat: mit der Maus über einen Punkt oder unten aufklappen.**")
     costs = cost_by_year(years, history)
     costs[-1] = cost                                          # letzte Säule: Kapitalkosten dieser Bewertung
     if all(k is None for k in costs[:-1]):                    # keine früheren Bewertungen (nicht bewertbar)
@@ -201,6 +215,9 @@ with st.container(border=True):
     if return_rate is not None:
         say(f"Mit jedem investierten Dollar verdient das Unternehmen **{de(return_rate * 100)} Cent** nach Steuern – "
             f"die Kapitalgeber erwarten **{de(cost * 100, 1)} Cent**.")
+    cost_of = dict(zip((y["label"] for y in years), costs))
+    why("die Eigenkapitalrendite" if financial else "die Kapitalrendite",
+        [return_story(p, y, cost_of.get(y["label"]), financial) for p, y in zip(full, full[1:])])
 
 # --------------------------------------------------------------------------- 4 Stabilität
 
@@ -209,12 +226,13 @@ if not financial:
         st.subheader("4 · Ist es finanziell solide?")
         st.caption("Kasse und Wertpapiere gegen Schulden zum Ende jedes Geschäftsjahres. Das Rating ergibt sich aus "
                    "der Zinsdeckung (EBIT ÷ Zinsaufwand, Damodaran): grün ab A-, rot schlechter als BBB. "
-                   "**Mit der Maus über eine Säule: wohin das Geld geflossen ist.**")
+                   "**Wohin das Geld geflossen ist: mit der Maus über eine Säule oder unten aufklappen.**")
         st.plotly_chart(charts.solidity_chart(years), width="stretch", config=plotly_config)
         net = last.get("cash_assets", 0) - last.get("debt", 0)
         say(f"Synthetisches Rating **{c.get('rating')}**. "
             + (f"Die Kasse übersteigt die Schulden um **{mrd(net)}** – das Unternehmen könnte alles sofort tilgen."
                if net >= 0 else f"Die Schulden übersteigen die Kasse um **{mrd(-net)}**."))
+        why("die Nettokasse (Kasse − Schulden)", [solidity_story(p, y) for p, y in zip(full, full[1:])])
 
 # --------------------------------------------------------------------------- 5 Ausschüttung
 
@@ -222,7 +240,7 @@ with st.container(border=True):
     st.subheader(f"{'4' if financial else '5'} · Was kommt bei mir als Aktionär an?")
     st.caption(f"Balken: Dividenden und Aktienrückkäufe (zählen wie Dividenden). Linie: {cash_name}, aus dem die "
                "Ausschüttung bezahlt wird. Grün, wenn die Ausschüttung der letzten 5 Jahre gedeckt ist, rot ab "
-               "25 % darüber. **Mit der Maus über eine Säule: ob der Cashflow reicht und woher eine Lücke kam.**")
+               "25 % darüber. **Ob der Cashflow reicht und woher eine Lücke kam: mit der Maus über eine Säule oder unten aufklappen.**")
     st.plotly_chart(charts.payout_chart(years, cash_name, financial), width="stretch", config=plotly_config)
     if cash_sum > 0:
         share = payout_sum / cash_sum
@@ -230,6 +248,7 @@ with st.container(border=True):
             f"**{de(share * 100)} %** vom {cash_short}. "
             + ("Die Ausschüttung ist vollständig verdient." if share <= 1 else
                "Ein Teil wird aus der Kasse oder mit Schulden bezahlt – auf Dauer geht das nicht."))
+    why("die Ausschüttung", [payout_story(p, y, financial, cash_short) for p, y in zip(full, full[1:])])
 
 # --------------------------------------------------------------------------- 6 Branche
 

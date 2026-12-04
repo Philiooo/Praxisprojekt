@@ -1,6 +1,6 @@
 # DCF-Bewertung nach Damodaran für Unternehmen des S&P 500
 
-Praxisprojekt · Technische Hochschule Köln · Philipp Eichner · Betreuung: Prof. Johann Schaible · 7. Semester
+Praxisprojekt · Technische Hochschule Köln · Philipp Eichner (Matr.-Nr. 11249269) · Betreuung: Prof. Johann Schaible · 7. Semester
 
 Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit einem
 Discounted-Cashflow-Modell nach Aswath Damodaran bewertet und daraus die Frage beantwortet: **Lohnt es sich,
@@ -562,6 +562,10 @@ wurde. Zweitens eine Ebene tiefer: das EBIT als Umsatz × Marge. Beispiel Apple 
 EBIT – fast nur durch mehr Umsatz (+16 %) bei gleicher Marge. Die Beiträge ergeben zusammen genau die
 Veränderung. Die Ursachen dahinter (z. B. ein neues Produkt oder eine Steuerreform) stehen nicht in den Zahlen,
 sondern im Text der Geschäftsberichte ([methodik.md, 9.3](docs/methodik.md#93-erklärungen-im-tooltip)).
+Dieselbe Erklärung steht unter jeder dieser Grafiken in einem aufklappbaren Bereich „Warum hat sich … verändert?
+(2015–2023)“: je Geschäftsjahr ein Satz mit dem wichtigsten Grund, z. B. „2018: 90,2 Mrd. \$ (+133 %) – stieg um
+51,6 Mrd. \$, vor allem durch das Working Capital (+39,7; 34,7 freigesetzt, Vorjahr 5,0 gebunden).“ So sind alle
+Jahre auf einen Blick lesbar, auch ohne Maus, in Screenshots und im Ausdruck.
 
 **Bewertungsübersicht.** Eine eigene Seite bewertet alle Mitglieder des S&P 500 an einem frei wählbaren
 Stichtag mit demselben Modell und teilt sie nach der Abweichung zwischen fairem Wert und Kurs ein, mit
@@ -719,7 +723,7 @@ dcf/
         ├── test_damodaran.py automatische Tests der Verfeinerungen (21)
         ├── test_evaluation.py   Tests der Statistik des Rückblicks (4)
         ├── test_charts.py    Tests der Diagramm-Hilfen für Grafik 2 und 3 (6)
-        ├── test_explain.py   Tests der Tooltip-Erklärungen (5)
+        ├── test_explain.py   Tests der Erklärungen in Tooltip und Jahresübersicht (6)
         └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (10)
 ```
 
@@ -917,8 +921,8 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 69 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 21 in
-`test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_charts.py`, 5 in `test_explain.py`, 10 in `test_integration.py`, alle unter
+**Automatische Tests** (`pytest`, 70 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 21 in
+`test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_charts.py`, 6 in `test_explain.py`, 10 in `test_integration.py`, alle unter
 `app/tests/`):
 
 | Bereich | Geprüft wird |
@@ -943,7 +947,7 @@ dem dort dokumentierten Wert verglichen.
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Diagramme (Grafik 2 und 3) | Prozent nur bei zwei positiven Jahren, ab +200 % gekappt; Vorzeichenwechsel als „ins Plus“/„ins Minus“; zwei Verlustjahre als Betrag mit richtiger Richtung (−29 → −9 = +20 Mrd. \$); Grafik 3 wechselt grün/rot genau am Schnittpunkt von Rendite und WACC |
-| Tooltip-Erklärungen | Bausteine ergeben genau die Veränderung des FCFF, größter Treiber zuerst; TTM ohne „Warum“; Rendite nach Gewinn, Kapital und Aktienrückkäufen; Kasse minus Schulden geht mit Cashflow, Ausschüttung und Übrigem genau auf; Ausschüttungslücke aus der Kasse |
+| Tooltip-Erklärungen und Jahresübersicht | je Jahr ein Satz mit dem wichtigsten Grund (Working Capital bei Apple 2018, höherer Gewinn 2021, „keine Ausschüttung“ bei negativem Cashflow); Bausteine ergeben genau die Veränderung des FCFF, größter Treiber zuerst; TTM ohne „Warum“; Rendite nach Gewinn, Kapital und Aktienrückkäufen; Kasse minus Schulden geht mit Cashflow, Ausschüttung und Übrigem genau auf; Ausschüttungslücke aus der Kasse |
 | Systematischer Rückblick | Rangplätze bei gleichen Werten, Rangkorrelation, Quintile je Jahr, Mehrrendite je Gruppe |
 | Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig; Bewertungsübersicht bewertet alle Mitglieder einmal, sortiert und gruppiert sie; die FCFF-Bausteine eines Jahres ergeben den FCFF; negatives Kapital nutzt Umsatz ÷ Kapital der Branche (n = 5) |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
@@ -1131,7 +1135,7 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsbericht
 | Verlauf: alle Quartale eines Unternehmens (40 Stichtage, beim ersten Bewerten automatisch) | 4,3 s |
 | Seite Branche (erster Aufruf) | 1,1 s |
 | Systematischer Rückblick: 4.823 Bewertungen an 10 Stichtagen (Modell 2.3.0, [5.5](#55-systematischer-rückblick)) | ca. 1,6 min |
-| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf, 16.10.2024) | 5,8 s |
+| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf, 16.10.2024) | XX s |
 
 Maßnahmen für kurze Antwortzeiten:
 
@@ -1154,7 +1158,7 @@ untersucht.
 
 Der Rückblick der Seite Herleitung betrachtet ein einzelnes Unternehmen mit überlappenden Jahresfenstern und
 kann deshalb nichts belegen ([6](#6-grenzen-des-modells)). Um die Frage zu beantworten, ob die Abweichung
-zwischen fairem Wert und Kurs als Kaufsignal taugt, wurde das unveränderte Modell 2.3.0 auf alle Unternehmen
+zwischen fairem Wert und Kurs als Kaufsignal taugt, wurde das Modell (Version 2.4.0) auf alle Unternehmen
 angewendet (`python -m app.pipeline.backtest`):
 
 - **Stichtage:** jeweils der 15.11. der Jahre 2015 bis 2024. Mitte November sind die Berichte zum dritten
@@ -1167,15 +1171,15 @@ angewendet (`python -m app.pipeline.backtest`):
   Indikation und die Rangkorrelation nach Spearman zwischen Abweichung und Mehrrendite je Jahr (+1: je
   günstiger laut Modell, desto besser lief die Aktie; 0: kein Zusammenhang).
 
-4.480 Bewertungen waren möglich; 521 (10,4 %) brachen nach den Regeln in WI Kap. 6.2.3 ab, meist wegen eines
+4.482 Bewertungen waren möglich; 519 (10,4 %) brachen nach den Regeln in WI Kap. 6.2.3 ab, meist wegen eines
 Verlusts vor Steuern. 41 Unternehmen hatten ein Jahr später keinen Kurs mehr (Übernahme, Insolvenz) und fallen
-heraus. Es bleiben 4.439 Fälle:
+heraus. Es bleiben 4.441 Fälle:
 
 | Quintil | n | Mehrrendite Mittel | Median | Anteil besser als Markt |
 |---|---:|---:|---:|---:|
 | Q1 (am günstigsten) | 891 | −3,7 % | −4,7 % | 42 % |
 | Q2 | 888 | −5,4 % | −6,4 % | 40 % |
-| Q3 | 887 | −3,8 % | −4,4 % | 43 % |
+| Q3 | 889 | −3,9 % | −4,6 % | 43 % |
 | Q4 | 888 | −1,4 % | −2,0 % | 47 % |
 | Q5 (am teuersten) | 885 | −4,9 % | −6,7 % | 37 % |
 
@@ -1184,12 +1188,12 @@ heraus. Es bleiben 4.439 Fälle:
 | Kaufen | 767 | −2,9 % | −4,1 % | 44 % |
 | Halten (unterbewertet) | 357 | −2,6 % | −4,0 % | 41 % |
 | Halten (überbewertet) | 535 | −3,4 % | −3,9 % | 43 % |
-| Nicht kaufen | 2.780 | −4,4 % | −5,2 % | 41 % |
+| Nicht kaufen | 2.782 | −4,4 % | −5,2 % | 41 % |
 
 | Rangkorrelation | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mittel |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | alle | +0,16 | −0,04 | +0,07 | −0,14 | −0,15 | −0,00 | +0,20 | −0,02 | −0,04 | +0,01 | **+0,01** |
-| FCFF-Pfad (3.804) | +0,16 | −0,00 | +0,12 | −0,12 | −0,06 | −0,12 | +0,22 | +0,06 | −0,18 | −0,02 | **+0,00** |
+| FCFF-Pfad (3.806) | +0,16 | −0,00 | +0,12 | −0,12 | −0,06 | −0,12 | +0,22 | +0,06 | −0,18 | −0,02 | **+0,00** |
 | FCFE-Pfad (635) | −0,03 | −0,37 | −0,23 | −0,19 | −0,42 | +0,24 | +0,24 | −0,50 | +0,44 | +0,20 | **−0,06** |
 
 **Befund: Über ein Jahr hat die Abweichung keine Vorhersagekraft.** Die laut Modell günstigsten 20 % liefen
@@ -1262,7 +1266,7 @@ anders darstellt, prüft diese Auswertung nicht ([7](#7-fazit-und-ausblick)).
 - **Das Warum nur bis zu den Zahlen.** Die Tooltips zeigen, welcher Baustein einen Wert bewegt hat und ob das
   EBIT über Umsatz oder Marge kam. Die Ursachen dahinter stehen nicht in den Daten. Bei Kasse und Schulden bleibt
   ein Posten „Übriges“ (z. B. langfristige Wertpapiere, Zukäufe, Zinsen), der nicht weiter aufgeschlüsselt ist.
-  Tooltips sind nur mit der Maus sichtbar, nicht in Screenshots oder Ausdrucken.
+  Je Jahr nennt die Übersicht nur den wichtigsten und gegebenenfalls den zweitwichtigsten Baustein.
 - **Systematischer Rückblick nur über ein Jahr.** Kursrenditen ohne Dividenden, ohne Risikobereinigung und
   gegen einen nach Börsenwert gewichteten Index; Unternehmen mit Verlust (rund 10 % der Fälle) fehlen.
 
@@ -1286,7 +1290,7 @@ kapitalisierter Forschung nach Damodaran geschieht das noch einmal, und zwar dur
 Das Beispiel zeigt auch, dass die Bausteine zusammengehören: Normalisierung ohne Kapitalisierung der Forschung
 hätte Apple ein Wachstum von null unterstellt.
 
-Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.439 Bewertungen
+Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.441 Bewertungen
 aller S&P-500-Unternehmen von 2015 bis 2024 zeigt, dass ein nach Damodaran umgesetztes Modell nicht anzeigt,
 welche Aktie im folgenden Jahr besser abschneidet als der Markt: Die laut Modell günstigsten 20 % liefen nicht
 besser als die teuersten, die Rangkorrelation liegt im Mittel bei +0,01 ([5.5](#55-systematischer-rückblick)).
@@ -1413,30 +1417,12 @@ docker compose run --rm app python -m pytest app/tests -q -p no:cacheprovider   
 
 ## 9 Hinweis zur Nutzung von KI
 
-Nach Absprache mit dem Betreuer wurde bei diesem Projekt der KI-Assistent Claude (Anthropic) eingesetzt.
-
-**Wofür die KI genutzt wurde**
-
-- **Programmierung:** Codevorschläge, zum Teil als vollständige Dateien, und Hilfe bei der Fehlersuche,
-  besonders für die Diagramme, die Seiten Investment-Check und Bewertungsübersicht sowie die Verfeinerungen
-  nach Damodaran (u. a. Bottom-up-Beta, Nutzungsdauer von F&E je Branche).
-- **Prüfung:** automatische Tests und Testrechnungen, z. B. Vergleichswerte für Apple und JPMorgan und die
-  Auswertung des systematischen Rückblicks.
-- **Dokumentation:** Entwürfe und Durchsicht dieser README und der Methodik (`docs/methodik.md`).
-- **Erklärung:** Erläuterung von Fachbegriffen, Formeln und Diagrammen zur Vorbereitung auf die Präsentation.
-
-**Wie damit gearbeitet wurde**
-
-Die KI hat Vorschläge gemacht und Varianten gezeigt, häufig als Entwurf oder Bild. Ob und in welcher Form
-etwas übernommen wurde, habe ich entschieden; mehrere Vorschläge habe ich verworfen oder wieder
-zurückgenommen (z. B. die Bewertungsübersicht als Startseite und die Ausreißer-Kästen). Den Code habe ich
-selbst eingefügt, mit den automatischen Tests geprüft und im Dashboard getestet.
-
-**Verantwortung**
-
-Die fachlichen Entscheidungen – Bewertungsmodell, Stichtagsregeln, Annahmen und Grenzen – habe ich getroffen
-und in dieser Dokumentation begründet. Ich kann die Inhalte von Code und Dokumentation erklären und
-verantworte sie.
+> Bei der Programmierung wurde der KI-Assistent Claude (Anthropic) eingesetzt, unter anderem für
+> Codevorschläge, Fehlersuche, den Entwurf der Diagramme, der Seite Investment-Check und der Verfeinerungen
+> nach Damodaran (teils als vollständige Dateien), für Testrechnungen sowie für Entwürfe und die Durchsicht
+> dieser Dokumentation. Alle Vorschläge wurden
+> von mir geprüft, angepasst, selbst eingefügt und getestet. Fachliche Entscheidungen (Bewertungsmodell,
+> Stichtagsregeln, Annahmen) habe ich selbst getroffen und in dieser Dokumentation begründet.
 
 ---
 

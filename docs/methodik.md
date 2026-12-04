@@ -476,6 +476,13 @@ Vorjahr (`domain/explain.py`). Die Beiträge ergeben zusammen immer genau die Ve
 | 4 Kasse und Schulden | Veränderung von Kasse − Schulden = Free Cashflow − Ausschüttung + Übriges | Veränderung von Kasse und Schulden einzeln |
 | 5 Ausschüttung | Dividenden + Rückkäufe; gedeckt (Rest) oder Lücke gegenüber dem Cashflow | Lücke: Veränderung von Kasse und Schulden, bezahlt vor allem aus der Kasse oder mit neuen Schulden |
 
+**Jahresübersicht.** Unter jeder der Grafiken 2 bis 5 steht dieselbe Erklärung aufklappbar als ein Satz je
+Geschäftsjahr („Warum hat sich … verändert? (erstes–letztes Jahr)“, `cash_story`, `return_story`,
+`solidity_story`, `payout_story`): Wert, Veränderung und der wichtigste Baustein mit der Ebene darunter; ein
+zweiter Baustein wird genannt, wenn er mindestens 25 % der Veränderung und 0,5 Mrd. \$ ausmacht („außerdem“ bei
+gleicher Richtung, „wirkte dagegen“ bei Gegenrichtung). Veränderungen unter 0,05 Mrd. \$ bzw. 1 Prozentpunkt
+heißen „praktisch unverändert“. Die Tooltips bleiben für den schnellen Blick auf ein einzelnes Jahr.
+
 Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt kein „Warum“. Die Ursachen hinter den
 Bausteinen (Produkte, Steuerreformen, Übernahmen) stehen nicht in den Daten.
 
@@ -556,7 +563,7 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 |---|---|---|
 | Stichtage | 15.11.2015 bis 15.11.2024, einer je Jahr | Berichte zum dritten Quartal sind eingereicht (SEC-Frist 40 Tage); Zeiträume überlappen sich nicht |
 | Unternehmen | alle Mitglieder des S&P 500 am Stichtag (`members_at`) | kein Survivorship-Bias bei der Auswahl |
-| Modell | unverändert (Version 2.3.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
+| Modell | Version 2.4.0 (erster Lauf mit 2.3.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
 | Haltedauer | 365 Tage (`HOLDING_DAYS`) | WI Tab. 6.3 ist eine Indikation zum Stichtag; ein Jahr wie im Rückblick der Seite Herleitung |
 | Rendite | Schlusskurs am oder vor dem Ende ÷ am oder vor dem Stichtag − 1, Kurs höchstens 10 Tage alt | wie der Kurs in der Bewertung; ohne Dividenden, Aktie und Index gleich |
 | Mehrrendite | Rendite der Aktie − Rendite des S&P 500 (^GSPC) im selben Zeitraum | in guten Jahren steigt fast jede Aktie |
@@ -565,8 +572,8 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 | Nicht bewertbar | Abbruch nach Abschnitt 7: Unternehmen fehlt in diesem Jahr | WI Kap. 6.2.3 |
 | Kein Kurs ein Jahr später | Unternehmen fällt heraus, Anzahl je Jahr wird ausgegeben | Übernahme, Insolvenz, Wechsel des Tickers |
 
-Ergebnis in Kürze: 5.001 Bewertungsversuche, 4.480 bewertbar (521 Abbrüche, 10,4 %), 41 ohne Kurs ein Jahr
-später, 4.439 ausgewertet. Mittlere Rangkorrelation +0,01 (FCFF +0,00, FCFE −0,06), positiv in 4 von 10 Jahren;
+Ergebnis in Kürze: 5.001 Bewertungsversuche, 4.482 bewertbar (519 Abbrüche, 10,4 %), 41 ohne Kurs ein Jahr
+später, 4.441 ausgewertet (Modell 2.4.0; mit 2.3.0 waren es 4.439 bei sonst praktisch gleichen Werten). Mittlere Rangkorrelation +0,01 (FCFF +0,00, FCFE −0,06), positiv in 4 von 10 Jahren;
 Q1 −3,7 %, Q5 −4,9 % Mehrrendite im Mittel.
 
 ---

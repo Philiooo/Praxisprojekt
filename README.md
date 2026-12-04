@@ -331,7 +331,9 @@ zeigte anschließend, dass ein einzelnes Basisjahr den fairen Wert stark springe
 WI-Projekt bereits geplanten Verfeinerungen vordringlich; ihre Umsetzung ist Modellversion 2.0.0 ([3.8](#38-verfeinerungen-des-modells)).
 Version 2.1.0 ersetzte die einheitliche Nutzungsdauer der Forschung durch Damodarans Werte je Branche, Version
 2.2.0 schloss mit der Begrenzung der Überrendite am WACC der stabilen Phase die letzte offene Verfeinerung ab,
-Version 2.3.0 ersetzte das Beta der einzelnen Aktie durch ein Bottom-up-Beta der Branche.
+Version 2.3.0 ersetzte das Beta der einzelnen Aktie durch ein Bottom-up-Beta der Branche, Version 2.4.0 macht
+Unternehmen mit negativem Kapital in der Bilanz bewertbar (Kapitalrendite aus eigener Marge × Umsatz ÷ Kapital
+der Branche).
 
 ### 3.2 Stichtagsprinzip
 
@@ -592,6 +594,7 @@ Darüber hinaus wurden vier Punkte geändert, die das WI-Projekt nicht als Verfe
 |---|---|---|---|
 | Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4: Nutzungsdauer je Branche nicht automatisch ableitbar) | als Investition behandelt, Nutzungsdauer je Branche 2–10 Jahre nach Damodarans Tabelle (seit 2.1.0; in 2.0.0 einheitlich fünf Jahre) | Ohne sie unterschätzt die Normalisierung das Wachstum forschungsintensiver Unternehmen; bei Apple ergäbe sie ein Wachstum von null ([5.2](#52-fallbeispiel-apple-zum-16102024)) |
 | Beta | FMP-Profil (heutiger Wert); seit 1.1.0 Regression der eigenen Aktie | Bottom-up: Median der um die Verschuldung bereinigten Betas der Branche, mit eigener Verschuldung zurückgerechnet (2.3.0) | Damodarans bevorzugtes Vorgehen: Das Beta einer einzelnen Aktie hat einen Standardfehler von 0,1 bis 0,2 ([3.4](#34-kapitalkosten-und-beta)) |
+| Kapital in der Bilanz ≤ 0 | Abbruch | Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (Median, mindestens 5 Unternehmen derselben Branche; 2.4.0) | Nach Aktienrückkäufen ist das Bilanzkapital oft negativ, obwohl das Unternehmen hoch profitabel ist (VeriSign, Fortinet). Damodaran schätzt den Kapitalbedarf dann über „Sales to Capital“ mit Branchenwerten; die Übertragung ist eine eigene Ableitung ([methodik.md, 8.4](docs/methodik.md)) |
 | Stichtagsregel | – (das WI-Projekt bewertet nur einen Stichtag) | Einreichungsdatum des Berichts statt 45 Tage | exakt statt pauschal ([3.2](#32-stichtagsprinzip)) |
 | Rückblick | – | Kursänderung abzüglich S&P 500 | In guten Börsenjahren steigt fast jede Aktie; aussagekräftig ist nur der Vergleich mit dem Markt |
 
@@ -713,11 +716,11 @@ dcf/
     └── tests/
         ├── test_model.py     automatische Tests des Modells (18)
         ├── test_scorecard.py automatische Tests des Investment-Checks (5)
-        ├── test_damodaran.py automatische Tests der Verfeinerungen (20)
+        ├── test_damodaran.py automatische Tests der Verfeinerungen (21)
         ├── test_evaluation.py   Tests der Statistik des Rückblicks (4)
         ├── test_charts.py    Tests der Diagramm-Hilfen für Grafik 2 und 3 (6)
         ├── test_explain.py   Tests der Tooltip-Erklärungen (5)
-        └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (9)
+        └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (10)
 ```
 
 ### 4.3 Datenfluss
@@ -914,8 +917,8 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 67 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 20 in
-`test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_charts.py`, 5 in `test_explain.py`, 9 in `test_integration.py`, alle unter
+**Automatische Tests** (`pytest`, 69 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 21 in
+`test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_charts.py`, 5 in `test_explain.py`, 10 in `test_integration.py`, alle unter
 `app/tests/`):
 
 | Bereich | Geprüft wird |
@@ -936,12 +939,13 @@ dem dort dokumentierten Wert verglichen.
 | Nutzungsdauer je Branche | Apple 5, Biotech 10, Software 3, Banken 2 Jahre; Grobgruppe und Standardwert; jede zugeordnete Branche steht in Damodarans Tabelle |
 | Stabile Phase | Überrendite am WACC der stabilen Phase begrenzt; ohne den Schalter bleibt die WI-Rechnung unverändert |
 | Bottom-up-Beta | Bereinigen und Zurückrechnen um die Verschuldung; Median erst ab fünf Werten, Ausreißer ohne Wirkung; Renditen ab dem Stichtag ändern das Beta nicht |
+| Kapital ≤ 0 (2.4.0) | ohne Branchenwert Abbruch; mit Branchenwert Kapitalrendite = Marge × Umsatz ÷ Kapital; positives Kapital (Apple) unverändert |
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Diagramme (Grafik 2 und 3) | Prozent nur bei zwei positiven Jahren, ab +200 % gekappt; Vorzeichenwechsel als „ins Plus“/„ins Minus“; zwei Verlustjahre als Betrag mit richtiger Richtung (−29 → −9 = +20 Mrd. \$); Grafik 3 wechselt grün/rot genau am Schnittpunkt von Rendite und WACC |
 | Tooltip-Erklärungen | Bausteine ergeben genau die Veränderung des FCFF, größter Treiber zuerst; TTM ohne „Warum“; Rendite nach Gewinn, Kapital und Aktienrückkäufen; Kasse minus Schulden geht mit Cashflow, Ausschüttung und Übrigem genau auf; Ausschüttungslücke aus der Kasse |
 | Systematischer Rückblick | Rangplätze bei gleichen Werten, Rangkorrelation, Quintile je Jahr, Mehrrendite je Gruppe |
-| Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig; Bewertungsübersicht bewertet alle Mitglieder einmal, sortiert und gruppiert sie; die FCFF-Bausteine eines Jahres ergeben den FCFF |
+| Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig; Bewertungsübersicht bewertet alle Mitglieder einmal, sortiert und gruppiert sie; die FCFF-Bausteine eines Jahres ergeben den FCFF; negatives Kapital nutzt Umsatz ÷ Kapital der Branche (n = 5) |
 | Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
 
 Die Tests benötigen keine laufende Datenbank und laufen in wenigen Sekunden. Die Integrationstests bauen
@@ -962,7 +966,7 @@ derselbe Code wie im Betrieb von der Abfrage bis zur Speicherung durchläuft.
 Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
 Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
 verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet. Der
-Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.3.0
+Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.4.0
 unverändert durch.
 
 
@@ -992,6 +996,7 @@ Stichtagsprinzip zurück:
 | **Modell 2.0.0 (alle drei)** | **3,98 %** | **8,5 %** | **47,0 %** | **117,93 \$** |
 | **Modell 2.2.0 (+ Überrendite am WACC der stabilen Phase)** | **3,98 %** | **8,5 %** | **47,0 %** | **114,64 \$** |
 | **Modell 2.3.0 (+ Bottom-up-Beta)** | **3,98 %** | **8,5 %** | **47,0 %** | **120,23 \$** |
+| Modell 2.4.0 (Kapital ≤ 0 über die Branche) | 3,98 % | 8,5 % | 47,0 % | 120,23 \$ (unverändert) |
 
 Version 2.1.0 (Nutzungsdauer je Branche) ändert bei Apple nichts: „Consumer Electronics“ ist Damodarans
 „Electronics“ zugeordnet, also fünf Jahre wie zuvor. Version 2.2.0 senkt die stabile Kapitalrendite und damit
@@ -1000,7 +1005,8 @@ Basisjahres bleiben gleich, weil sich nur die stabile Phase ändert. JPMorgan bl
 FCFE-Pfad galt diese Begrenzung schon vorher. Version 2.3.0 ersetzt Apples eigenes Beta (1,24) durch das
 Bottom-up-Beta des Sektors Technology; der WACC sinkt von 9,6 % auf 8,9 %, der faire Wert steigt um 4,9 %.
 Das Bottom-up-Beta wirkt nicht immer in dieselbe Richtung: Zum 16.10.2016 lag Apples eigenes Beta unter dem der
-Branche, dort steigt der WACC (8,4 % → 8,8 %) und der faire Wert sinkt (38,05 \$ → 37,05 \$).
+Branche, dort steigt der WACC (8,4 % → 8,8 %) und der faire Wert sinkt (38,05 \$ → 37,05 \$). Version 2.4.0
+ändert bei Apple und JPMorgan nichts, weil ihr Kapital positiv ist; sie betrifft nur Unternehmen mit Kapital ≤ 0.
 
 Die Tabelle zeigt, warum Normalisierung und F&E zusammengehören: Apple investiert kaum in Sachanlagen, über fünf
 Jahre summiert sich die klassische Netto-Reinvestition auf etwa null. Normalisierung allein ergäbe deshalb kein

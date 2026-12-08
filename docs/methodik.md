@@ -727,4 +727,4 @@ eine von Damodarans sechs Grobgruppen. Im Code: `app/domain/rd_life.py`.
 | Utilities | Regulated Gas | Natural Gas (Distrib.) | 10 |
 | Utilities | Regulated Water | Water Utility | 10 |
 | Utilities | Renewable Utilities | Electric Utility (East) | 10 |
-| – | keine oder unbekannte Branche | Standardwert | 5 |
+| – | keine oder unbekannte Branche | Standardwert | 5 | 

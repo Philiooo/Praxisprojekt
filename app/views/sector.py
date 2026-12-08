@@ -1,14 +1,16 @@
 """Seite „Branche“: das bewertete Unternehmen im Vergleich mit allen S&P-500-Mitgliedern seines Sektors."""
 
 import statistics
+from datetime import date
 
 import pandas as pd
 import streamlit as st
 
 from app.domain.valuation import classify
+from app.pipeline.history import peer_metrics
 from app.views import charts
 from app.views.charts import de
-from app.views.state import company_list, peers_of, require_database
+from app.views.state import as_stichtag, company_list, database, require_database
 
 
 def say(text: str) -> None:
@@ -19,11 +21,17 @@ def pct(x: float | None, digits: int = 1) -> str:
     return "–" if x is None else f"{de(x * 100, digits)} %"
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def peers_of(sector: str, day: date) -> list[dict]:
+    """Kennzahlen aller Peers – zwischengespeichert, weil dafür jedes Unternehmen einzeln geladen wird."""
+    return peer_metrics(database(), sector, as_stichtag(day))
+
+
 require_database()
 st.title("Branche")
 request = st.session_state.get("request")
 if request is None:
-    st.info("Zuerst auf der Seite **Investment-Check** ein Unternehmen und einen Stichtag wählen und **Bewerten** klicken.")
+    st.info("Zuerst auf der Seite **Bewertung** ein Unternehmen und einen Stichtag wählen und **Bewerten** klicken.")
     st.stop()
 
 companies = {c["ticker"]: c for c in company_list()}
@@ -64,10 +72,8 @@ m4.metric("Median Wachstum", pct(medians["growth"]), border=True,
 
 with st.container(border=True):
     st.subheader(f"Wo steht {focus} unter den {sector}-Werten?")
-    st.caption(f"Jeder Punkt ist ein Unternehmen. Rechts = höhere {labels[0]}, oben = höhere {labels[1]} – es geht "
-               "um Effizienz, nicht um Größe. Gestrichelt: das typische Unternehmen (Median). Die Achsen zeigen die "
-               "mittleren 90 % der Unternehmen, einzelne Ausreißer liegen außerhalb. Klick auf einen Punkt zeigt, wie "
-               "man dessen Bewertung öffnet.")
+    st.caption(f"Rechts = höhere {labels[0]}, oben = höhere {labels[1]}. Gestrichelt: das typische Unternehmen "
+               "(Median). Klick auf einen Punkt zeigt, wie man dessen Bewertung öffnet.")
     others = sorted(p["ticker"] for p in shown if p["ticker"] != focus)
     highlight = st.multiselect("Zusätzlich hervorheben", others, max_selections=4, placeholder="z. B. MSFT, NVDA")
     event = st.plotly_chart(charts.peer_scatter(shown, focus, highlight, labels), width="stretch",
@@ -89,15 +95,13 @@ with st.container(border=True):
     if clicked and clicked != focus:
         if st.button(f"Bewertung von {clicked} zum {day:%d.%m.%Y} öffnen →"):
             st.session_state.request = dict(ticker=clicked, day=day, beta=None, ratio=None, save=False, saved=True)
-            st.switch_page("views/check.py")
+            st.switch_page("views/valuation.py")
 
 # --------------------------------------------------------------------------- Vergleichstabelle
 
 with st.container(border=True):
-    st.subheader("Platz in der Branche")
-    st.caption("Jede Kennzahl auf derselben Skala: Wie viel Prozent der Branche sind schlechter? Rechts = besser, "
-               "Mitte = Median. Bei der FK-Quote ist weniger besser. Darunter die genauen Werte "
-               "(grün = besser als der Median, rot = schlechter).")
+    st.subheader("Vergleichstabelle")
+    st.caption("Grün = besser als der Median, rot = schlechter (bei der FK-Quote ist weniger besser).")
     rows = [("x", labels[0], True), ("y", labels[1], True), ("growth", "Wachstum", True)]
     if not financial:
         rows += [("roc", "Kapitalrendite (ROC)", True), ("debt_ratio", "Fremdkapitalquote", False)]
@@ -112,7 +116,6 @@ with st.container(border=True):
             "" if p.get(key) is None or medians[key] is None else
             f"color: {charts.COLORS['plus'] if (p[key] > medians[key]) == high_is_good else charts.COLORS['minus']}"
             for key, _, high_is_good in rows]
-    st.plotly_chart(charts.peer_position(shown, columns, rows), width="stretch", config={"displaylogo": False})
     frame = pd.DataFrame(table)[["Kennzahl"] + columns + ["Median"]]
     style = pd.DataFrame(colors)[frame.columns]
     st.dataframe(frame.style.apply(lambda _: style, axis=None), hide_index=True, width="stretch")

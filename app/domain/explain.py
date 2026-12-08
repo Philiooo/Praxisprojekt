@@ -43,8 +43,8 @@ def grey(text: str) -> str:
 def year_change(prev: float | None, cur: float | None, cap: float = 2.0) -> str:
     """Veränderung zum Vorjahr als Text, damit man sie ohne Nachdenken richtig liest:
     - beide Jahre positiv: Prozent wie üblich (90 → 52: „−42 %“);
-    - beide Jahre negativ: Prozent auf den Verlust bezogen, mit dem Wort davor (−1 → −3: „Verlust +200 %“,
-      −29 → −9: „Verlust −69 %“) – ohne das Wort würde „+200 %“ wie eine Verbesserung aussehen;
+    - beide Jahre negativ: Prozent auf die Höhe des Verlusts bezogen (−1 → −3: „+200 %“, der Verlust ist
+      gewachsen; −29 → −9: „−69 %“, der Verlust ist geschrumpft) – die rote Säule zeigt, dass es ein Verlust ist;
     - Wechsel über die Null: „ins Minus“ bzw. „ins Plus“, denn dafür gibt es keine anschauliche Prozentzahl.
     Über +200 % wird gekappt, damit ein sehr kleines Vorjahr keine riesige Zahl erzeugt."""
     if prev is None or cur is None or prev == 0:
@@ -56,7 +56,7 @@ def year_change(prev: float | None, cur: float | None, cap: float = 2.0) -> str:
     if prev > 0 and cur > 0:
         return percent(cur / prev - 1)
     if prev < 0 and cur < 0:
-        return "Verlust " + percent(cur / prev - 1)                  # Verlust 1 → 3: +200 %
+        return percent(cur / prev - 1)                               # Verlust 1 → 3: +200 %
     return "ins Minus" if prev > 0 else "ins Plus" if cur > 0 else ""
 
 

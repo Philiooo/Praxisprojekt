@@ -438,13 +438,13 @@ Arbeit.
   | Vorjahr → Jahr | Anzeige | Beispiel (FCFF in Mrd. \$) |
   |---|---|---|
   | positiv → positiv | Prozent, ab +200 % als „> +200 %“ | 11 → 13: +20 % |
-  | negativ → negativ | Prozent auf den Verlust, mit „Verlust“ davor | −1 → −3: Verlust +200 %; −29 → −9: Verlust −69 % |
+  | negativ → negativ | Prozent auf die Höhe des Verlusts (rote Säule) | −1 → −3: +200 %; −29 → −9: −69 % |
   | positiv → negativ | „ins Minus“ | 13 → −6 |
   | negativ → positiv | „ins Plus“ | −9 → 1 |
 
   Grund: Bei zwei Verlustjahren ist die Prozentzahl die übliche Rechnung, bezogen auf die Höhe des Verlusts
-  (aus 1 Mrd. \$ Verlust werden 3 Mrd. \$, also +200 %). Ohne das Wort „Verlust“ würde das Plus wie eine
-  Verbesserung gelesen. Beim Wechsel über die Null gibt es keine anschauliche Prozentzahl, weil sich nicht die
+  (aus 1 Mrd. \$ Verlust werden 3 Mrd. \$, also +200 %); ein Plus heißt hier mehr Verlust, was die rote Säule
+  kenntlich macht. Beim Wechsel über die Null gibt es keine anschauliche Prozentzahl, weil sich nicht die
   Größe, sondern die Richtung ändert; deshalb steht dort ein Wort. Die Kappung verhindert, dass ein sehr kleines
   Vorjahr eine riesige Prozentzahl erzeugt (0,5 → 5 wären +900 %); bei einem Vorjahr von genau 0 entfällt die
   Angabe. Negative Säulen (Verlustjahre) sind rot; der Anteil am Umsatz steht im Tooltip. Die TTM-Säule

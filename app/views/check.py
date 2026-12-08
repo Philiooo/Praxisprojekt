@@ -180,8 +180,9 @@ with st.container(border=True):
 with st.container(border=True):
     st.subheader("2 · Wächst das Unternehmen?")
     st.caption(f"Umsatz und {cash_name} je Geschäftsjahr; die letzte Säule sind die letzten vier Quartale (TTM). "
-               "Gelb über den Säulen: Veränderung zum Vorjahr in Prozent; bei zwei Verlustjahren als „Verlust …%“, "
-               "beim Wechsel über die Null „ins Plus“ oder „ins Minus“; rote Säulen sind Verlustjahre. "
+               "Gelb über den Säulen: Veränderung zum Vorjahr in Prozent; rote Säulen sind Verlustjahre, dort bezieht "
+               "sich die Prozentzahl auf die Höhe des Verlusts (+ = mehr Verlust); beim Wechsel über die Null "
+               "„ins Plus“ oder „ins Minus“. "
                "Grün, wenn der Umsatz mindestens 2 %-Punkte schneller wächst als das Dauerwachstum des Modells und "
                "der Cashflow mitwächst. **Warum sich der Wert verändert hat: mit der Maus über eine Säule oder unten aufklappen.**")
     st.plotly_chart(charts.growth_bars(years, cash_name, financial), width="stretch", config=plotly_config)

@@ -41,21 +41,18 @@ def grey(text: str) -> str:
 
 
 def year_change(prev: float | None, cur: float | None, cap: float = 2.0) -> str:
-    """Veränderung zum Vorjahr als Text. Prozent nur, wenn beide Jahre positiv sind: Bei negativem Vorjahr dreht
-    die Division das Vorzeichen um (von −29 auf −9 Mrd. $ wären −69 %, obwohl der Verlust kleiner wurde). Sonst die
-    Richtung in Worten oder der Betrag – so heißt „+“ immer besser und „−“ immer schlechter."""
-    if prev is None or cur is None:
+    """Veränderung zum Vorjahr in Prozent, bezogen auf den Betrag des Vorjahres: (Jahr − Vorjahr) ÷ |Vorjahr|.
+    Mit dem Betrag bleibt das Vorzeichen auch bei negativem Vorjahr richtig (von −29 auf −9 Mrd. $ sind +69 %, weil
+    der Verlust kleiner wurde) – „+“ heißt immer besser, „−“ immer schlechter. Über ±200 % wird gekappt, damit ein
+    sehr kleines Vorjahr keine riesige Zahl erzeugt; bei Vorjahr 0 gibt es keine Angabe."""
+    if prev is None or cur is None or prev == 0:
         return ""
-    if prev > 0 and cur > 0:
-        change = cur / prev - 1
-        if change > cap:
-            return f"> +{num(cap * 100, 0)} %"
-        return f"{signed(change * 100, 0)} %"
-    if prev > 0:
-        return "ins Minus"
-    if cur > 0:
-        return "ins Plus"
-    return f"{signed((cur - prev) / B, 0)} Mrd. $"
+    change = (cur - prev) / abs(prev)
+    if change > cap:
+        return f"> +{num(cap * 100, 0)} %"
+    if change < -cap:
+        return f"< −{num(cap * 100, 0)} %"
+    return f"{signed(change * 100, 0)} %"
 
 
 def ttm(y: dict) -> bool:

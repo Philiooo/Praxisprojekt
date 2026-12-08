@@ -435,17 +435,22 @@ Arbeit.
 - **Veränderung zum Vorjahr in Grafik 2** (gelb über den Säulen, `year_change` in `domain/explain.py`), für
   Umsatz und Cashflow gleich:
 
-  | Vorjahr → Jahr | Anzeige | Beispiel (Boeing, FCFF in Mrd. \$) |
-  |---|---|---|
-  | positiv → positiv | Prozent, ab +200 % als „> +200 %“ | 11 → 13: +20 % |
-  | positiv → negativ | „ins Minus“ | 13 → −6 |
-  | negativ → positiv | „ins Plus“ | −9 → 1 |
-  | negativ → negativ | Betrag in Mrd. \$ | −6 → −29: −23 Mrd. \$; −29 → −9: +20 Mrd. \$ |
+  Veränderung = (Jahr − Vorjahr) ÷ |Vorjahr|, also geteilt durch den Betrag des Vorjahres:
 
-  Grund: Die Prozentformel (Jahr − Vorjahr) ÷ Vorjahr teilt bei negativem Vorjahr durch eine negative Zahl und
-  dreht das Vorzeichen um (−29 → −9 ergäbe −69 %, obwohl der Verlust kleiner wurde). So bedeutet „+“ immer eine
-  Verbesserung. Die Kappung verhindert, dass ein sehr kleines Vorjahr eine riesige Prozentzahl erzeugt (0,5 → 5
-  wären +900 %). Negative Säulen (Verlustjahre) sind rot; der Anteil am Umsatz steht im Tooltip. Die TTM-Säule
+  | Vorjahr → Jahr | Beispiel (Boeing, FCFF in Mrd. \$) | Anzeige |
+  |---|---|---|
+  | positiv → positiv | 11 → 13 | +20 % |
+  | positiv → negativ | 13 → −6 | −146 % |
+  | negativ → positiv | −9 → 1 | +111 % |
+  | negativ → negativ | −29 → −9 | +69 % |
+  | negativ → negativ | −6 → −29 | < −200 % (gekappt) |
+
+  Grund: Die übliche Formel (Jahr − Vorjahr) ÷ Vorjahr teilt bei negativem Vorjahr durch eine negative Zahl und
+  dreht das Vorzeichen um (−29 → −9 ergäbe −69 %, obwohl der Verlust kleiner wurde). Mit dem Betrag bedeutet „+“
+  immer eine Verbesserung und „−“ immer eine Verschlechterung. Bei positiven Werten ändert sich nichts. Werte über
+  100 % entstehen, wenn das Vorzeichen wechselt: Wer von +13 auf −6 fällt, verliert mehr als seinen ganzen Wert.
+  Über ±200 % wird gekappt, damit ein sehr kleines Vorjahr keine riesige Prozentzahl erzeugt (0,5 → 5 wären
+  +900 %); bei einem Vorjahr von genau 0 entfällt die Angabe. Negative Säulen (Verlustjahre) sind rot; der Anteil am Umsatz steht im Tooltip. Die TTM-Säule
   überlappt mit dem letzten Geschäftsjahr und bekommt keine Veränderung.
 - **Farben in Grafik 3** (`spread_areas` in `views/charts.py`): Renditelinie und Fläche bis zu den
   Kapitalkosten sind grün, wo die Rendite darüber liegt (Wert geschaffen), und rot, wo sie darunter liegt
@@ -727,4 +732,4 @@ eine von Damodarans sechs Grobgruppen. Im Code: `app/domain/rd_life.py`.
 | Utilities | Regulated Gas | Natural Gas (Distrib.) | 10 |
 | Utilities | Regulated Water | Water Utility | 10 |
 | Utilities | Renewable Utilities | Electric Utility (East) | 10 |
-| – | keine oder unbekannte Branche | Standardwert | 5 | 
+| – | keine oder unbekannte Branche | Standardwert | 5 |

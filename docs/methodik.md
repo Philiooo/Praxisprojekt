@@ -435,22 +435,19 @@ Arbeit.
 - **Veränderung zum Vorjahr in Grafik 2** (gelb über den Säulen, `year_change` in `domain/explain.py`), für
   Umsatz und Cashflow gleich:
 
-  Veränderung = (Jahr − Vorjahr) ÷ |Vorjahr|, also geteilt durch den Betrag des Vorjahres:
-
-  | Vorjahr → Jahr | Beispiel (Boeing, FCFF in Mrd. \$) | Anzeige |
+  | Vorjahr → Jahr | Anzeige | Beispiel (FCFF in Mrd. \$) |
   |---|---|---|
-  | positiv → positiv | 11 → 13 | +20 % |
-  | positiv → negativ | 13 → −6 | −146 % |
-  | negativ → positiv | −9 → 1 | +111 % |
-  | negativ → negativ | −29 → −9 | +69 % |
-  | negativ → negativ | −6 → −29 | < −200 % (gekappt) |
+  | positiv → positiv | Prozent, ab +200 % als „> +200 %“ | 11 → 13: +20 % |
+  | negativ → negativ | Prozent auf den Verlust, mit „Verlust“ davor | −1 → −3: Verlust +200 %; −29 → −9: Verlust −69 % |
+  | positiv → negativ | „ins Minus“ | 13 → −6 |
+  | negativ → positiv | „ins Plus“ | −9 → 1 |
 
-  Grund: Die übliche Formel (Jahr − Vorjahr) ÷ Vorjahr teilt bei negativem Vorjahr durch eine negative Zahl und
-  dreht das Vorzeichen um (−29 → −9 ergäbe −69 %, obwohl der Verlust kleiner wurde). Mit dem Betrag bedeutet „+“
-  immer eine Verbesserung und „−“ immer eine Verschlechterung. Bei positiven Werten ändert sich nichts. Werte über
-  100 % entstehen, wenn das Vorzeichen wechselt: Wer von +13 auf −6 fällt, verliert mehr als seinen ganzen Wert.
-  Über ±200 % wird gekappt, damit ein sehr kleines Vorjahr keine riesige Prozentzahl erzeugt (0,5 → 5 wären
-  +900 %); bei einem Vorjahr von genau 0 entfällt die Angabe. Negative Säulen (Verlustjahre) sind rot; der Anteil am Umsatz steht im Tooltip. Die TTM-Säule
+  Grund: Bei zwei Verlustjahren ist die Prozentzahl die übliche Rechnung, bezogen auf die Höhe des Verlusts
+  (aus 1 Mrd. \$ Verlust werden 3 Mrd. \$, also +200 %). Ohne das Wort „Verlust“ würde das Plus wie eine
+  Verbesserung gelesen. Beim Wechsel über die Null gibt es keine anschauliche Prozentzahl, weil sich nicht die
+  Größe, sondern die Richtung ändert; deshalb steht dort ein Wort. Die Kappung verhindert, dass ein sehr kleines
+  Vorjahr eine riesige Prozentzahl erzeugt (0,5 → 5 wären +900 %); bei einem Vorjahr von genau 0 entfällt die
+  Angabe. Negative Säulen (Verlustjahre) sind rot; der Anteil am Umsatz steht im Tooltip. Die TTM-Säule
   überlappt mit dem letzten Geschäftsjahr und bekommt keine Veränderung.
 - **Farben in Grafik 3** (`spread_areas` in `views/charts.py`): Renditelinie und Fläche bis zu den
   Kapitalkosten sind grün, wo die Rendite darüber liegt (Wert geschaffen), und rot, wo sie darunter liegt

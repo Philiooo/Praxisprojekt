@@ -946,7 +946,7 @@ dem dort dokumentierten Wert verglichen.
 | Kapital ≤ 0 (2.4.0) | ohne Branchenwert Abbruch; mit Branchenwert Kapitalrendite = Marge × Umsatz ÷ Kapital; positives Kapital (Apple) unverändert |
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
-| Diagramme (Grafik 2 und 3) | Veränderung immer in Prozent, bezogen auf den Betrag des Vorjahres, über ±200 % gekappt; richtige Richtung auch bei Verlusten (−29 → −9 = +69 %, 13 → −6 = −146 %); Grafik 3 wechselt grün/rot genau am Schnittpunkt von Rendite und WACC |
+| Diagramme (Grafik 2 und 3) | Prozent bei zwei positiven Jahren, ab +200 % gekappt; zwei Verlustjahre als Prozent auf den Verlust (−1 → −3 = „Verlust +200 %“, −29 → −9 = „Verlust −69 %“); Vorzeichenwechsel als „ins Plus“/„ins Minus“; Grafik 3 wechselt grün/rot genau am Schnittpunkt von Rendite und WACC |
 | Tooltip-Erklärungen und Jahresübersicht | je Jahr ein Satz mit dem wichtigsten Grund (Working Capital bei Apple 2018, höherer Gewinn 2021, „keine Ausschüttung“ bei negativem Cashflow); Bausteine ergeben genau die Veränderung des FCFF, größter Treiber zuerst; TTM ohne „Warum“; Rendite nach Gewinn, Kapital und Aktienrückkäufen; Kasse minus Schulden geht mit Cashflow, Ausschüttung und Übrigem genau auf; Ausschüttungslücke aus der Kasse |
 | Systematischer Rückblick | Rangplätze bei gleichen Werten, Rangkorrelation, Quintile je Jahr, Mehrrendite je Gruppe |
 | Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig; Bewertungsübersicht bewertet alle Mitglieder einmal, sortiert und gruppiert sie; die FCFF-Bausteine eines Jahres ergeben den FCFF; negatives Kapital nutzt Umsatz ÷ Kapital der Branche (n = 5) |
@@ -1064,9 +1064,9 @@ darunter je Kriterium ein Diagramm:
    und Verlauf des fairen Werts je Quartal gegen den Kurs mit Kauf- und Verkaufszone. Fehlende
    Quartalsbewertungen werden beim Bewerten automatisch nachgerechnet (Fortschrittsbalken).
 2. *Wächst das Unternehmen?* Umsatz und Free Cashflow je Geschäftsjahr (Balken), darüber gelb die
-   Veränderung zum Vorjahr in Prozent; Verlustjahre rot. Geteilt wird durch den Betrag des Vorjahres, weil eine
-   Prozentrechnung mit negativem Vorjahr sonst das Vorzeichen umdreht (von −29 auf −9 Mrd. \$ wären −69 %,
-   obwohl der Verlust kleiner wurde; richtig sind +69 %)
+   Veränderung zum Vorjahr in Prozent; Verlustjahre rot. Bei zwei Verlustjahren bezieht sich die Prozentzahl auf
+   den Verlust und trägt das Wort davor („Verlust +200 %“ von −1 auf −3 Mrd. \$), damit ein Plus nicht wie eine
+   Verbesserung aussieht; beim Wechsel über die Null steht „ins Plus“ oder „ins Minus“
 3. *Verdient es gut?* Kapitalrendite gegen WACC (gepunktet); Linie und Fläche grün, solange die Rendite über
    dem WACC liegt (Wert geschaffen), rot, sobald sie darunter fällt (Wert vernichtet). Die Farbe wechselt genau
    am Schnittpunkt der beiden Linien

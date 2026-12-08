@@ -1,6 +1,6 @@
 """Tests der Diagramm-Hilfen: Beschriftung „Veränderung zum Vorjahr“ (Grafik 2) und grün/rote Fläche (Grafik 3).
 
-Immer Prozent, bezogen auf den Betrag des Vorjahres, damit „+“ auch bei negativen Werten immer besser heißt.
+Prozent bei zwei positiven Jahren, „Verlust …%“ bei zwei negativen, Worte beim Wechsel über die Null.
 Zahlen von Boeing und Apple (Mrd. $).
 """
 
@@ -14,19 +14,19 @@ def test_percent_when_both_years_positive():
     assert year_change(90 * B, 52 * B) == "−42 %"
 
 
-def test_large_jumps_are_capped_both_ways():
+def test_large_jumps_are_capped():
     assert year_change(0.5 * B, 5 * B) == "> +200 %"
-    assert year_change(-6 * B, -29 * B) == "< −200 %"            # Verlust fast fünfmal so groß: schlechter
+    assert year_change(-6 * B, -29 * B) == "Verlust > +200 %"
 
 
-def test_sign_change_keeps_the_right_direction():
-    assert year_change(13 * B, -6 * B) == "−146 %"               # ins Minus: schlechter
-    assert year_change(-9 * B, 1 * B) == "+111 %"                # ins Plus: besser
+def test_sign_change_in_words():
+    assert year_change(13 * B, -6 * B) == "ins Minus"
+    assert year_change(-9 * B, 1 * B) == "ins Plus"
 
 
-def test_two_losses_divide_by_the_amount_of_the_previous_year():
-    assert year_change(-29 * B, -9 * B) == "+69 %"               # Verlust kleiner: besser
-    assert year_change(-20 * B, -30 * B) == "−50 %"              # Verlust größer: schlechter
+def test_two_losses_as_percent_of_the_loss():
+    assert year_change(-1 * B, -3 * B) == "Verlust +200 %"       # Verlust größer: schlechter
+    assert year_change(-29 * B, -9 * B) == "Verlust −69 %"       # Verlust kleiner: besser
 
 
 def test_missing_or_zero_previous_year_gives_no_label():

@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.4.0**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.5.4**.
 
 ## Inhalt
 
@@ -57,6 +57,19 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `RD_LIFE_YEARS` | 5 | Nutzungsdauer der F&E, wenn die Branche unbekannt ist oder im Profil fehlt | Standardwert; sonst je Branche nach Damodaran (`app/domain/rd_life.py`, Abschnitt 13) |
 | `US_TAX_RATES` | 21 % ab 2018, 35 % davor | gesetzlicher Körperschaftsteuersatz des Bundes | Tax Cuts and Jobs Act 2017; Steuern der Bundesstaaten nicht enthalten |
 | `REPORT_DELAY_DAYS` | 45 | Ersatzregel für die Veröffentlichung eines Quartals | SEC-Frist 10-Q: 40 Tage |
+| `return_floor` | an (2.5) | stabile Kapital- bzw. Eigenkapitalrendite mindestens die Kapitalkosten der stabilen Phase | Damodaran: auf Dauer keine Rendite unter den Kapitalkosten |
+| `NEGATIVE_EQUITY` | – (2.5) | Abbruch, wenn der Eigenkapitalwert ≤ 0 ist | begrenzte Haftung: eine Aktie ist nie weniger als 0 wert |
+
+### Zyklische Unternehmen (`app/domain/cycle.py`, Modell 2.5)
+
+| Konstante | Wert | Bedeutung | Begründung |
+|---|---|---|---|
+| `CYCLE_YEARS` | 10 | Jahre eines ganzen Zyklus für Marge, Rendite, Reinvestitionsquote und Umsatz-Beta | Damodaran: sieben bis zehn Jahre |
+| `MIN_CYCLE_YEARS` | 7 | Mindestzahl Jahre, sonst keine Zyklusbereinigung | kürzer ist kein ganzer Zyklus |
+| `CYCLICAL_REVENUE_BETA` | 2,5 | zyklisch ab diesem Umsatz-Beta | Annahme dieser Arbeit, an 917 Unternehmen geprüft: trennt Öl und Gas (5–10), Stahl (5), Airlines (5) von Apple (rund 1) und Wachstumsunternehmen (nahe 0); rund 15 % der Unternehmen |
+| `MIN_CORRELATION` | 0,5 | Mindestkorrelation zwischen Umsatz- und Konjunkturwachstum | Der Umsatz muss der Konjunktur folgen, nicht nur schwanken (Tesla: Beta 3,9, Korrelation 0,47 – nicht zyklisch) |
+| `CYCLE_TRANSITION_YEARS` | 3 | Jahre, in denen die Marge auf den Median läuft | Ein Boom oder eine Krise endet nicht sofort |
+| `MIN_MARKET_COMPANIES` | 50 | Mindestzahl Unternehmen je Jahr in der Konjunkturreihe (`pipeline/inputs.py`) | sonst endet die Reihe in diesem Jahr |
 
 ### Daten zum Stichtag (`app/pipeline/inputs.py`)
 
@@ -125,8 +138,11 @@ ersetzt.
 | Vergleichsunternehmen | Mitglieder des S&P 500 am Stichtag (Aufnahmen und Entfernungen) | `members_at`, `sector_median_debt_ratio`, `bottom_up_beta` |
 | Verlauf | ein Stichtag je Quartal: der Tag, an dem der Bericht eingereicht wurde | `history_dates` |
 
-**Bewusste Ausnahme:** Der Rückblick (Seite Herleitung, Abschnitt 5) verwendet Kurse **nach** den Stichtagen,
-denn er prüft gerade, wie sich die Aktie danach entwickelt hat. Er beeinflusst keine Bewertung.
+**Bewusste Ausnahme:** Der systematische Rückblick (Abschnitt 12) verwendet Kurse **nach** den Stichtagen, denn
+er prüft gerade, wie sich die Aktie danach entwickelt hat. Er beeinflusst keine Bewertung.
+
+**Konjunkturreihe (2.5):** Das Umsatz-Beta vergleicht mit dem mittleren Umsatzwachstum aller S&P-500-Mitglieder
+am Stichtag; auch dafür zählen nur Quartale, die am Stichtag eingereicht waren (`market_revenue_growth`).
 
 **Nicht stichtagsgenau** (Grenzen, siehe README Kap. 6): Sektor und Branche aus dem heutigen Profil (Branche
 bestimmt die Nutzungsdauer der F&E); FMP liefert jeweils
@@ -250,6 +266,9 @@ im FCFE-Pfad abgedeckt: Rückkäufe gehen über die Reinvestitionsquote als Fün
 | Kein Zinsaufwand ausgewiesen | Zinsertrag als Nenner der Zinsdeckung; fehlt auch dieser, beste Ratingklasse | WI Kap. 7.2 |
 | Steuersatz außerhalb 0–99 % | auf 0–99 % begrenzt | WI |
 | Verlustjahr in der Normalisierung | Steuersatz 0 statt Abbruch | diese Arbeit (2.0.0) |
+| Zyklisch (Umsatz-Beta ≥ 2,5, Korrelation ≥ 0,5, Median der Marge > 0) | Marge läuft in 3 Jahren auf den Median über 10 Jahre; Rendite und Reinvestitionsquote als Median der Jahreswerte über 10 Jahre (Reinvestitionsquote nur aus Gewinnjahren) | Damodaran: Normalisierung über den Zyklus (2.5) |
+| Vorübergehender Verlust (operative Marge ≤ 0, Median > 0) | wie zyklisch; im Verlustjahr Steuersatz 0, in der Projektion Übergang zum gesetzlichen Satz | Damodaran: normalisieren statt aussortieren (2.5) |
+| Stabile Rendite unter den Kapitalkosten der stabilen Phase | auf die Kapitalkosten angehoben, Hinweis | Damodaran (2.5) |
 | Weniger als 3 Jahre für die Normalisierung | einzelnes Basisjahr wie im WI-Projekt; ist dessen Wachstum nicht positiv, historisches Umsatz- bzw. Gewinnwachstum | WI Kap. 3.2 |
 | Startwachstum über 15 % | auf 15 % begrenzt | diese Arbeit (1.x) |
 | Dauerwachstum unter 0 % | auf 0 % angehoben | diese Arbeit (1.3.0) |
@@ -269,8 +288,10 @@ im FCFE-Pfad abgedeckt: Rückkäufe gehen über die Reinvestitionsquote als Fün
 - weniger als 8 GuV- oder 5 Bilanzquartale bekannt; GuV und Cashflow enden nicht im selben Quartal
 - kein Kurs innerhalb von 10 Tagen vor dem Stichtag; Zins, ERP oder ICR-Tabelle fehlen
 - kein Beta (weder Regression noch Profil)
-- Ergebnis vor Steuern ≤ 0 im Basisjahr (Steuersatz nicht bestimmbar)
-- EBIT nach Steuern ≤ 0 (FCFF-Pfad nicht anwendbar)
+- Ergebnis vor Steuern ≤ 0 im Basisjahr (Steuersatz nicht bestimmbar), außer bei normalisierter Marge
+  (zyklisch oder vorübergehender Verlust, seit 2.5)
+- EBIT nach Steuern ≤ 0 (FCFF-Pfad nicht anwendbar), außer bei normalisierter Marge mit brauchbaren Vorjahren
+- Eigenkapitalwert ≤ 0: „Schulden übersteigen den Unternehmenswert“ (seit 2.5)
 - investiertes Kapital ≤ 0 und weniger als 5 Unternehmen derselben Branche für Umsatz ÷ Kapital (seit 2.4.0;
   vorher Abbruch bei jedem Kapital ≤ 0)
 - weder fundamentales noch historisches Wachstum bestimmbar
@@ -316,13 +337,17 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | nur US-Unternehmen des S&P 500 |
 | Größenabhängige ICR-Tabelle | nicht nötig | nur Large Caps (so auch WI 9.5.4) |
 
-### 8.4 Über das WI-Konzept hinaus (Versionen 2.0.0 bis 2.4.0)
+### 8.4 Über das WI-Konzept hinaus (Versionen 2.0.0 bis 2.5.4)
 
 | Änderung | WI-Projekt | Umsetzung | Grund |
 |---|---|---|---|
 | Kapitalisierung von Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4) | Nutzungsdauer je Branche 2–10 Jahre nach Damodaran (seit 2.1.0; in 2.0.0 einheitlich 5 Jahre) | Ohne sie ergäbe die Normalisierung bei Apple ein Wachstum von −0,25 % und einen fairen Wert von 76,40 \$ |
 | Beta | FMP-Profil; seit 1.1.0 Regression der eigenen Aktie | Bottom-up-Beta der Branche bzw. des Sektors (2.3.0) | Standardfehler des Einzelbetas 0,1–0,2; Damodarans bevorzugtes Vorgehen |
 | Kapital in der Bilanz ≤ 0 | Abbruch | Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (2.4.0) | siehe unten |
+| Zyklische Unternehmen | wie alle anderen, Marge des Basisjahres (WI 5.1.3, 9.5.1) | Umsatz-Beta; Marge, Rendite und Reinvestitionsquote als Median über 10 Jahre (2.5) | siehe unten |
+| Vorübergehender Verlust | Abbruch | Normalisierung wie zyklisch (2.5) | Intel 2024: Marge −0,8 %, Median 26 % |
+| Stabile Rendite | höchstens Kapitalkosten + 5 %-Punkte | zusätzlich mindestens die Kapitalkosten (2.5) | Rendite unter dem Dauerwachstum ergab einen negativen Terminal Value |
+| Eigenkapitalwert ≤ 0 | – | Abbruch (2.5) | begrenzte Haftung |
 | Stichtagsregel | – | Einreichungsdatum statt 45 Tage | Jahresberichte in 70,6 % der Fälle später als 45 Tage eingereicht |
 | Rückblick | – | Kursänderung minus Änderung des S&P 500 | In guten Börsenjahren steigt fast jede Aktie |
 
@@ -339,6 +364,28 @@ Sektor: Der Kapitalbedarf je Dollar Umsatz unterscheidet sich innerhalb eines Se
 Großhändler gegen Pharmahersteller ergäbe eine Kapitalrendite von 0,7 %). Unternehmen mit positivem Kapital –
 also fast alle, darunter Apple und JPMorgan – rechnen genau wie in 2.3.0. Die Übertragung von „Sales to
 Capital“ auf den Fall Kapital ≤ 0 ist eine eigene Ableitung, keine wörtliche Vorgabe Damodarans.
+
+**Zyklische Unternehmen (2.5).** Auslöser war die Prüfung der Bewertungsübersicht zum 16.10.2024 mit Modell
+2.4.0: Abweichungen von +423 % (NRG) und +418 % (APA) bis −1.521 % (United Airlines). Ursache waren in beiden
+Richtungen Basisjahre mitten in einem Boom oder einer Krise. Umgesetzt in drei Schritten:
+
+1. *Erkennen.* Zuerst geprüft und verworfen: (a) eine starke Schwankung der Marge (typische Abweichung vom Median
+   ≥ 25 % des Medians) – sie traf auch Amazon, Salesforce, Netflix und Tesla, deren Marge einem Trend folgt;
+   (b) eine feste Liste zyklischer Branchen nach Damodaran – sie passt nicht zum datengetriebenen Ansatz und stuft
+   Tesla wie Ford ein. Umgesetzt (c): das Umsatz-Beta gegenüber der Konjunktur aus den eigenen Daten
+   (Steigung der Regression des eigenen Umsatzwachstums auf das mittlere Umsatzwachstum aller Mitglieder, zehn
+   Jahre), zyklisch ab 2,5 bei einer Korrelation ab 0,5.
+2. *Marge.* Median der operativen Marge der letzten zehn Jahre statt der Marge der letzten vier Quartale; Übergang
+   in drei Jahren. Der Median statt des Durchschnitts, weil einzelne Abschreibungsjahre (APA, DVN 2015) den
+   Durchschnitt unter null drückten.
+3. *Rendite und Reinvestition.* Mit Summen über fünf Jahre blieb United Airlines bei −1.578 %: Die Corona-Jahre
+   drückten die Summe der Gewinne fast auf null (Rendite 1 %, Reinvestitionsquote 629 %). Summen über zehn Jahre
+   halfen United, ließen aber NRG ins Negative fallen und hoben bei APA und DVN die Normalisierung ganz auf.
+   Umgesetzt: Median der Jahreswerte über zehn Jahre (`cycle_base`).
+
+Wirkung am 16.10.2024 (Bewertungsübersicht, 2.4.0 → 2.5.4): NRG +423 % → nicht mehr unter den Ausreißern,
+APA +418 % → +49 %, United Airlines −1.521 % → +141 %; kein negativer fairer Wert mehr; 49 von 500 Mitgliedern
+nicht bewertbar (davon 34 „Schulden übersteigen den Unternehmenswert“, README 3.9). Grenzen: README Kap. 6.
 
 ### 8.5 Wirkung (Apple zum 16.10.2024)
 
@@ -472,7 +519,7 @@ Vorjahr (`domain/explain.py`). Die Beiträge ergeben zusammen immer genau die Ve
 | Grafik | Stufe 1: welcher Baustein? | Stufe 2: eine Ebene tiefer |
 |---|---|---|
 | 2 Umsatz | Betrag und Veränderung zum Vorjahr | – |
-| 2 FCFF | Beitrag von EBIT, −Steuern, −Investitionen, +Abschreibungen, −Zunahme Working Capital (nach Größe sortiert, Beiträge unter 0,05 Mrd. \$ weggelassen) | EBIT = Umsatz × Marge (Veränderung des Umsatzes, Marge vorher → nachher); Working Capital gebunden oder freigesetzt, mit Vorjahr |
+| 2 FCFF | Beitrag von EBIT, −Steuern, −Investitionen, +Abschreibungen, −Zunahme Working Capital (nach Größe sortiert, Beiträge unter 0,5 Mio. \$ weggelassen) | EBIT = Umsatz × Marge (Veränderung des Umsatzes, Marge vorher → nachher); Working Capital gebunden oder freigesetzt, mit Vorjahr |
 | 2 Jahresüberschuss (Banken) | Beitrag des Umsatzes (ΔUmsatz × alte Nettomarge) und der Nettomarge (Umsatz × ΔMarge) | – |
 | 3 Rendite | Abstand zu WACC bzw. Eigenkapitalkosten; Gewinn und Kapital (Jahresbeginn) vorher → nachher, grün, wenn es die Rendite erhöht (mehr Gewinn, weniger Kapital) | Kapitalbaustein mit der größten Veränderung; fiel das Eigenkapital, die Aktienrückkäufe des Vorjahres |
 | 4 Kasse und Schulden | Veränderung von Kasse − Schulden = Free Cashflow − Ausschüttung + Übriges | Veränderung von Kasse und Schulden einzeln |
@@ -481,16 +528,22 @@ Vorjahr (`domain/explain.py`). Die Beiträge ergeben zusammen immer genau die Ve
 **Jahresübersicht.** Unter jeder der Grafiken 2 bis 5 steht dieselbe Erklärung aufklappbar als ein Satz je
 Geschäftsjahr („Warum hat sich … verändert? (erstes–letztes Jahr)“, `cash_story`, `return_story`,
 `solidity_story`, `payout_story`): Wert, Veränderung und der wichtigste Baustein mit der Ebene darunter; ein
-zweiter Baustein wird genannt, wenn er mindestens 25 % der Veränderung und 0,5 Mrd. \$ ausmacht („außerdem“ bei
-gleicher Richtung, „wirkte dagegen“ bei Gegenrichtung). Veränderungen unter 0,05 Mrd. \$ bzw. 1 Prozentpunkt
-heißen „praktisch unverändert“. Die Tooltips bleiben für den schnellen Blick auf ein einzelnes Jahr.
+zweiter Baustein wird genannt, wenn er mindestens 25 % der Veränderung ausmacht („außerdem“ bei gleicher
+Richtung, „wirkte dagegen“ bei Gegenrichtung). Veränderungen unter 0,5 Mio. \$ bzw. 1 Prozentpunkt heißen
+„praktisch unverändert“. Die Tooltips bleiben für den schnellen Blick auf ein einzelnes Jahr.
+
+**Beträge** (`amount`, `bar_label`): ab 1 Mrd. \$ in Mrd. \$ mit einer Nachkommastelle, darunter in Mio. \$ ohne
+Nachkommastelle; abgeschnitten statt gerundet (1,99 → 1,9; −0,87 → −870 Mio. \$), überall mit Einheit (Vorgabe des
+Betreuers). Prozentwerte bleiben gerundet. Gerechnet wird mit den ungekürzten Werten; die Summe angezeigter
+Bausteine kann deshalb um 0,1 von der angezeigten Veränderung abweichen. Durchgerechnete Beispiele für alle vier
+Grafiken: README 3.10.
 
 Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt kein „Warum“. Die Ursachen hinter den
 Bausteinen (Produkte, Steuerreformen, Übernahmen) stehen nicht in den Daten.
 
-Beispiel Apple, FY2018: FCFF 38,6 → 90,2 Mrd. \$ (+51,6): Working Capital +39,7 (34,7 freigesetzt, Vorjahr
-5,0 gebunden), EBIT +9,6 (Umsatz +16 %, Marge 26,8 → 26,7 %), Steuern +2,1, Abschreibungen +0,7,
-Investitionen −0,5.
+Beispiel Apple, FY2018 (abgeschnitten): FCFF 38,6 → 90,1 Mrd. \$ (+51,5 Mrd. \$): Working Capital +39,7 Mrd. \$
+(34,6 Mrd. \$ freigesetzt, Vorjahr 5,0 Mrd. \$ gebunden), EBIT +9,5 Mrd. \$ (Umsatz +16 %, Marge 26,8 → 26,7 %),
+Steuern +2,0 Mrd. \$, Abschreibungen +746 Mio. \$, Investitionen −518 Mio. \$.
 
 ### 9.4 Bewertungsübersicht
 
@@ -527,14 +580,17 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Nutzungsdauer F&E | je Branche nach R&DConv.xls, im Einzelfall auch je Unternehmen | je Branche nach R&DConv.xls; eine Tabelle für alle Stichtage | **Daten:** Die Tabelle liegt nur als ein Stand ohne Datum vor, nicht als Zeitreihe; die Branchennamen (Value Line) müssen den FMP-Branchen von Hand zugeordnet werden (Abschnitt 13) |
 | Weitere Kapitalisierungen | in Einzelfällen auch Marketing (Markenaufbau) oder Schulung | nicht | **Aufwand:** Abgrenzung ist eine Einzelfallentscheidung je Unternehmen und nicht automatisierbar |
 | Leasing | Leasingverpflichtungen als Schulden | nicht gesondert | **Daten:** nur `capitalLeaseObligations` vorhanden, Verpflichtungen aus Operating Leases fehlen |
-| Normalisierung | auch Margen über einen ganzen Konjunkturzyklus | nur Reinvestitionsquote und Rendite über 5 Jahre; die Marge bleibt die des Basisjahres | **WI-Vorgabe** (konstante Marge, WI 5.1.3) und **Daten:** keine Zyklusabgrenzung (WI 9.5.1) |
+| Normalisierung | Margen über einen ganzen Konjunkturzyklus; bei Rohstoffunternehmen zusätzlich ein normaler Rohstoffpreis | zyklische Unternehmen (Umsatz-Beta) und vorübergehende Verluste: Marge, Rendite und Reinvestitionsquote als Median über 10 Jahre (seit 2.5); sonst Summen über 5 Jahre und Marge des Basisjahres | **Daten:** keine Rohstoffpreise im Datenbestand; die Erkennung über das Umsatz-Beta ist eine eigene Regel |
+| Eigenkapital in Schieflage | Eigenkapital als Option auf den Unternehmenswert (Black-Scholes) | Abbruch bei Eigenkapitalwert ≤ 0 (seit 2.5) | **Daten:** Laufzeit der Schulden fehlt; die meisten Fälle sind Versorger, bei denen das FCFF-Modell selbst nicht passt |
+| Versorger, REITs | oft Dividendenmodell | FCFF wie alle anderen | **Aufwand:** ein dritter Bewertungspfad |
 | Unternehmenstypen | eigenes Vorgehen je Lebensphase (z. B. junge Unternehmen über Umsatz und Zielmarge) | Typ wird erkannt, bewertet wird mit Standardparametern | **Aufwand** und **WI-Vorgabe** (WI Kap. 4, 9.5) |
 | Mitarbeiteroptionen | Wert der ausstehenden Optionen vom Eigenkapitalwert abziehen | verwässerte Aktienanzahl | **Daten:** keine Angaben zu Anzahl, Ausübungspreis und Laufzeit der Optionen |
 | Minderheitsanteile, Beteiligungen | Minderheitsanteile abziehen, Beteiligungen gesondert bewerten | nicht | **Aufwand**; bei den betrachteten Großunternehmen meist von geringer Bedeutung |
 
 Diese Abweichungen sind keine Fehler, sondern bewusste Vereinfachungen eines automatisierten Modells, das ohne
 Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Das Bottom-up-Beta
-(seit 2.3.0) und die branchenabhängige Nutzungsdauer der Forschung (seit 2.1.0) sind inzwischen umgesetzt.
+(seit 2.3.0), die branchenabhängige Nutzungsdauer der Forschung (seit 2.1.0) und die Normalisierung über den
+Zyklus (seit 2.5) sind inzwischen umgesetzt.
 
 ---
 
@@ -551,8 +607,15 @@ Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rech
 | 2.2.0 | Überrendite der stabilen Phase am WACC der stabilen Phase begrenzt; letzte Verfeinerung aus WI 9.5.6 (8.3) |
 | 2.3.0 | Bottom-up-Beta: Median der Vergleichsgruppe statt Beta der einzelnen Aktie (8.4) |
 | 2.4.0 | Kapital ≤ 0: Kapitalrendite aus eigener Marge × Umsatz ÷ Kapital der Branche statt Abbruch (8.4) |
+| 2.5.0 | zyklische Unternehmen: Marge in 3 Jahren auf den Median über 10 Jahre; Erkennung über das Umsatz-Beta (8.4) |
+| 2.5.1 | zyklisch: auch Rendite und Reinvestitionsquote als Median über 10 Jahre (`cycle_base`) |
+| 2.5.2 | stabile Rendite mindestens die Kapitalkosten; Abbruch bei Eigenkapitalwert ≤ 0 |
+| 2.5.3 | vorübergehender Verlust (Marge ≤ 0, Median > 0) wie zyklisch normalisiert |
+| 2.5.4 | vorübergehender Verlust auch bei Ergebnis vor Steuern ≤ 0: Steuersatz 0 im Verlustjahr |
 
-Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`).
+Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`). Die
+Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht zum 16.10.2024 geprüft; der Rückblick
+ist mit 2.5.4 gerechnet.
 
 ---
 
@@ -565,8 +628,8 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 |---|---|---|
 | Stichtage | 15.11.2015 bis 15.11.2024, einer je Jahr | Berichte zum dritten Quartal sind eingereicht (SEC-Frist 40 Tage); Zeiträume überlappen sich nicht |
 | Unternehmen | alle Mitglieder des S&P 500 am Stichtag (`members_at`) | kein Survivorship-Bias bei der Auswahl |
-| Modell | Version 2.4.0 (erster Lauf mit 2.3.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
-| Haltedauer | 365 Tage (`HOLDING_DAYS`) | WI Tab. 6.3 ist eine Indikation zum Stichtag; ein Jahr wie im Rückblick der Seite Herleitung |
+| Modell | Version 2.5.4 (frühere Läufe mit 2.3.0 und 2.4.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
+| Haltedauer | 365 Tage (`HOLDING_DAYS`) | WI Tab. 6.3 ist eine Indikation zum Stichtag |
 | Rendite | Schlusskurs am oder vor dem Ende ÷ am oder vor dem Stichtag − 1, Kurs höchstens 10 Tage alt | wie der Kurs in der Bewertung; ohne Dividenden, Aktie und Index gleich |
 | Mehrrendite | Rendite der Aktie − Rendite des S&P 500 (^GSPC) im selben Zeitraum | in guten Jahren steigt fast jede Aktie |
 | Quintile | je Jahr nach Abweichung sortiert, fünf gleich große Gruppen nach Rang; Q1 = höchste Abweichung | Jahre mit unterschiedlichem Marktniveau bleiben vergleichbar |
@@ -574,9 +637,10 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 | Nicht bewertbar | Abbruch nach Abschnitt 7: Unternehmen fehlt in diesem Jahr | WI Kap. 6.2.3 |
 | Kein Kurs ein Jahr später | Unternehmen fällt heraus, Anzahl je Jahr wird ausgegeben | Übernahme, Insolvenz, Wechsel des Tickers |
 
-Ergebnis in Kürze: 5.001 Bewertungsversuche, 4.482 bewertbar (519 Abbrüche, 10,4 %), 41 ohne Kurs ein Jahr
-später, 4.441 ausgewertet (Modell 2.4.0; mit 2.3.0 waren es 4.439 bei sonst praktisch gleichen Werten). Mittlere Rangkorrelation +0,01 (FCFF +0,00, FCFE −0,06), positiv in 4 von 10 Jahren;
-Q1 −3,7 %, Q5 −4,9 % Mehrrendite im Mittel.
+Ergebnis in Kürze (Modell 2.5.4): 5.001 Bewertungsversuche, 4.359 bewertbar (642 Abbrüche, 12,8 %), 38 ohne
+Kurs ein Jahr später, 4.321 ausgewertet. Mittlere Rangkorrelation −0,01 (FCFF −0,01, FCFE −0,07), positiv in 4
+von 10 Jahren; Q1 −3,1 %, Q5 −2,3 % Mehrrendite im Mittel. Mit 2.4.0 waren es 4.441 Fälle, Rangkorrelation
++0,01, Q1 −3,7 %, Q5 −4,9 % – derselbe Befund.
 
 ---
 

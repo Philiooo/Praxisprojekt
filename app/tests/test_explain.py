@@ -33,8 +33,8 @@ def test_blocks_add_up_and_biggest_driver_comes_first():
     assert abs(sum(v for _, v in fcff_blocks(Y2017, Y2018)) - (Y2018["cash"] - Y2017["cash"]) / B) < 1e-9
     lines = plain(cash_tip(Y2017, Y2018, False, "Free Cashflow")).splitlines()
     assert lines[0] == "2018: Free Cashflow 90,2 Mrd. $ (+134 %)"
-    assert lines[2].startswith("Working Capital +39,7 (34,7 freigesetzt, Vorjahr 5,0 gebunden)")
-    assert lines[3].startswith("EBIT +9,6 (Umsatz +16 %")
+    assert lines[2].startswith("Working Capital +39,7 Mrd. $ (34,7 Mrd. $ freigesetzt, Vorjahr 5,0 Mrd. $ gebunden)")
+    assert lines[3].startswith("EBIT +9,6 Mrd. $ (Umsatz +16 %")
 
 
 def test_ttm_has_no_why():
@@ -48,8 +48,8 @@ def test_return_tip_names_earnings_capital_and_buybacks():
     cur = dict(Y2018, label="2021", roc=0.52, roc_earnings=102.2 * B, roc_capital=196.5 * B,
                capital={"equity": 65.3 * B, "debt": 112 * B, "cash": 38 * B, "research": 57 * B})
     text = plain(return_tip(prev, cur, 0.098, False))
-    assert "Abstand +42,2 %-Punkte" in text and "63,4 → 102,2 Mrd. $ +61 %" in text
-    assert "Eigenkapital 90,5 → 65,3 (Aktienrückkäufe 2020: 71,5)" in text
+    assert "Abstand +42,2 %-Punkte" in text and "63,4 Mrd. $ → 102,2 Mrd. $ +61 %" in text
+    assert "Eigenkapital 90,5 Mrd. $ → 65,3 Mrd. $ (Aktienrückkäufe 2020: 71,5 Mrd. $)" in text
 
 
 def test_solidity_tip_adds_up():
@@ -58,7 +58,7 @@ def test_solidity_tip_adds_up():
     text = plain(solidity_tip(prev, cur))
     change = (205.9 - 108.0) - (237.1 - 114.5)
     rest = change - cur["cash"] / B + 80.2
-    assert f"Übriges {'+' if rest >= 0 else '−'}{abs(rest):.1f}".replace(".", ",") in text
+    assert f"Übriges {'+' if rest >= 0 else '−'}{int(abs(rest) * 10) / 10:.1f}".replace(".", ",") + " Mrd. $" in text
 
 
 def test_payout_gap_paid_from_cash():
@@ -69,10 +69,20 @@ def test_payout_gap_paid_from_cash():
     assert "Lücke 28,0 Mrd. $" in text and "aus der Kasse" in text
 
 
+def test_amounts_are_truncated_and_small_ones_in_millions():
+    """Vorgabe des Betreuers: abschneiden statt runden, unter 1 Mrd. in Mio., immer mit Einheit."""
+    from app.domain.explain import amount, bar_label
+    assert amount(1.99) == "1,9 Mrd. $"
+    assert amount(-0.87) == "−870 Mio. $"
+    assert amount(0.9999) == "999 Mio. $"
+    assert amount(39.7, sign=True) == "+39,7 Mrd. $"                   # binär 39,6999… – trotzdem 39,7
+    assert bar_label(1.99) == "1,9" and bar_label(0.3) == "300 Mio."
+
+
 def test_year_sentences_name_the_main_reason():
     """Aufklappbare Jahresübersicht: je Jahr ein Satz mit dem wichtigsten Grund."""
     from app.domain.explain import cash_story, payout_story, return_story
-    assert "vor allem durch das Working Capital (+39,7" in cash_story(Y2017, Y2018, False, "Free Cashflow")
+    assert "vor allem durch das Working Capital (+39,7 Mrd. $" in cash_story(Y2017, Y2018, False, "Free Cashflow")
     prev = dict(Y2017, label="2020", roc=0.334, roc_earnings=63.4 * B, roc_capital=189.9 * B)
     cur = dict(Y2018, label="2021", roc=0.52, roc_earnings=102.2 * B, roc_capital=196.5 * B)
     assert "vor allem durch den höheren Gewinn (+61 %)" in return_story(prev, cur, 0.098, False)

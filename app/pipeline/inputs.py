@@ -34,6 +34,8 @@ from app.db.repository import (get_all_quarters, get_company, get_daily_value, g
                                get_yearly_value)
 from app.domain.beta import (BETA_MONTHS, BOTTOM_UP_MIN_PEERS, beta_from_returns, estimate_beta, month_end_closes,
                              monthly_returns, peer_median, relever, unlever)
+from app.domain.cycle import (CYCLE_TRANSITION_YEARS, CYCLE_YEARS, Cycle, assess_cycle, revenue_sensitivity,
+                               temporary_loss)
 from app.domain.fiscal_year import FiscalYear, IncompleteYear, combine_quarters
 from app.domain.index_membership import members_at
 from app.domain.rd_life import RD_LIFE_MAX, rd_life
@@ -125,8 +127,8 @@ def load_statements(db: Database, ticker: str, day: datetime) -> dict:
             raise IncompleteYear("zu wenige Quartale bis zum Stichtag (benötigt: 8 GuV, 5 Bilanz)")
         # Cashflow und Bilanz bis zum selben Quartal wie die GuV (alle drei stehen im selben Bericht)
         last_end = income_all[-1]["period_end"]
-        cash_all = get_last_quarters(db, ticker, "cash_flow_statement", last_end, count=4 * NORMALIZATION_YEARS)
-        balance_all = get_last_quarters(db, ticker, "balance_sheet", last_end, count=4 * NORMALIZATION_YEARS + 1)
+        cash_all = get_last_quarters(db, ticker, "cash_flow_statement", last_end, count=4 * CYCLE_YEARS)
+        balance_all = get_last_quarters(db, ticker, "balance_sheet", last_end, count=4 * CYCLE_YEARS + 1)
         if len(balance_all) < 5:
             raise IncompleteYear("zu wenige Quartale bis zum Stichtag (benötigt: 8 GuV, 5 Bilanz)")
         income = combine_quarters(income_all[-4:], "TTM GuV")
@@ -139,8 +141,66 @@ def load_statements(db: Database, ticker: str, day: datetime) -> dict:
     statements = {"income": income, "income_prev": income_prev, "cash": cash, "balance": balance_all[-1],
                   "balance_prev": balance_all[-5], "last_income_quarter": income_all[-1]}
     statements["blocks"], statements["rd_by_year"] = year_blocks(income_all, cash_all, balance_all, statements)
+    statements["years"] = yearly_figures(income_all)
     statements["rd_life"], statements["rd_life_source"] = company_rd_life(db, ticker)
     return statements
+
+
+def yearly_figures(income_all: list[dict], years: int = CYCLE_YEARS + 1) -> list[tuple[float, float]]:
+    """Umsatz und EBIT je Jahresblock aus vier Quartalen, neuestes Jahr zuerst (Modell 2.5). Bricht bei einer Lücke
+    in den Quartalen, einem fehlenden Wert oder Umsatz <= 0 ab."""
+    figures = []
+    for i in range(min(len(income_all) // 4, years)):
+        end = len(income_all) - 4 * i
+        try:
+            year = combine_quarters(income_all[end - 4:end], "Zyklus")
+        except IncompleteYear:
+            break
+        revenue, ebit = year.values.get("revenue"), year.values.get("operatingIncome")
+        if not revenue or revenue <= 0 or ebit is None:
+            break
+        figures.append((revenue, ebit))
+    return figures
+
+
+def revenue_growth(figures: list[tuple[float, float]]) -> list[float]:
+    """Umsatzwachstum je Jahr gegenüber dem Vorjahr, neuestes zuerst."""
+    return [figures[i][0] / figures[i + 1][0] - 1 for i in range(len(figures) - 1)]
+
+
+MIN_MARKET_COMPANIES = 50      # weniger Unternehmen mit Daten in einem Jahr -> Konjunkturreihe endet dort
+_market_growth_cache: dict[datetime, list[float]] = {}
+
+
+def market_revenue_growth(db: Database, day: datetime) -> list[float]:
+    """Konjunktur aus den eigenen Daten (Modell 2.5): je Jahr, neuestes zuerst, der Median des Umsatzwachstums aller
+    S&P-500-Mitglieder am Stichtag – nur Quartale, die am Stichtag bekannt waren. Je Stichtag einmal gerechnet."""
+    if day not in _market_growth_cache:
+        per_year: list[list[float]] = [[] for _ in range(CYCLE_YEARS)]
+        for ticker in members_at(get_index_changes(db), day):
+            quarters = known_quarters(db, ticker, "income_statement", day, count=4 * (CYCLE_YEARS + 1))
+            for i, growth in enumerate(revenue_growth(yearly_figures(quarters))):
+                per_year[i].append(growth)
+        series = []
+        for values in per_year:
+            if len(values) < MIN_MARKET_COMPANIES:
+                break
+            series.append(statistics.median(values))
+        _market_growth_cache[day] = series
+    return _market_growth_cache[day]
+
+
+def pct_de(x: float) -> str:
+    return f"{x * 100:.1f} %".replace(".", ",")
+
+
+def cycle_note(cycle: Cycle, current: float) -> str:
+    """Hinweis für die Oberfläche: Warum gilt das Unternehmen als zyklisch, und wohin läuft die Marge?"""
+    reason = (f"Zyklisch (Umsatz-Beta {cycle.sensitivity.beta:.1f})".replace(".", ",") if cycle.cyclical
+              else "Vorübergehender Verlust")
+    return (f"{reason}: Die operative Marge läuft in "
+            f"{CYCLE_TRANSITION_YEARS} Jahren von {pct_de(current)} auf den Median der letzten {len(cycle.margins)} "
+            f"Jahre ({pct_de(cycle.median_margin)}) (Modell 2.5).")
 
 
 def company_rd_life(db: Database, ticker: str) -> tuple[int, str]:
@@ -151,7 +211,8 @@ def company_rd_life(db: Database, ticker: str) -> tuple[int, str]:
 def year_blocks(income_all: list[dict], cash_all: list[dict], balance_all: list[dict],
                 base: dict) -> tuple[list[dict], list[float]]:
     """Zerlegt die bekannten Quartale rückwärts in Jahresblöcke (je vier Quartale), neuester zuerst.
-    Rückgabe: (Blöcke mit GuV, Cashflow und Bilanz des Vorjahres – höchstens NORMALIZATION_YEARS,
+    Rückgabe: (Blöcke mit GuV, Cashflow und Bilanz des Vorjahres – höchstens CYCLE_YEARS (10, für zyklische
+    Unternehmen; sonst werden davon nur NORMALIZATION_YEARS genutzt),
     F&E-Aufwand je Jahr – so weit die Quartale lückenlos reichen). Block 0 ist das Basisjahr."""
     cash_by_end = {q["period_end"]: q for q in cash_all}
     balance_by_end = {q["period_end"]: q for q in balance_all}
@@ -167,7 +228,7 @@ def year_blocks(income_all: list[dict], cash_all: list[dict], balance_all: list[
         if i == 0:                                      # Basisjahr: dieselben Objekte wie in der Bewertung
             blocks.append({"income": base["income"], "cash": base["cash"], "balance_prev": base["balance_prev"]})
             continue
-        if len(blocks) != i or i >= NORMALIZATION_YEARS or end - 5 < 0:
+        if len(blocks) != i or i >= CYCLE_YEARS or end - 5 < 0:
             continue                                    # nur noch F&E sammeln
         balance_prev = balance_by_end.get(income_all[end - 5]["period_end"])       # Quartal vor Beginn des Blocks
         cash_quarters = [cash_by_end.get(q["period_end"]) for q in quarters]
@@ -424,10 +485,10 @@ def known_source(quarter: dict) -> str:
     return f"Quartal bis {quarter['period_end']:%d.%m.%Y}, {rule} {known_at(quarter):%d.%m.%Y}"
 
 
-def normalization_source(past_years: list[PastYear]) -> str:
+def normalization_source(past_years: list[PastYear], span: int = NORMALIZATION_YEARS) -> str:
     if len(past_years) < MIN_NORMALIZATION_YEARS:
         return "nicht normalisiert (zu wenige Jahre)"
-    used = past_years[:NORMALIZATION_YEARS]
+    used = past_years[:span]
     return f"Summen über {len(used)} Jahre ({used[-1].label.split('–')[0]}–{used[0].label.split('–')[1]})"
 
 
@@ -477,6 +538,13 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         if peers is not None:
             sales_to_capital = peers[0]
             sales_to_capital_source = f"Median Umsatz ÷ Kapital, {peers[2]} (n = {peers[1]})"
+    figures = s["years"]
+    sensitivity = revenue_sensitivity(revenue_growth(figures), market_revenue_growth(db, day))
+    cycle, cycle_margin = assess_cycle([ebit / revenue for revenue, ebit in figures], sensitivity), None
+    current_margin = value(income, "operatingIncome") / value(income, "revenue")
+    if cycle is not None and (cycle.cyclical or temporary_loss(cycle, current_margin)):  # Modell 2.5: normales Jahr
+        cycle_margin = cycle.median_margin
+        notes.append(cycle_note(cycle, current_margin))
     inputs = FcffInputs(
         ticker=ticker,
         sector=company.get("sector"),
@@ -511,6 +579,8 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         rd_life=life,
         roc_cap_on_stable_wacc=True,
         sales_to_capital=sales_to_capital,
+        cycle_margin=cycle_margin,
+        return_floor=True,
         past_years=past_years,
     )
     table = [RatingClass(c["min_icr"], c["rating"], c["spread"]) for c in icr["classes"]]
@@ -520,9 +590,17 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
                "marginal_tax_rate": f"US-Körperschaftsteuer (Bund) {day.year}",
                "rd": f"F&E-Aufwand aus {len(rd)} Jahren, Nutzungsdauer {life} Jahre",
                "rd_life": s["rd_life_source"],
-               "normalization": normalization_source(past_years)}
+               "normalization": normalization_source(past_years, CYCLE_YEARS if cycle_margin is not None
+                                                     else NORMALIZATION_YEARS)}
     if sales_to_capital_source:
         sources["sales_to_capital"] = sales_to_capital_source
+    if cycle is not None:
+        sens = cycle.sensitivity
+        sources["cycle"] = ((f"Umsatz-Beta {sens.beta:.2f}, Korrelation {sens.correlation:.2f} über {sens.years} Jahre"
+                             .replace(".", ",") if sens else "Umsatz-Beta nicht bestimmbar")
+                            + f"; operative Marge {len(cycle.margins)} Jahre: Median {pct_de(cycle.median_margin)} – "
+                            + ("zyklisch" if cycle.cyclical else "vorübergehender Verlust"
+                               if cycle_margin is not None else "nicht zyklisch"))
     return CollectedInputs("FCFF", inputs, table, sources, notes, beta_detail)
 
 
@@ -552,6 +630,7 @@ def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
         risk_free_rate=m["risk_free_rate"],
         equity_risk_premium=m["equity_risk_premium"],
         past_years=past_years,
+        return_floor=True,
     )
     sources = {"base_period": f"{s['income'].period_start:%m/%Y}–{s['income'].period_end:%m/%Y}",
                **m["sources"], "known": known_source(s["last_income_quarter"]),

@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from app.domain.cycle import CYCLE_TRANSITION_YEARS
 from app.domain.valuation import (BETA_STABLE, EXCESS_RETURN_CAP, MAX_START_GROWTH, NORMALIZATION_YEARS,
                                   ValuationError, terminal_value_without_growth)
 from app.views.charts import de, signed
@@ -210,8 +211,11 @@ with st.container(border=True):
                 "Der FCFF ist der Ausgangspunkt der Bewertung: Ein Unternehmen ist so viel wert, wie es in Zukunft an "
                 "freiem Geld erwirtschaftet.")
         rows = [
-            ["Steuersatz", "Steueraufwand ÷ Gewinn vor Steuern",
-             f"{mrd(x.income_tax_expense)} ÷ {mrd(x.income_before_tax)}", pct(c["tax_rate"])],
+            (["Steuersatz", "Verlustjahr: keine Steuer (Modell 2.5, Damodaran)",
+              f"Gewinn vor Steuern {mrd(x.income_before_tax)} <= 0", pct(c["tax_rate"])]
+             if x.income_before_tax <= 0 else
+             ["Steuersatz", "Steueraufwand ÷ Gewinn vor Steuern",
+              f"{mrd(x.income_tax_expense)} ÷ {mrd(x.income_before_tax)}", pct(c["tax_rate"])]),
             ["EBIT nach Steuern", "EBIT × (1 − Steuersatz)", f"{mrd(x.ebit)} × (1 − {pct(c['tax_rate'])})",
              mrd(c["after_tax_ebit"])],
             ["Netto-Reinvestition", "CapEx − Abschreibungen + ΔWorking Capital",
@@ -256,11 +260,13 @@ with st.container(border=True):
 
 with st.container(border=True):
     normalized = c["normalized_years"] > 0
-    past = (x.past_years or [])[:NORMALIZATION_YEARS]
+    cyclical = fcff and c.get("cycle_margin") is not None             # Modell 2.5: Mediane über den Zyklus
+    past = (x.past_years or [])[:c["normalized_years"] or NORMALIZATION_YEARS]   # zyklisch: 10 Jahre
     section(4, "Wachstum: Wie schnell wächst das Unternehmen?",
             ("Das Modell schätzt das Wachstum aus den Fundamentaldaten: Wer viel und rentabel reinvestiert, wächst. "
              f"Damit ein einzelnes Ausnahmejahr nicht alles bestimmt, werden Reinvestitionsquote und Rendite über "
-             f"{len(past)} Jahre gemittelt (normalisiertes Basisjahr nach Damodaran).") if normalized else
+             f"{len(past)} Jahre gemittelt (normalisiertes Basisjahr nach Damodaran)"
+             + (", bei zyklischen Unternehmen als Median über den ganzen Zyklus." if cyclical else ".")) if normalized else
             ("Das Modell schätzt das Wachstum zuerst aus den Fundamentaldaten: Wer viel und rentabel reinvestiert, "
              "wächst. Ist dieser Wert nicht positiv, nimmt es das Wachstum des letzten Jahres."),
             "Das Wachstum bestimmt, wie sich der Cashflow in den nächsten 10 Jahren entwickelt. Langfristig darf es "
@@ -272,11 +278,12 @@ with st.container(border=True):
     return_name = "Kapitalrendite" if fcff else "Eigenkapitalrendite"
     if normalized:                                   # die Jahre, aus denen der Durchschnitt gebildet wird
         sums = [sum(y.earnings for y in past), sum(y.reinvestment for y in past), sum(y.capital for y in past)]
+        total = (["Median (zyklisch)", "", "", "", pct(c["roc"], 1), pct(c["reinvestment_rate"], 1)] if cyclical else
+                 ["Summe", mrd(sums[0]), mrd(sums[1]), mrd(sums[2]), pct(sums[0] / sums[2], 1),
+                  pct(sums[1] / sums[0], 1)])
         table([[y.label, mrd(y.earnings), mrd(y.reinvestment), mrd(y.capital),
                 pct(y.earnings / y.capital, 1) if y.capital > 0 else "–",
-                pct(y.reinvestment / y.earnings, 1) if y.earnings > 0 else "–"] for y in past]
-              + [["Summe", mrd(sums[0]), mrd(sums[1]), mrd(sums[2]), pct(sums[0] / sums[2], 1),
-                  pct(sums[1] / sums[0], 1)]],
+                pct(y.reinvestment / y.earnings, 1) if y.earnings > 0 else "–"] for y in past] + [total],
               ("Jahr (4 Quartale)", earnings_name, "Reinvestition", capital_name, return_name, "Reinvestitionsquote"))
     if fcff:
         # Modell 2.2: stabile Rendite am WACC der stabilen Phase begrenzt (Berechnung in Abschnitt 6)
@@ -293,12 +300,17 @@ with st.container(border=True):
              pct(c["reinvestment_rate_base"], 1)],
         ]
         if normalized:
-            rows += [
+            rows += ([
+                ["Kapitalrendite (ROC) normalisiert", "zyklisch: Median der Jahresrenditen (Tabelle oben)",
+                 f"Median über {len(past)} Jahre", pct(c["roc"], 1)],
+                ["Reinvestitionsquote normalisiert", "zyklisch: Median der Jahresquoten, nur Gewinnjahre",
+                 f"Median über {len(past)} Jahre", pct(c["reinvestment_rate"], 1)],
+            ] if cyclical else [
                 ["Kapitalrendite (ROC) normalisiert", "Summe Gewinn ÷ Summe Kapital",
                  f"{mrd(sums[0])} ÷ {mrd(sums[2])}", pct(c["roc"], 1)],
                 ["Reinvestitionsquote normalisiert", "Summe Reinvestition ÷ Summe Gewinn",
                  f"{mrd(sums[1])} ÷ {mrd(sums[0])}", pct(c["reinvestment_rate"], 1)],
-            ]
+            ])
         rows += [
             ["Fundamentales Wachstum", "ROC × Reinvestitionsquote",
              f"{pct(c['roc'], 1)} × {pct(c['reinvestment_rate'], 1)}",
@@ -310,8 +322,9 @@ with st.container(border=True):
             ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
              f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
             ["Kapitalrendite stabil",
-             f"höchstens {cap_name} + {de(EXCESS_RETURN_CAP * 100)} %-Punkte",
-             f"min({pct(c['roc'], 1)}; {pct(cap_rate)} + {de(EXCESS_RETURN_CAP * 100)} %)", pct(c["roc_stable"], 1)],
+             f"höchstens {cap_name} + {de(EXCESS_RETURN_CAP * 100)} %-Punkte, mindestens WACC stabil (Damodaran)",
+             f"max(min({pct(c['roc'], 1)}; {pct(cap_rate)} + {de(EXCESS_RETURN_CAP * 100)} %); "
+             f"{pct(c['wacc_stable'])})", pct(c["roc_stable"], 1)],
             ["Reinvestitionsquote stabil", "Dauerwachstum ÷ Kapitalrendite stabil",
              f"{pct(c['g_stable'])} ÷ {pct(c['roc_stable'], 1)}", pct(c["reinvestment_rate_stable"], 1)],
         ]
@@ -340,9 +353,10 @@ with st.container(border=True):
              f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])],
             ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
              f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
-            ["Eigenkapitalrendite stabil", f"höchstens EK-Kosten stabil + {de(EXCESS_RETURN_CAP * 100)} %-Punkte",
-             f"min({pct(c['roe'], 1)}; {pct(c['cost_of_equity_stable'])} + {de(EXCESS_RETURN_CAP * 100)} %)",
-             pct(c["roe_stable"], 1)],
+            ["Eigenkapitalrendite stabil", f"höchstens EK-Kosten stabil + {de(EXCESS_RETURN_CAP * 100)} %-Punkte, "
+             "mindestens EK-Kosten stabil (Damodaran)",
+             f"max(min({pct(c['roe'], 1)}; {pct(c['cost_of_equity_stable'])} + {de(EXCESS_RETURN_CAP * 100)} %); "
+             f"{pct(c['cost_of_equity_stable'])})", pct(c["roe_stable"], 1)],
             ["Reinvestitionsquote stabil", "Dauerwachstum ÷ Eigenkapitalrendite stabil",
              f"{pct(c['g_stable'])} ÷ {pct(c['roe_stable'], 1)}", pct(c["equity_reinvestment_rate_stable"], 1)],
         ]
@@ -354,9 +368,12 @@ with st.container(border=True):
 
 with st.container(border=True):
     base_name = "Umsatz" if fcff else "Jahresüberschuss"
+    cyclical = fcff and c.get("cycle_margin") is not None             # Modell 2.5: Marge läuft auf den Zyklus-Median
+    margin_text = (f"{pct(c['ebit_margin'], 1)} → {pct(c['cycle_margin'], 1)} in {CYCLE_TRANSITION_YEARS} Jahren"
+                   if cyclical else pct(c.get("ebit_margin") or 0, 1))
     section(5, "Die nächsten 10 Jahre: Projektion und Abzinsung",
             f"Für jedes Jahr wird der {base_name} mit dem Wachstum fortgeschrieben und daraus der Free Cashflow "
-            f"berechnet" + (f" (Umsatz × EBIT-Marge {pct(c['ebit_margin'], 1)} × (1 − Steuersatz), plus "
+            f"berechnet" + (f" (Umsatz × EBIT-Marge {margin_text} × (1 − Steuersatz), plus "
                             "Netto-Investition Forschung, × (1 − Reinvestitionsquote)). Der Steuersatz läuft dabei "
                             f"vom tatsächlichen ({pct(c['tax_rate'], 1)}) zum gesetzlichen Satz "
                             f"({pct(c['tax_rate_stable'], 1)})" if fcff else
@@ -372,6 +389,11 @@ with st.container(border=True):
     table(rows, ("Jahr", "Wachstum", base_name, *(["Steuersatz"] if fcff else []), "Reinv.-Quote", "Free Cashflow",
                  f"Abzinsfaktor (1 + {discount_name})ⁿ", "Wert heute"))
     p1 = v.projection[0]
+    if cyclical:
+        st.caption(esc(f"Normalisierte Marge: {src.get('cycle')}. Die heutige Marge spiegelt einen Boom, eine Krise "
+                       f"oder einen vorübergehenden Verlust, deshalb läuft sie in {CYCLE_TRANSITION_YEARS} Jahren auf "
+                       "den Median über einen ganzen Zyklus; danach und im Terminal Value gilt der Median "
+                       "(Damodaran, Modell 2.5)."))
     remember(f"Wert heute = Free Cashflow ÷ Abzinsfaktor. Beispiel {start_year + 1}: {mrd(p1.cash_flow)} ÷ "
              f"{de(p1.discount_factor, 3)} = {mrd(p1.present_value)}.")
 

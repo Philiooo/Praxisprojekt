@@ -1,6 +1,6 @@
 """Tests der Weiterentwicklung nach Damodaran (Modell 2.x): normalisiertes Basisjahr, kapitalisierte Forschung
 und Entwicklung (Nutzungsdauer je Branche), gesetzlicher Steuersatz, stabile Phase, Bottom-up-Beta,
-marktbereinigter Rückblick."""
+marktbereinigter Rückblick, Kapitalrendite bei negativem Kapital (2.4), zyklische Unternehmen (2.5)."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -9,6 +9,7 @@ import pytest
 
 from app.domain.beta import beta_from_returns, peer_median, relever, unlever
 from app.domain.check_valuation import APPLE, ICR_2024, JPM
+from app.domain.cycle import Sensitivity, assess_cycle, margin_path, revenue_sensitivity, temporary_loss
 from app.domain.rd_life import DAMODARAN_RD_GROUPS, DAMODARAN_RD_LIFE, FMP_TO_DAMODARAN, RD_LIFE_MAX, rd_life
 from app.domain.valuation import (PastYear, ValuationError, free_cash_flow_to_firm, marginal_tax_rate, normalized_base,
                                   research_asset, value_fcfe, value_fcff)
@@ -222,3 +223,109 @@ def test_negative_capital_roc_from_margin_times_industry_sales_to_capital():
     assert v.computed["roc_base"] == pytest.approx(margin * 1.5)
     assert v.computed["sales_to_capital"] == 1.5
     assert value_fcff(APPLE, ICR_2024).computed["sales_to_capital"] is None     # positives Kapital: unverändert
+
+
+# --------------------------------------------------------------------------- Modell 2.5: zyklische Unternehmen
+
+MARKET = [0.03, 0.04, 0.11, 0.12, -0.02, 0.04, 0.09, 0.06, 0.02, 0.02]         # Konjunktur, neuestes Jahr zuerst
+
+
+def test_revenue_beta_measures_how_strongly_revenue_follows_the_economy():
+    """Umsatz bewegt sich dreimal so stark wie die Konjunktur -> Beta 3, Korrelation 1. Gleichmäßiges Wachstum
+    unabhängig von der Konjunktur (Wachstumsunternehmen) -> Beta nahe 0."""
+    cyclical = revenue_sensitivity([3 * g - 0.05 for g in MARKET], MARKET)
+    assert cyclical.beta == pytest.approx(3.0)
+    assert cyclical.correlation == pytest.approx(1.0)
+    growth = revenue_sensitivity([0.20, 0.22, 0.19, 0.21, 0.20, 0.22, 0.20, 0.21, 0.19, 0.20], MARKET)
+    assert abs(growth.beta) < 0.5
+    assert revenue_sensitivity([0.1] * 6, MARKET) is None                             # weniger als 7 Jahre
+
+
+def test_cyclical_needs_high_revenue_beta_and_correlation_and_the_median_ignores_a_write_off_year():
+    """Zyklisch: Umsatz-Beta >= 2,5 und Korrelation >= 0,5. Die Zielmarge ist der Median; ein Jahr mit hoher
+    Abschreibung (−200 %) verschiebt ihn kaum."""
+    margins = [0.40, 0.45, 0.30, 0.05, 0.02, 0.25, 0.20, -2.00, 0.15, 0.35]
+    cycle = assess_cycle(margins, Sensitivity(4.0, 0.8, 10))
+    assert cycle.cyclical
+    assert cycle.median_margin == pytest.approx(0.225)
+    assert not assess_cycle(margins, Sensitivity(1.2, 0.8, 10)).cyclical           # Umsatz folgt kaum stärker
+    assert not assess_cycle(margins, Sensitivity(4.0, 0.3, 10)).cyclical           # schwankt, aber nicht mit
+    assert not assess_cycle(margins, None).cyclical                                 # Umsatz-Beta nicht bestimmbar
+
+
+def test_cycle_needs_seven_years_and_a_positive_median():
+    high = Sensitivity(4.0, 0.8, 10)
+    assert assess_cycle([0.40, 0.05, 0.30, 0.02, 0.35, 0.10], high) is None                  # nur 6 Jahre
+    assert not assess_cycle([-0.10, 0.05, -0.30, 0.02, -0.05, 0.10, -0.20], high).cyclical   # im Mittel Verlust
+
+
+def test_margin_moves_to_the_cycle_margin_in_three_years():
+    assert margin_path(0.40, None, 5) == 0.40                                          # nicht zyklisch: unverändert
+    assert margin_path(0.40, 0.25, 1) == pytest.approx(0.35)
+    assert margin_path(0.40, 0.25, 3) == pytest.approx(0.25)
+    assert margin_path(0.40, 0.25, 10) == pytest.approx(0.25)
+
+
+def test_boom_margin_above_the_cycle_lowers_the_value():
+    """Modell 2.5: Liegt die heutige Marge über dem Zyklus-Median, sinkt der faire Wert; gleiche Marge -> gleicher Wert."""
+    margin = APPLE.ebit / APPLE.revenue
+    base = value_fcff(APPLE, ICR_2024)
+    assert value_fcff(replace(APPLE, cycle_margin=margin), ICR_2024).intrinsic_value == pytest.approx(base.intrinsic_value)
+    lower = value_fcff(replace(APPLE, cycle_margin=margin * 0.7), ICR_2024)
+    assert lower.intrinsic_value < base.intrinsic_value
+    assert lower.computed["ebit_margin_stable"] == pytest.approx(margin * 0.7)
+
+
+def test_cyclical_companies_normalize_over_ten_years():
+    """Modell 2.5: Zyklische Unternehmen nehmen für Reinvestition und Rendite den Median über 10 Jahre (ganzer Zyklus),
+    alle anderen weiter die Summen über 5. Ein Krisenjahr verzerrt den Median nicht."""
+    past = years(*[(100.0, 30.0, 500.0)] * 4 + [(-150.0, 90.0, 500.0)] + [(100.0, 30.0, 500.0)] * 5)
+    margin = APPLE.ebit / APPLE.revenue
+    five = value_fcff(replace(APPLE, past_years=past), ICR_2024)
+    ten = value_fcff(replace(APPLE, past_years=past, cycle_margin=margin), ICR_2024)
+    assert five.computed["normalized_years"] == 5 and ten.computed["normalized_years"] == 10
+    assert five.computed["reinvestment_rate"] == pytest.approx(210 / 250)
+    assert ten.computed["reinvestment_rate"] == pytest.approx(0.3)          # Median der Gewinnjahre: 30 ÷ 100
+    assert ten.computed["roc"] == pytest.approx(0.2)                        # Median: 100 ÷ 500
+
+
+def test_stable_return_is_at_least_the_cost_of_capital():
+    """Modell 2.5 (Damodaran): Auf Dauer verdient ein Unternehmen mindestens seine Kapitalkosten. Liegt die eigene
+    Rendite darunter, wird sie in der stabilen Phase angehoben; ohne den Schalter rechnet das Modell wie im WI."""
+    weak = replace(APPLE, equity_prev=APPLE.equity_prev * 50)          # riesiges Kapital -> sehr niedrige Rendite
+    without = value_fcff(weak, ICR_2024)
+    assert without.computed["roc_stable"] < without.computed["wacc_stable"]
+    floored = value_fcff(replace(weak, return_floor=True), ICR_2024)
+    assert floored.computed["roc_stable"] == pytest.approx(floored.computed["wacc_stable"])
+    assert floored.intrinsic_value > without.intrinsic_value
+    assert value_fcff(replace(APPLE, return_floor=True), ICR_2024).intrinsic_value == pytest.approx(
+        value_fcff(APPLE, ICR_2024).intrinsic_value)                     # hohe Rendite: unverändert
+
+
+def test_negative_equity_value_is_not_valued():
+    """Modell 2.5: Schulden größer als Unternehmenswert + Kasse -> kein negativer Kurs, sondern Abbruch."""
+    with pytest.raises(ValuationError, match="Schulden übersteigen"):
+        value_fcff(replace(APPLE, debt=APPLE.debt * 1000), ICR_2024)
+
+
+def test_temporary_loss_is_normalized_even_without_a_cycle():
+    """Modell 2.5: Heute Verlust, im Median aber Gewinn (Intel 2024) -> vorübergehender Verlust, Marge normalisieren."""
+    cycle = assess_cycle([-0.01, 0.05, 0.17, 0.26, 0.30, 0.31, 0.25, 0.28], Sensitivity(-0.6, -0.2, 8))
+    assert not cycle.cyclical
+    assert temporary_loss(cycle, -0.01)
+    assert not temporary_loss(cycle, 0.05)                         # heute Gewinn: keine Normalisierung
+
+
+def test_loss_year_with_normalized_margin_is_valued_without_tax():
+    """Modell 2.5: Verlustjahr (vor Steuern und operativ) mit positivem Median -> keine Steuer im Basisjahr, die Marge
+    läuft auf den Median, Rendite und Reinvestition kommen aus den Vorjahren. Ohne Normalisierung: Abbruch wie bisher."""
+    loss = replace(APPLE, ebit=-0.02 * APPLE.revenue, income_before_tax=-0.03 * APPLE.revenue, income_tax_expense=0.0,
+                   past_years=years(*[(100.0, 30.0, 500.0)] * 8))
+    with pytest.raises(ValuationError, match="Ergebnis vor Steuern"):
+        value_fcff(loss, ICR_2024)
+    v = value_fcff(replace(loss, cycle_margin=0.25), ICR_2024)
+    assert v.computed["tax_rate"] == 0
+    assert v.computed["ebit_margin_stable"] == pytest.approx(0.25)
+    assert v.intrinsic_value > 0
+    with pytest.raises(ValuationError, match="keine normalisierbaren Vorjahre"):
+        value_fcff(replace(loss, cycle_margin=0.25, past_years=None), ICR_2024)

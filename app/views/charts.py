@@ -6,7 +6,7 @@ import statistics
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from app.domain.explain import cash_tip, payout_tip, return_tip, revenue_tip, solidity_tip, year_change
+from app.domain.explain import bar_label, cash_tip, payout_tip, return_tip, revenue_tip, solidity_tip, year_change
 from app.domain.valuation import SIGNAL_THRESHOLD, Valuation
 
 # Farblogik: jede Größe hat überall dieselbe Farbe (passend zum Farbschema in .streamlit/config.toml)
@@ -360,7 +360,8 @@ def peer_position(peers: list[dict], tickers: list[str], rows: list[tuple[str, s
 
 def growth_bars(years: list[dict], cash_name: str, financial: bool = False) -> go.Figure:
     """Grafik 2: Umsatz und Cashflow je Geschäftsjahr – zwei Reihen übereinander, jede mit eigener Skala.
-    Über jeder Säule der Betrag in Mrd. $ und gelb die Veränderung zum Vorjahr (year_change). Negative Säulen
+    Über jeder Säule der Betrag in Mrd. $, abgeschnitten statt gerundet, unter 1 Mrd. in Mio. (bar_label), und gelb
+    die Veränderung zum Vorjahr (year_change). Negative Säulen
     (Verlustjahre) sind rot. Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt keine Veränderung.
     Der Tooltip erklärt, warum sich der Wert verändert hat (domain/explain.py)."""
     labels = [y["label"] for y in years]
@@ -370,7 +371,7 @@ def growth_bars(years: list[dict], cash_name: str, financial: bool = False) -> g
         values = [None if y[key] is None else y[key] / 1e9 for y in years]
         changes = [""] + ["" if y["label"].startswith("TTM") else year_change(p[key], y[key])
                           for p, y in zip(years, years[1:])]
-        texts = [("" if v is None else de(v)) + (f"<br><span style='color:{COLORS['highlight']}'>{c}</span>" if c else "")
+        texts = [("" if v is None else bar_label(v)) + (f"<br><span style='color:{COLORS['highlight']}'>{c}</span>" if c else "")
                  for v, c in zip(values, changes)]
         hover = [revenue_tip(p, y) if row == 1 else cash_tip(p, y, financial, cash_name.split(" (")[0])
                  for p, y in zip(previous(years), years)]

@@ -10,11 +10,19 @@ Weiterentwicklung gegenüber dem WI-Projekt (Modell 2.0, nach Damodaran):
 - Der Steuersatz läuft vom effektiven auf den gesetzlichen Satz (marginal_tax_rate).
 - Die stabile Kapitalrendite wird am WACC der stabilen Phase begrenzt, nicht am heutigen WACC (Modell 2.2, WI 9.5.6).
 - Das Beta ist ein Bottom-up-Beta der Branche (Modell 2.3, domain/beta.py); hier geht es als fertige Eingabe ein.
+- Ist das investierte Kapital <= 0, gilt die Kapitalrendite aus Umsatz ÷ Kapital der Branche (Modell 2.4).
+- Zyklische Unternehmen: Die Marge läuft in 3 Jahren auf den Median über 10 Jahre; Reinvestitionsquote und Rendite
+  sind ebenfalls Mediane über 10 Jahre statt Summen über 5 (Modell 2.5, domain/cycle.py, cycle_base).
+- Die stabile Rendite ist mindestens so hoch wie die Kapitalkosten der stabilen Phase (Modell 2.5, Damodaran);
+  ein Eigenkapitalwert <= 0 bricht die Bewertung ab (NEGATIVE_EQUITY).
 Fehlen diese Angaben in den Eingaben, rechnen value_fcff und value_fcfe exakt wie im WI-Projekt – so bleibt der
 Abgleich mit den WI-Tabellen (check_valuation.py) gültig.
 """
 
 from dataclasses import dataclass
+from statistics import median
+
+from app.domain.cycle import CYCLE_YEARS, margin_path
 
 FORECAST_YEARS = 10           # Prognosezeitraum, Kap. 5.1.3
 EXCESS_RETURN_CAP = 0.05      # stabile Rendite höchstens Kapitalkosten (der stabilen Phase) + 5 Prozentpunkte (3.17, 3.22)
@@ -27,7 +35,10 @@ NORMALIZATION_YEARS = 5       # Basisjahr normalisieren: Durchschnitt über so v
 MIN_NORMALIZATION_YEARS = 3   # mit weniger Jahren wird nicht normalisiert (einzelnes Basisjahr wie im WI-Projekt)
 RD_LIFE_YEARS = 5             # Nutzungsdauer der F&E, wenn die Branche unbekannt ist (je Branche: rd_life.py)
 US_TAX_RATES = ((2018, 0.21), (1993, 0.35))   # gesetzlicher US-Körperschaftsteuersatz (Bund): (gültig ab Jahr, Satz)
-MODEL_VERSION = "2.4.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MODEL_VERSION = "2.5.4"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+# Modell 2.5: Ist der Eigenkapitalwert <= 0, bricht die Bewertung ab. Aktionäre haften nur mit ihrer Einlage; Damodaran
+# bewertet solche Aktien als Option auf den Unternehmenswert – das setzt dieses Modell nicht um.
+NEGATIVE_EQUITY = "Schulden übersteigen den Unternehmenswert: fairer Wert <= 0"
 
 
 class ValuationError(ValueError):
@@ -185,7 +196,7 @@ def terminal_value_without_growth(v: "Valuation") -> float:
     Ohne Wachstum ist keine Reinvestition nötig: ausgeschüttet wird der volle Gewinn
     (FCFF: EBIT nach Steuern, FCFE: Jahresüberschuss)."""
     last, c = v.projection[-1], v.computed
-    earnings = (last.base * (c["ebit_margin"] * (1 - c["tax_rate_stable"]) + c["rd_margin"]) if v.path == "FCFF"
+    earnings = (last.base * (c.get("ebit_margin_stable", c["ebit_margin"]) * (1 - c["tax_rate_stable"]) + c["rd_margin"]) if v.path == "FCFF"
                 else last.base)
     return earnings / v.terminal["discount_rate"] / last.discount_factor
 
@@ -204,12 +215,27 @@ class PastYear:
     capital: float
 
 
-def normalized_base(years: list[PastYear] | None) -> tuple[float, float] | None:
+def cycle_base(years: list[PastYear] | None) -> tuple[float, float] | None:
+    """Modell 2.5, zyklische Unternehmen: Reinvestitionsquote und Rendite eines normalen Jahres über den ganzen Zyklus,
+    als Median der Jahreswerte über bis zu CYCLE_YEARS Jahre – wie die Marge (domain/cycle.py). Der Median statt der
+    Summen, weil Krisen- und Abschreibungsjahre die Summe der Gewinne fast auf null drücken können: Bei United Airlines
+    ergäben die Summen 2019–2024 eine Rendite von 1 % und eine Reinvestitionsquote von 629 %. Die Reinvestitionsquote
+    zählt nur in Jahren mit Gewinn (bei Verlust ist sie nicht definiert). None bei weniger als 3 brauchbaren Jahren
+    oder nicht positiver Rendite – dann gilt das einzelne Basisjahr."""
+    years = (years or [])[:CYCLE_YEARS]
+    returns = [y.earnings / y.capital for y in years if y.capital > 0]
+    rates = [y.reinvestment / y.earnings for y in years if y.earnings > 0]
+    if min(len(returns), len(rates)) < MIN_NORMALIZATION_YEARS or median(returns) <= 0:
+        return None
+    return median(rates), median(returns)
+
+
+def normalized_base(years: list[PastYear] | None, count: int = NORMALIZATION_YEARS) -> tuple[float, float] | None:
     """Normalisierte Reinvestitionsquote und Rendite: Summen über die letzten NORMALIZATION_YEARS Jahre
     (Summe Reinvestition ÷ Summe Gewinn, Summe Gewinn ÷ Summe Kapital). Die Summen gewichten große Jahre stärker
     und vertragen einzelne Verlustjahre. Rückgabe None, wenn zu wenige Jahre vorliegen oder die Summen nicht
     positiv sind – dann gilt das einzelne Basisjahr."""
-    years = (years or [])[:NORMALIZATION_YEARS]
+    years = (years or [])[:count]
     earnings, capital = sum(y.earnings for y in years), sum(y.capital for y in years)
     if len(years) < MIN_NORMALIZATION_YEARS or earnings <= 0 or capital <= 0:
         return None
@@ -291,6 +317,8 @@ class FcffInputs:
     rd_life: int = RD_LIFE_YEARS                # Nutzungsdauer der F&E in Jahren (nur zur Anzeige, je Branche)
     roc_cap_on_stable_wacc: bool = False        # Modell 2.2: stabile Rendite am WACC der stabilen Phase begrenzen
     sales_to_capital: float | None = None       # Modell 2.4: Umsatz ÷ Kapital der Branche, nur bei Kapital <= 0
+    cycle_margin: float | None = None           # Modell 2.5: Zielmarge zyklischer Unternehmen (Median über 10 Jahre)
+    return_floor: bool = False                  # Modell 2.5: stabile Rendite mindestens die Kapitalkosten (Damodaran)
     past_years: list[PastYear] | None = None    # Basisjahr und Vorjahre für die Normalisierung, neuestes zuerst
 
 
@@ -300,7 +328,11 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     notes = []
 
     # --- Plausibilitätsprüfungen: lieber abbrechen als eine sinnlose Zahl liefern (Kap. 6.2.3)
-    if x.income_before_tax <= 0:
+    # Modell 2.5: Mit normalisierter Marge (zyklisch oder vorübergehender Verlust) ist ein Verlustjahr kein Abbruchgrund.
+    # Wie bei Damodaran zahlt das Unternehmen im Verlustjahr keine Steuern; der Satz steigt in der Projektion auf den
+    # gesetzlichen (Annäherung an den Verlustvortrag).
+    normalized_margin = x.cycle_margin is not None
+    if x.income_before_tax <= 0 and not normalized_margin:
         raise ValuationError("Ergebnis vor Steuern <= 0: Steuersatz nicht bestimmbar")
     if x.diluted_shares <= 0 or x.share_price <= 0:
         raise ValuationError("Aktienanzahl oder Kurs fehlt")
@@ -308,13 +340,14 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     # --- 1. Kennzahlen des Basisjahres (Tab. 7.2)
     rd_net = x.rd_expense - x.rd_amortization            # Netto-Investition in Forschung (0 ohne F&E-Angaben)
     base = free_cash_flow_to_firm(x.ebit, x.income_tax_expense, x.income_before_tax, x.capex,
-                                  x.depreciation_amortization, x.delta_working_capital, rd_net)
+                                  x.depreciation_amortization, x.delta_working_capital, rd_net,
+                                  loss_without_tax=normalized_margin)
     tax_rate, after_tax_ebit = base["tax_rate"], base["after_tax_ebit"]           # (3.3)
     if base["tax_note"]:
         notes.append(base["tax_note"])
     after_tax_ebit_adjusted = base["after_tax_ebit_adjusted"]                      # inkl. kapitalisierter F&E
     invested_capital = x.equity_prev + x.debt_prev - x.cash_prev + x.rd_asset_prev # (3.5) + Forschungsvermögen
-    if after_tax_ebit_adjusted <= 0:
+    if after_tax_ebit_adjusted <= 0 and not normalized_margin:
         raise ValuationError("EBIT nach Steuern <= 0: FCFF-Modell nicht anwendbar")
     # Modell 2.4: Ist das Kapital in der Bilanz <= 0 (z. B. durch Aktienrückkäufe), sagt Gewinn ÷ Kapital nichts aus.
     # Dann Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (Damodaran: Sales to Capital).
@@ -330,20 +363,26 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     else:
         roc_base = after_tax_ebit_adjusted / invested_capital                       # (3.1)
     reinvestment = base["reinvestment"]                                             # Tab. 5.2
-    reinvestment_rate_base = base["reinvestment_adjusted"] / after_tax_ebit_adjusted  # (3.4)
+    reinvestment_rate_base = (base["reinvestment_adjusted"] / after_tax_ebit_adjusted   # (3.4)
+                              if after_tax_ebit_adjusted > 0 else None)                 # Verlustjahr: nicht definiert
     fcff = base["fcff"]                                                             # (3.6)
 
     # --- 2. Wachstum (Kap. 3.2). Mit Vorjahren: normalisiert (Damodaran). Ohne: Basisjahr, sonst historisch (WI).
     g_historical = x.revenue / x.revenue_prev - 1 if x.revenue_prev else None
-    normalized = normalized_base(x.past_years)
+    # Zyklische Unternehmen (Modell 2.5): ein normales Jahr über den ganzen Zyklus (Median über 10 Jahre), sonst
+    # Summen über 5 Jahre. Fünf Jahre können genau eine Krise enthalten (Airlines 2020/21) und kein ganzer Zyklus sein.
+    span = CYCLE_YEARS if x.cycle_margin is not None else NORMALIZATION_YEARS
+    normalized = cycle_base(x.past_years) if x.cycle_margin is not None else normalized_base(x.past_years)
     if capital_from_industry:                         # Kapital der Vorjahre ebenfalls unbrauchbar: nur die Quote
-        years = (x.past_years or [])[:NORMALIZATION_YEARS]
+        years = (x.past_years or [])[:span]
         earnings = sum(y.earnings for y in years)
         normalized = ((sum(y.reinvestment for y in years) / earnings, roc_base)
-                      if len(years) >= MIN_NORMALIZATION_YEARS and earnings > 0 else None)
+                      if len(years) >= MIN_NORMALIZATION_YEARS and earnings > 0 and roc_base > 0 else None)
+    if not normalized and after_tax_ebit_adjusted <= 0:   # Verlustjahr ohne brauchbare Vorjahre: nicht bewertbar
+        raise ValuationError("EBIT nach Steuern <= 0 und keine normalisierbaren Vorjahre: FCFF-Modell nicht anwendbar")
     if normalized:
         reinvestment_rate, roc = normalized
-        years_used = min(len(x.past_years), NORMALIZATION_YEARS)
+        years_used = min(len(x.past_years), span)
         g_fundamental = reinvestment_rate * roc                                     # (3.2)
         g_start, g_source = g_fundamental, f"fundamental, normalisiert über {years_used} Jahre"
     else:
@@ -379,6 +418,10 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     # (WI 9.5.6, wie im FCFE-Pfad). Ohne den Schalter wie im WI-Projekt am heutigen WACC (3.17).
     roc_cap_base = wacc_stable if x.roc_cap_on_stable_wacc else wacc
     roc_stable = min(roc, roc_cap_base + EXCESS_RETURN_CAP)                         # (3.17)
+    if x.return_floor and roc_stable < wacc_stable:   # Modell 2.5 (Damodaran): auf Dauer mindestens die Kapitalkosten
+        notes.append(f"Stabile Kapitalrendite von {roc_stable:.1%} auf die Kapitalkosten der stabilen Phase "
+                     f"({wacc_stable:.1%}) angehoben")
+        roc_stable = wacc_stable
     reinvestment_rate_stable = g_stable / roc_stable                                # (3.19)
     if wacc_stable <= g_stable:
         raise ValuationError("WACC der stabilen Phase <= stabiles Wachstum: Terminal Value nicht definiert")
@@ -389,6 +432,7 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
 
     # --- 5. Projektion über 10 Jahre (Tab. 5.3)
     margin = x.ebit / x.revenue
+    margin_stable = x.cycle_margin if x.cycle_margin is not None else margin   # Modell 2.5: Zyklus
     rd_margin = rd_net / x.revenue                       # Netto-Forschungsinvestition je Dollar Umsatz
     revenue = x.revenue
     projection = []
@@ -397,12 +441,13 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         rr = interpolate(reinvestment_rate, reinvestment_rate_stable, year)
         tax_year = interpolate(tax_rate, tax_rate_stable, year)                    # effektiv -> gesetzlich
         revenue = revenue * (1 + growth)
-        fcff_year = revenue * (margin * (1 - tax_year) + rd_margin) * (1 - rr)
+        margin_year = margin_path(margin, x.cycle_margin, year)                    # zyklisch: Weg zur Zielmarge
+        fcff_year = revenue * (margin_year * (1 - tax_year) + rd_margin) * (1 - rr)
         factor = (1 + wacc) ** year
         projection.append(ProjectionYear(year, growth, rr, revenue, fcff_year, factor, fcff_year / factor, tax_year))
 
     # --- 6. Terminal Value (Tab. 5.4)
-    after_tax_ebit_11 = projection[-1].base * (margin * (1 - tax_rate_stable) + rd_margin) * (1 + g_stable)
+    after_tax_ebit_11 = projection[-1].base * (margin_stable * (1 - tax_rate_stable) + rd_margin) * (1 + g_stable)
     fcff_11 = after_tax_ebit_11 * (1 - reinvestment_rate_stable)
     terminal_value = fcff_11 / (wacc_stable - g_stable)                             # (3.24)
     pv_terminal = terminal_value / (1 + wacc) ** FORECAST_YEARS
@@ -412,6 +457,8 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     enterprise_value = pv_cash_flows + pv_terminal                                  # (3.25)
     non_operating_assets = x.cash + x.short_term_investments + x.long_term_investments
     equity_value = enterprise_value + non_operating_assets - x.debt                 # (3.26)
+    if equity_value <= 0:                             # Modell 2.5: eine Aktie ist nie weniger als 0 wert
+        raise ValuationError(NEGATIVE_EQUITY)
     value_per_share = equity_value / x.diluted_shares                               # (3.27)
 
     computed = {
@@ -423,7 +470,8 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         "cost_of_debt": cost_of_debt, "equity_weight": equity_weight, "debt_weight": debt_weight, "wacc": wacc,
         "g_stable": g_stable, "roc_stable": roc_stable, "reinvestment_rate_stable": reinvestment_rate_stable,
         "cost_of_equity_stable": cost_of_equity_stable, "debt_ratio_stable": x.debt_ratio_stable,
-        "wacc_stable": wacc_stable, "ebit_margin": margin,
+        "wacc_stable": wacc_stable, "ebit_margin": margin, "ebit_margin_stable": margin_stable,
+        "cycle_margin": x.cycle_margin,
         # Weiterentwicklung: roc / reinvestment_rate oben sind die VERWENDETEN Werte (normalisiert, falls möglich)
         "roc_base": roc_base, "reinvestment_rate_base": reinvestment_rate_base, "normalized_years": years_used,
         "rd_net": rd_net, "rd_margin": rd_margin, "after_tax_ebit_adjusted": after_tax_ebit_adjusted,
@@ -459,6 +507,7 @@ class FcfeInputs:
     risk_free_rate: float
     equity_risk_premium: float
     past_years: list[PastYear] | None = None    # Modell 2.0: Basisjahr und Vorjahre für die Normalisierung
+    return_floor: bool = False                  # Modell 2.5: stabile Rendite mindestens die Eigenkapitalkosten
 
 
 def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float | None = None) -> Valuation:
@@ -505,6 +554,10 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
         g_stable = g_stable_override
     cost_of_equity_stable = x.risk_free_rate + BETA_STABLE * x.equity_risk_premium + wacc_shift
     roe_stable = min(roe, cost_of_equity_stable + EXCESS_RETURN_CAP)                # (3.22)
+    if x.return_floor and roe_stable < cost_of_equity_stable:   # Modell 2.5 (Damodaran): mindestens die EK-Kosten
+        notes.append(f"Stabile Eigenkapitalrendite von {roe_stable:.1%} auf die Eigenkapitalkosten der stabilen Phase "
+                     f"({cost_of_equity_stable:.1%}) angehoben")
+        roe_stable = cost_of_equity_stable
     equity_reinvestment_rate_stable = g_stable / roe_stable                         # (3.23)
     if cost_of_equity_stable <= g_stable:
         raise ValuationError("Eigenkapitalkosten der stabilen Phase <= stabiles Wachstum")
@@ -526,6 +579,8 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
     pv_terminal = terminal_value / (1 + cost_of_equity) ** FORECAST_YEARS
     pv_cash_flows = sum(p.present_value for p in projection)
     equity_value = pv_cash_flows + pv_terminal          # FCFE führt direkt zum Eigenkapitalwert
+    if equity_value <= 0:                             # Modell 2.5: eine Aktie ist nie weniger als 0 wert
+        raise ValuationError(NEGATIVE_EQUITY)
     value_per_share = equity_value / x.diluted_shares
 
     computed = {

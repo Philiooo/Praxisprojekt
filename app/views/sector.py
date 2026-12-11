@@ -93,9 +93,9 @@ with st.container(border=True):
     if isinstance(clicked, list):
         clicked = clicked[0] if clicked else None
     if clicked and clicked != focus:
-        if st.button(f"Bewertung von {clicked} zum {day:%d.%m.%Y} öffnen →"):
+        if st.button(f"Rechenweg von {clicked} zum {day:%d.%m.%Y} öffnen →"):
             st.session_state.request = dict(ticker=clicked, day=day, beta=None, ratio=None, save=False, saved=True)
-            st.switch_page("views/valuation.py")
+            st.switch_page("views/calculation.py")
 
 # --------------------------------------------------------------------------- Vergleichstabelle
 

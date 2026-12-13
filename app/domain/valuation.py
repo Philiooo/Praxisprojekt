@@ -15,11 +15,15 @@ Weiterentwicklung gegenüber dem WI-Projekt (Modell 2.0, nach Damodaran):
   sind ebenfalls Mediane über 10 Jahre statt Summen über 5 (Modell 2.5, domain/cycle.py, cycle_base).
 - Die stabile Rendite ist mindestens so hoch wie die Kapitalkosten der stabilen Phase (Modell 2.5, Damodaran);
   ein Eigenkapitalwert <= 0 bricht die Bewertung ab (NEGATIVE_EQUITY).
+- Leasing (Modell 2.5.5): Die Schulden von FMP enthalten die Leasingschulden bereits. Wie bei Damodaran wird darum der
+  Zinsanteil der Leasingraten zum EBIT addiert (lease_interest), sonst zählte das Leasing doppelt.
+- Minderheitsanteile und Vorzugsaktien gehören nicht den Stammaktionären und werden vom Eigenkapitalwert abgezogen
+  (Modell 2.5.5, Damodaran).
 Fehlen diese Angaben in den Eingaben, rechnen value_fcff und value_fcfe exakt wie im WI-Projekt – so bleibt der
 Abgleich mit den WI-Tabellen (check_valuation.py) gültig.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from statistics import median
 
 from app.domain.cycle import CYCLE_YEARS, margin_path
@@ -35,7 +39,7 @@ NORMALIZATION_YEARS = 5       # Basisjahr normalisieren: Durchschnitt über so v
 MIN_NORMALIZATION_YEARS = 3   # mit weniger Jahren wird nicht normalisiert (einzelnes Basisjahr wie im WI-Projekt)
 RD_LIFE_YEARS = 5             # Nutzungsdauer der F&E, wenn die Branche unbekannt ist (je Branche: rd_life.py)
 US_TAX_RATES = ((2018, 0.21), (1993, 0.35))   # gesetzlicher US-Körperschaftsteuersatz (Bund): (gültig ab Jahr, Satz)
-MODEL_VERSION = "2.5.4"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MODEL_VERSION = "2.5.5"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 # Modell 2.5: Ist der Eigenkapitalwert <= 0, bricht die Bewertung ab. Aktionäre haften nur mit ihrer Einlage; Damodaran
 # bewertet solche Aktien als Option auf den Unternehmenswert – das setzt dieses Modell nicht um.
 NEGATIVE_EQUITY = "Schulden übersteigen den Unternehmenswert: fairer Wert <= 0"
@@ -175,6 +179,14 @@ def free_cash_flow_to_firm(ebit: float, income_tax_expense: float, income_before
             "reinvestment_adjusted": reinvestment + rd_net}
 
 
+def lease_interest(lease_liabilities: float, pre_tax_cost_of_debt: float) -> float:
+    """Zinsanteil der Leasingraten (Damodaran): Leasingschulden zu Beginn des Jahres × Fremdkapitalzins vor Steuern.
+    Die Leasingraten mindern das EBIT; ihr Zinsanteil ist aber eine Finanzierungsausgabe wie die Zinsen auf Kredite.
+    Weil die Leasingschulden schon in den Schulden stehen, gehört der Zinsanteil zurück ins operative Ergebnis.
+    Näherung: Der Zins der Leasingverträge ist nicht bekannt, angesetzt wird der Fremdkapitalzins aus dem Rating."""
+    return max(lease_liabilities, 0.0) * pre_tax_cost_of_debt
+
+
 def shareholder_payout(dividends_paid: float, net_share_repurchases: float) -> float:
     """FCFE = Dividenden + Netto-Aktienrückkäufe (3.7) – Rückkäufe nur, wenn sie die Neuemissionen übersteigen."""
     return dividends_paid + max(net_share_repurchases, 0.0)
@@ -213,6 +225,7 @@ class PastYear:
     earnings: float
     reinvestment: float
     capital: float
+    lease: float = 0.0          # Modell 2.5.5: Leasingschulden zu Beginn des Jahres (Zinsanteil zurück zum Gewinn)
 
 
 def cycle_base(years: list[PastYear] | None) -> tuple[float, float] | None:
@@ -320,6 +333,9 @@ class FcffInputs:
     cycle_margin: float | None = None           # Modell 2.5: Zielmarge zyklischer Unternehmen (Median über 10 Jahre)
     return_floor: bool = False                  # Modell 2.5: stabile Rendite mindestens die Kapitalkosten (Damodaran)
     past_years: list[PastYear] | None = None    # Basisjahr und Vorjahre für die Normalisierung, neuestes zuerst
+    lease_liabilities: float = 0.0              # Modell 2.5.5: Leasingschulden ein Jahr zuvor (in `debt` enthalten)
+    minority_interest: float = 0.0              # Modell 2.5.5: Minderheitsanteile (letztes Quartal)
+    preferred_stock: float = 0.0                # Modell 2.5.5: Vorzugsaktien (letztes Quartal)
 
 
 def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float = 0.0,
@@ -337,9 +353,23 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     if x.diluted_shares <= 0 or x.share_price <= 0:
         raise ValuationError("Aktienanzahl oder Kurs fehlt")
 
+    # --- Rating vorab: der Fremdkapitalzins wird schon für den Zinsanteil des Leasings gebraucht (Modell 2.5.5).
+    # Die Zinsdeckung bleibt beim ausgewiesenen EBIT und Zinsaufwand – beide ohne Leasingzinsen.
+    icr, icr_note = interest_coverage(x.ebit, x.interest_expense, x.interest_income)
+    rating, spread, rating_note = synthetic_rating(icr, rating_table)
+    # Zins für das Leasing: aus diesem Rating. Bei normalisierter Marge aus der Zinsdeckung mit dem normalen EBIT –
+    # sonst ergäbe ein Verlustjahr die schlechteste Bonität und einen Leasingzins von rund 20 %.
+    lease_spread = spread
+    if x.cycle_margin is not None and x.lease_liabilities > 0:
+        lease_spread = synthetic_rating(interest_coverage(x.cycle_margin * x.revenue, x.interest_expense,
+                                                          x.interest_income)[0], rating_table)[1]
+    pre_tax_cost_of_debt = x.risk_free_rate + lease_spread
+    lease = lease_interest(x.lease_liabilities, pre_tax_cost_of_debt)
+    ebit = x.ebit + lease                               # EBIT ohne den Zinsanteil der Leasingraten (Damodaran)
+
     # --- 1. Kennzahlen des Basisjahres (Tab. 7.2)
     rd_net = x.rd_expense - x.rd_amortization            # Netto-Investition in Forschung (0 ohne F&E-Angaben)
-    base = free_cash_flow_to_firm(x.ebit, x.income_tax_expense, x.income_before_tax, x.capex,
+    base = free_cash_flow_to_firm(ebit, x.income_tax_expense, x.income_before_tax, x.capex,
                                   x.depreciation_amortization, x.delta_working_capital, rd_net,
                                   loss_without_tax=normalized_margin)
     tax_rate, after_tax_ebit = base["tax_rate"], base["after_tax_ebit"]           # (3.3)
@@ -369,12 +399,17 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
 
     # --- 2. Wachstum (Kap. 3.2). Mit Vorjahren: normalisiert (Damodaran). Ohne: Basisjahr, sonst historisch (WI).
     g_historical = x.revenue / x.revenue_prev - 1 if x.revenue_prev else None
+    past_years = x.past_years
+    if past_years and any(y.lease for y in past_years):   # Modell 2.5.5: Zinsanteil des Leasings auch in den Vorjahren
+        tax = x.marginal_tax_rate if x.marginal_tax_rate is not None else tax_rate  # Steuer auf den Zinsanteil
+        past_years = [replace(y, earnings=y.earnings + lease_interest(y.lease, pre_tax_cost_of_debt) * (1 - tax))
+                      for y in past_years]
     # Zyklische Unternehmen (Modell 2.5): ein normales Jahr über den ganzen Zyklus (Median über 10 Jahre), sonst
     # Summen über 5 Jahre. Fünf Jahre können genau eine Krise enthalten (Airlines 2020/21) und kein ganzer Zyklus sein.
     span = CYCLE_YEARS if x.cycle_margin is not None else NORMALIZATION_YEARS
-    normalized = cycle_base(x.past_years) if x.cycle_margin is not None else normalized_base(x.past_years)
+    normalized = cycle_base(past_years) if x.cycle_margin is not None else normalized_base(past_years)
     if capital_from_industry:                         # Kapital der Vorjahre ebenfalls unbrauchbar: nur die Quote
-        years = (x.past_years or [])[:span]
+        years = (past_years or [])[:span]
         earnings = sum(y.earnings for y in years)
         normalized = ((sum(y.reinvestment for y in years) / earnings, roc_base)
                       if len(years) >= MIN_NORMALIZATION_YEARS and earnings > 0 and roc_base > 0 else None)
@@ -382,7 +417,7 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         raise ValuationError("EBIT nach Steuern <= 0 und keine normalisierbaren Vorjahre: FCFF-Modell nicht anwendbar")
     if normalized:
         reinvestment_rate, roc = normalized
-        years_used = min(len(x.past_years), span)
+        years_used = min(len(past_years), span)
         g_fundamental = reinvestment_rate * roc                                     # (3.2)
         g_start, g_source = g_fundamental, f"fundamental, normalisiert über {years_used} Jahre"
     else:
@@ -398,8 +433,6 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
 
     # --- 3. Kapitalkosten (Kap. 3.3)
     cost_of_equity = x.risk_free_rate + x.beta * x.equity_risk_premium              # (3.12) CAPM
-    icr, icr_note = interest_coverage(x.ebit, x.interest_expense, x.interest_income)
-    rating, spread, rating_note = synthetic_rating(icr, rating_table)
     notes += [n for n in (icr_note, rating_note) if n]
     # Steuersatz der stabilen Phase: gesetzlicher Satz, wenn angegeben – sonst bleibt es beim effektiven (WI)
     tax_rate_stable = x.marginal_tax_rate if x.marginal_tax_rate is not None else tax_rate
@@ -426,13 +459,16 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     if wacc_stable <= g_stable:
         raise ValuationError("WACC der stabilen Phase <= stabiles Wachstum: Terminal Value nicht definiert")
 
-    company_type = classify(x.sector, g_historical, x.ebit, fcff)
+    company_type = classify(x.sector, g_historical, ebit, fcff)
     if company_type not in ("Mature", "Financial"):
         notes.append(f"Typ {company_type}: Standardparametrisierung verwendet (WI Kap. 4)")
 
     # --- 5. Projektion über 10 Jahre (Tab. 5.3)
-    margin = x.ebit / x.revenue
-    margin_stable = x.cycle_margin if x.cycle_margin is not None else margin   # Modell 2.5: Zyklus
+    margin = ebit / x.revenue
+    # Modell 2.5: Zielmarge über den Zyklus. Die Margen der Vorjahre stammen aus dem ausgewiesenen EBIT; der Zinsanteil
+    # des Leasings wird mit dem heutigen Anteil am Umsatz ergänzt (vor 2019 standen Operating Leases nicht in der Bilanz).
+    cycle_margin = x.cycle_margin + lease / x.revenue if x.cycle_margin is not None else None
+    margin_stable = cycle_margin if cycle_margin is not None else margin
     rd_margin = rd_net / x.revenue                       # Netto-Forschungsinvestition je Dollar Umsatz
     revenue = x.revenue
     projection = []
@@ -441,7 +477,7 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         rr = interpolate(reinvestment_rate, reinvestment_rate_stable, year)
         tax_year = interpolate(tax_rate, tax_rate_stable, year)                    # effektiv -> gesetzlich
         revenue = revenue * (1 + growth)
-        margin_year = margin_path(margin, x.cycle_margin, year)                    # zyklisch: Weg zur Zielmarge
+        margin_year = margin_path(margin, cycle_margin, year)                    # zyklisch: Weg zur Zielmarge
         fcff_year = revenue * (margin_year * (1 - tax_year) + rd_margin) * (1 - rr)
         factor = (1 + wacc) ** year
         projection.append(ProjectionYear(year, growth, rr, revenue, fcff_year, factor, fcff_year / factor, tax_year))
@@ -456,7 +492,8 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     pv_cash_flows = sum(p.present_value for p in projection)
     enterprise_value = pv_cash_flows + pv_terminal                                  # (3.25)
     non_operating_assets = x.cash + x.short_term_investments + x.long_term_investments
-    equity_value = enterprise_value + non_operating_assets - x.debt                 # (3.26)
+    claims = x.minority_interest + x.preferred_stock   # Modell 2.5.5: gehört nicht den Stammaktionären (Damodaran)
+    equity_value = enterprise_value + non_operating_assets - x.debt - claims        # (3.26)
     if equity_value <= 0:                             # Modell 2.5: eine Aktie ist nie weniger als 0 wert
         raise ValuationError(NEGATIVE_EQUITY)
     value_per_share = equity_value / x.diluted_shares                               # (3.27)
@@ -471,7 +508,8 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         "g_stable": g_stable, "roc_stable": roc_stable, "reinvestment_rate_stable": reinvestment_rate_stable,
         "cost_of_equity_stable": cost_of_equity_stable, "debt_ratio_stable": x.debt_ratio_stable,
         "wacc_stable": wacc_stable, "ebit_margin": margin, "ebit_margin_stable": margin_stable,
-        "cycle_margin": x.cycle_margin,
+        "cycle_margin": cycle_margin, "lease_interest": lease, "lease_rate": pre_tax_cost_of_debt,
+        "ebit_adjusted": ebit,
         # Weiterentwicklung: roc / reinvestment_rate oben sind die VERWENDETEN Werte (normalisiert, falls möglich)
         "roc_base": roc_base, "reinvestment_rate_base": reinvestment_rate_base, "normalized_years": years_used,
         "rd_net": rd_net, "rd_margin": rd_margin, "after_tax_ebit_adjusted": after_tax_ebit_adjusted,
@@ -481,7 +519,8 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
                 "terminal_value": terminal_value, "present_value": pv_terminal,
                 "share_of_value": pv_terminal / enterprise_value}
     bridge = {"pv_cash_flows": pv_cash_flows, "pv_terminal": pv_terminal, "enterprise_value": enterprise_value,
-              "non_operating_assets": non_operating_assets, "debt": x.debt, "equity_value": equity_value,
+              "non_operating_assets": non_operating_assets, "debt": x.debt,
+              "minority_interest": x.minority_interest, "preferred_stock": x.preferred_stock, "equity_value": equity_value,
               "diluted_shares": x.diluted_shares, "value_per_share": value_per_share}
     return Valuation(x.ticker, "FCFF", company_type, computed, projection, terminal, bridge,
                      value_per_share, x.share_price, notes)

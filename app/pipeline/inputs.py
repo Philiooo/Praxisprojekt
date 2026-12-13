@@ -21,6 +21,9 @@ Stichtagsregeln (bewusste Entscheidungen, in der Doku begründen):
 - FK-Quote der stabilen Phase: Median der FK-Quoten aller S&P-500-Mitglieder desselben Sektors am Stichtag;
   bei weniger als 5 Vergleichsunternehmen die eigene FK-Quote (WI Kap. 3.4).
 - Pfad: Finanzunternehmen (Sektor laut Profil) -> FCFE, alle anderen -> FCFF (WI Kap. 4).
+- Leasing (Modell 2.5.5): capitalLeaseObligations der Bilanz ein Jahr zuvor. FMP rechnet die Leasingschulden bereits
+  in totalDebt ein (geprüft an McDonald's, Costco, Starbucks); hier wird nur der Betrag für den Zinsanteil gebraucht.
+- Minderheitsanteile und Vorzugsaktien (Modell 2.5.5): minorityInterest und preferredStock des letzten Quartals.
 """
 
 import statistics
@@ -53,6 +56,7 @@ MIN_PEERS = 5               # weniger Vergleichsunternehmen -> eigene FK-Quote
 MIN_FILING_LAG_DAYS = 10    # Einreichung früher als 10 Tage nach Quartalsende ist unplausibel -> Ersatzregel
 SPARE_QUARTERS = 3          # so viele neueste Quartale können am Stichtag noch nicht eingereicht sein
 RD_FIELD = "researchAndDevelopmentExpenses"
+LEASE_FIELD = "capitalLeaseObligations"     # Leasingschulden; in totalDebt enthalten (Modell 2.5.5)
 INCOME_QUARTERS = 4 * (NORMALIZATION_YEARS + RD_LIFE_MAX)       # 5 Jahre Normalisierung + bis zu 10 Jahre F&E davor
 
 
@@ -256,7 +260,8 @@ def fcff_past_years(statements: dict) -> list[PastYear]:
         except ValuationError:
             break                                       # Wert fehlt: ältere Jahre nicht mehr verwenden
         years.append(PastYear(f"{block['income'].period_start:%m/%Y}–{block['income'].period_end:%m/%Y}",
-                              base["after_tax_ebit_adjusted"], base["reinvestment_adjusted"], capital))
+                              base["after_tax_ebit_adjusted"], base["reinvestment_adjusted"], capital,
+                              lease=value(balance, LEASE_FIELD, required=False)))
     return years
 
 
@@ -582,6 +587,9 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         cycle_margin=cycle_margin,
         return_floor=True,
         past_years=past_years,
+        lease_liabilities=value(balance_prev, LEASE_FIELD, required=False),
+        minority_interest=value(balance, "minorityInterest", required=False),
+        preferred_stock=value(balance, "preferredStock", required=False),
     )
     table = [RatingClass(c["min_icr"], c["rating"], c["spread"]) for c in icr["classes"]]
     sources = {"base_period": f"{income.period_start:%m/%Y}–{income.period_end:%m/%Y}", **m["sources"],
@@ -590,6 +598,7 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
                "marginal_tax_rate": f"US-Körperschaftsteuer (Bund) {day.year}",
                "rd": f"F&E-Aufwand aus {len(rd)} Jahren, Nutzungsdauer {life} Jahre",
                "rd_life": s["rd_life_source"],
+               "lease": "Quartal ein Jahr vor dem letzten; in den Schulden enthalten",
                "normalization": normalization_source(past_years, CYCLE_YEARS if cycle_margin is not None
                                                      else NORMALIZATION_YEARS)}
     if sales_to_capital_source:

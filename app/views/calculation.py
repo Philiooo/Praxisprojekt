@@ -128,7 +128,10 @@ with st.container(border=True):
                 ["Eigenkapital (Vorjahr)", mrd(x.equity_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
                 ["Schulden (Vorjahr)", mrd(x.debt_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
                 ["Kasse (Vorjahr)", mrd(x.cash_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
-                ["Schulden", mrd(x.debt), files["BS"], "letztes Quartal"],
+                ["Schulden (inkl. Leasing)", mrd(x.debt), files["BS"], "letztes Quartal"],
+                ["Leasingschulden (Vorjahr)", mrd(x.lease_liabilities), files["BS"], src.get("lease")],
+                ["Minderheitsanteile", mrd(x.minority_interest), files["BS"], "letztes Quartal"],
+                ["Vorzugsaktien", mrd(x.preferred_stock), files["BS"], "letztes Quartal"],
                 ["Bargeld", mrd(x.cash), files["BS"], "letztes Quartal"],
                 ["Kurzfristige Wertpapiere", mrd(x.short_term_investments), files["BS"], "letztes Quartal"],
                 ["Langfristige Wertpapiere", mrd(x.long_term_investments), files["BS"], "letztes Quartal"],
@@ -216,8 +219,12 @@ with st.container(border=True):
              if x.income_before_tax <= 0 else
              ["Steuersatz", "Steueraufwand ÷ Gewinn vor Steuern",
               f"{mrd(x.income_tax_expense)} ÷ {mrd(x.income_before_tax)}", pct(c["tax_rate"])]),
-            ["EBIT nach Steuern", "EBIT × (1 − Steuersatz)", f"{mrd(x.ebit)} × (1 − {pct(c['tax_rate'])})",
-             mrd(c["after_tax_ebit"])],
+            *([["Zinsanteil Leasing", "Leasingschulden (Vorjahr) × Fremdkapitalzins vor Steuern",
+                f"{mrd(x.lease_liabilities)} × {pct(c['lease_rate'])}", mrd(c["lease_interest"])],
+               ["EBIT inkl. Leasing", "EBIT + Zinsanteil Leasing", f"{mrd(x.ebit)} + {mrd(c['lease_interest'])}",
+                mrd(c["ebit_adjusted"])]] if c.get("lease_interest") else []),
+            ["EBIT nach Steuern", "EBIT × (1 − Steuersatz)",
+             f"{mrd(c.get('ebit_adjusted', x.ebit))} × (1 − {pct(c['tax_rate'])})", mrd(c["after_tax_ebit"])],
             ["Netto-Reinvestition", "CapEx − Abschreibungen + ΔWorking Capital",
              f"{mrd(x.capex)} − {mrd(x.depreciation_amortization)} + ({mrd(x.delta_working_capital)})",
              mrd(c["reinvestment"])],
@@ -449,7 +456,12 @@ with st.container(border=True):
         rows += [["= Unternehmenswert", "", mrd(b["enterprise_value"])],
                  ["+ Kasse & Wertpapiere", f"{mrd(x.cash)} + {mrd(x.short_term_investments)} + "
                                            f"{mrd(x.long_term_investments)}", mrd(b["non_operating_assets"])],
-                 ["− Schulden", "aus der Bilanz", mrd(-b["debt"])]]
+                 ["− Schulden", "aus der Bilanz, inkl. Leasing", mrd(-b["debt"])]]
+        if b.get("minority_interest"):
+            rows.append(["− Minderheitsanteile", "Anteile anderer Eigentümer an Tochterfirmen",
+                         mrd(-b["minority_interest"])])
+        if b.get("preferred_stock"):
+            rows.append(["− Vorzugsaktien", "gehören nicht den Stammaktionären", mrd(-b["preferred_stock"])])
     rows += [["= Eigenkapitalwert", "", mrd(b["equity_value"])],
              ["÷ Aktien", f"{de(b['diluted_shares'] / 1e9, 2)} Mrd. Aktien", f"{de(v.intrinsic_value, 2)} $ je Aktie"],
              ["Abweichung vom Kurs", f"({de(v.intrinsic_value, 2)} − {de(v.market_price, 2)}) ÷ {de(v.market_price, 2)} "

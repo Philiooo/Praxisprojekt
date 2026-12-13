@@ -342,7 +342,9 @@ der Branche). Version 2.5 entstand aus der Prüfung der Ausreißer in der Bewert
 +423 % bis −1.578 % am 16.10.2024): zyklische Unternehmen und vorübergehende Verluste werden über einen ganzen
 Zyklus normalisiert, die Rendite der stabilen Phase liegt mindestens bei den Kapitalkosten, und ein
 Eigenkapitalwert ≤ 0 bricht ab. Die Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht
-geprüft; maßgeblich ist 2.5.4.
+geprüft. Ein abschließender Abgleich der gesamten Rechenlogik mit Damodaran ergab zwei Lücken, die sich mit den
+vorhandenen Daten schließen ließen: Version 2.5.5 rechnet den Zinsanteil des Leasings zurück ins EBIT und zieht
+Minderheitsanteile und Vorzugsaktien vom Eigenkapitalwert ab. Maßgeblich ist 2.5.5.
 
 ### 3.2 Stichtagsprinzip
 
@@ -615,6 +617,8 @@ Darüber hinaus wurden folgende Punkte geändert, die das WI-Projekt nicht als V
 | Vorübergehender Verlust | Abbruch | heutige Marge ≤ 0, Median über 10 Jahre > 0: wie zyklisch normalisiert; im Verlustjahr keine Steuer (2.5) | Damodaran: einen vorübergehenden Verlust normalisieren statt das Unternehmen auszusortieren (Intel 2024: Marge −0,8 %, Median 26 %) |
 | Rendite der stabilen Phase | nur nach oben begrenzt (3.17) | zusätzlich mindestens die Kapitalkosten der stabilen Phase (2.5) | Damodaran: Auf Dauer verdient ein Unternehmen mindestens seine Kapitalkosten. Ohne Untergrenze ergab eine Rendite unter dem Dauerwachstum einen negativen Terminal Value |
 | Eigenkapitalwert ≤ 0 | – | Abbruch „Schulden übersteigen den Unternehmenswert“ (2.5) | Wegen der begrenzten Haftung ist eine Aktie nie weniger als 0 wert. Damodaran bewertet solche Aktien als Option auf den Unternehmenswert; dafür fehlt die Laufzeit der Schulden in den Daten ([6](#6-grenzen-des-modells)) |
+| Leasing | nicht betrachtet | Zinsanteil der Leasingraten (Leasingschulden des Vorjahres × Fremdkapitalzins vor Steuern) zurück zum EBIT, auch in den Vorjahren und in der Zielmarge zyklischer Unternehmen (2.5.5) | Die Schulden von FMP enthalten die Leasingschulden bereits (geprüft an McDonald's, Costco, Starbucks). Damodaran rechnet den Zinsanteil dann aus den operativen Kosten heraus, sonst zählt das Leasing doppelt: einmal als Schuld, einmal als Kostenblock im EBIT |
+| Minderheitsanteile und Vorzugsaktien | nicht betrachtet | vom Eigenkapitalwert abgezogen (2.5.5) | Das EBIT enthält die Tochterfirmen vollständig; der Anteil anderer Eigentümer daran und die Vorzugsaktien gehören nicht den Stammaktionären (Damodaran). Beispiele: Freeport (Minderheit an der Mine in Indonesien), Occidental (Vorzugsaktien von Berkshire Hathaway) |
 | Stichtagsregel | – (das WI-Projekt bewertet nur einen Stichtag) | Einreichungsdatum des Berichts statt 45 Tage | exakt statt pauschal ([3.2](#32-stichtagsprinzip)) |
 | Rückblick | – | Kursänderung abzüglich S&P 500 | In guten Börsenjahren steigt fast jede Aktie; aussagekräftig ist nur der Vergleich mit dem Markt |
 
@@ -646,13 +650,13 @@ in [5.2](#52-fallbeispiel-apple-zum-16102024) gemessen.
 
 Das Modell bricht bewusst ab, wenn die Rechnung keinen sinnvollen Wert liefern würde; eine Zahl, die sich nicht
 begründen lässt, wäre schlechter als keine (WI Kap. 6.2.3). Den Grund zeigt die Bewertungsübersicht je
-Unternehmen im Reiter „Nicht bewertbar“, der Investment-Check als Meldung. Am 16.10.2024 betraf das 49 von 500
-Mitgliedern (9,8 %), im systematischen Rückblick 642 von 5.001 Bewertungsversuchen (12,8 %,
+Unternehmen im Reiter „Nicht bewertbar“, der Investment-Check als Meldung. Am 16.10.2024 betraf das 48 von 500
+Mitgliedern (9,6 %), im systematischen Rückblick 655 von 5.001 Bewertungsversuchen (13,1 %,
 [5.5](#55-systematischer-rückblick)).
 
 | Grund (Meldung) | Was dahintersteckt | 16.10.2024 | Beispiele |
 |---|---|---:|---|
-| Schulden übersteigen den Unternehmenswert: fairer Wert ≤ 0 | Barwert aller Cashflows plus Kasse reicht nicht für die Schulden. Eine Aktie kann wegen der begrenzten Haftung nicht weniger als 0 wert sein (2.5). Meist Unternehmen, die dauerhaft mehr investieren, als sie verdienen, und das über Schulden finanzieren | 34 | Versorger (PG&E, Dominion, Edison), REITs (Crown Castle, Digital Realty), Kreuzfahrt und Casinos (Royal Caribbean, MGM), hoch verschuldete Unternehmen nach Zukäufen (Warner Bros. Discovery, Walgreens), Ford (Kredite der eigenen Autobank) |
+| Schulden übersteigen den Unternehmenswert: fairer Wert ≤ 0 | Barwert aller Cashflows plus Kasse reicht nicht für die Schulden. Eine Aktie kann wegen der begrenzten Haftung nicht weniger als 0 wert sein (2.5). Meist Unternehmen, die dauerhaft mehr investieren, als sie verdienen, und das über Schulden finanzieren. Seit 2.5.5 zählen auch Minderheitsanteile und Vorzugsaktien zu den Ansprüchen vor den Aktionären | 33 | Versorger (PG&E, Dominion, Edison), REITs (Crown Castle, Digital Realty), Kreuzfahrt (Royal Caribbean, Norwegian), hoch verschuldete Unternehmen nach Zukäufen (Warner Bros. Discovery, Walgreens), Ford (Kredite der eigenen Autobank) |
 | Ergebnis vor Steuern ≤ 0: Steuersatz nicht bestimmbar | Verlust vor Steuern, der sich nicht normalisieren lässt: Die operative Marge ist positiv und der Verlust entsteht erst unterhalb des EBIT (Zinsen, Abschreibungen auf Beteiligungen), oder die Marge ist auch im Median der letzten zehn Jahre nicht positiv | 8 | Paramount, Bristol-Myers Squibb, 3M, Moderna |
 | Jahresüberschuss ≤ 0: FCFE-Projektion nicht sinnvoll | Banken, Versicherer und Vermögensverwalter (FCFE-Pfad) mit Verlust | 3 | AIG, Invesco, Truist |
 | zu wenige Quartale bis zum Stichtag | für TTM und Vorjahr nötig: 8 Quartale GuV, 5 Bilanz; betrifft Abspaltungen und Neuemissionen | 2 | GE Vernova, Amentum |
@@ -1046,7 +1050,7 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 81 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 31 in
+**Automatische Tests** (`pytest`, 85 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 35 in
 `test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_charts.py`, 7 in `test_explain.py`, 10 in `test_integration.py`, alle unter
 `app/tests/`):
 
@@ -1072,6 +1076,7 @@ dem dort dokumentierten Wert verglichen.
 | Zyklische Unternehmen (2.5) | Umsatz-Beta 3 bei dreifacher Schwankung, nahe 0 bei gleichmäßigem Wachstum; zyklisch erst ab Beta 2,5 und Korrelation 0,5; Median ignoriert ein Abschreibungsjahr (−200 %); mindestens 7 Jahre, Median > 0; Marge in 3 Jahren auf den Median; über dem Median liegende Marge senkt den Wert; Median über 10 statt Summe über 5 Jahre |
 | Vorübergehender Verlust (2.5) | negative Marge bei positivem Median wird normalisiert; Verlustjahr ohne Steuer bewertbar, ohne Vorjahre Abbruch |
 | Stabile Phase und Eigenkapital (2.5) | Rendite unter den Kapitalkosten wird angehoben, hohe Rendite bleibt; Eigenkapitalwert ≤ 0 bricht ab |
+| Leasing und Minderheiten (2.5.5) | Zinsanteil = Leasingschulden × Fremdkapitalzins wird zum EBIT addiert, die Zinsdeckung bleibt beim ausgewiesenen EBIT; auch Vorjahre und Zielmarge steigen; im Verlustjahr kommt der Leasingzins aus dem normalen EBIT; Minderheitsanteile und Vorzugsaktien mindern den Eigenkapitalwert um genau ihren Betrag |
 | Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
 | Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
 | Diagramme (Grafik 2 und 3) | Prozent bei zwei positiven Jahren, ab +200 % gekappt; zwei Verlustjahre als Prozent auf die Höhe des Verlusts (−1 → −3 = +200 %, −29 → −9 = −69 %); Vorzeichenwechsel als „ins Plus“/„ins Minus“; Grafik 3 wechselt grün/rot genau am Schnittpunkt von Rendite und WACC |
@@ -1099,7 +1104,7 @@ derselbe Code wie im Betrieb von der Abfrage bis zur Speicherung durchläuft.
 Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
 Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
 verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet. Der
-Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.5.4
+Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.5.5
 unverändert durch.
 
 
@@ -1131,6 +1136,7 @@ Stichtagsprinzip zurück:
 | **Modell 2.3.0 (+ Bottom-up-Beta)** | **3,98 %** | **8,5 %** | **47,0 %** | **120,23 \$** |
 | Modell 2.4.0 (Kapital ≤ 0 über die Branche) | 3,98 % | 8,5 % | 47,0 % | 120,23 \$ (unverändert) |
 | Modell 2.5.4 (Zyklus, Verlust, stabile Rendite, Eigenkapital ≤ 0) | 3,98 % | 8,5 % | 47,0 % | 120,23 \$ (unverändert) |
+| Modell 2.5.5 (Leasing, Minderheiten, Vorzugsaktien) | 3,98 % | 8,5 % | 47,0 % | 120,23 \$ (unverändert) |
 
 Version 2.1.0 (Nutzungsdauer je Branche) ändert bei Apple nichts: „Consumer Electronics“ ist Damodarans
 „Electronics“ zugeordnet, also fünf Jahre wie zuvor. Version 2.2.0 senkt die stabile Kapitalrendite und damit
@@ -1143,7 +1149,12 @@ Branche, dort steigt der WACC (8,4 % → 8,8 %) und der faire Wert sinkt (38,05 
 ändert bei Apple und JPMorgan nichts, weil ihr Kapital positiv ist; sie betrifft nur Unternehmen mit Kapital ≤ 0.
 Auch Version 2.5 ändert bei beiden nichts: Apple ist nicht zyklisch (Umsatz-Beta rund 1), macht keinen Verlust und
 verdient weit mehr als seine Kapitalkosten; JPMorgan läuft über den FCFE-Pfad mit einer Eigenkapitalrendite über
-den Eigenkapitalkosten.
+den Eigenkapitalkosten. Version 2.5.5 ändert bei Apple ebenfalls nichts: Apple hat keine Minderheitsanteile und
+weist seine Leasingschulden (12,4 Mrd. \$) nur im Jahresbericht aus. In den Quartalsberichten stehen sie laut
+FMP weder im Feld für Leasing noch in den Schulden, also wird dort auch nichts doppelt gezählt. Das Modell nimmt
+das Leasing aus dem Quartal genau ein Jahr vor dem letzten, also aus derselben Art von Bericht wie die Schulden.
+Bei McDonald's, das die Leasingschulden in jedem Quartal ausweist, steigt das EBIT um den Zinsanteil von
+0,6 Mrd. \$. JPMorgan (FCFE-Pfad) ist nicht betroffen.
 
 Die Tabelle zeigt, warum Normalisierung und F&E zusammengehören: Apple investiert kaum in Sachanlagen, über fünf
 Jahre summiert sich die klassische Netto-Reinvestition auf etwa null. Normalisierung allein ergäbe deshalb kein
@@ -1256,7 +1267,7 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.074 Quartalsbericht
 | Verlauf: alle Quartale eines Unternehmens (40 Stichtage, beim ersten Bewerten automatisch) | 4,3 s |
 | Seite Branche (erster Aufruf) | 1,1 s |
 | Systematischer Rückblick: 4.823 Bewertungen an 10 Stichtagen (Modell 2.3.0, [5.5](#55-systematischer-rückblick)) | ca. 1,6 min |
-| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf, 16.10.2024; Modell 2.5.4) | 9 s |
+| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf, 16.10.2024; Modell 2.5.5) | 23 s |
 
 Maßnahmen für kurze Antwortzeiten:
 
@@ -1279,7 +1290,7 @@ untersucht.
 
 Ein Rückblick über ein einzelnes Unternehmen mit überlappenden Jahresfenstern kann nichts belegen
 ([6](#6-grenzen-des-modells)). Um die Frage zu beantworten, ob die Abweichung zwischen fairem Wert und Kurs als
-Kaufsignal taugt, wurde das Modell (Version 2.5.4) auf alle Unternehmen angewendet
+Kaufsignal taugt, wurde das Modell (Version 2.5.5) auf alle Unternehmen angewendet
 (`python -m app.pipeline.backtest`):
 
 - **Stichtage:** jeweils der 15.11. der Jahre 2015 bis 2024. Mitte November sind die Berichte zum dritten
@@ -1292,40 +1303,44 @@ Kaufsignal taugt, wurde das Modell (Version 2.5.4) auf alle Unternehmen angewend
   Indikation und die Rangkorrelation nach Spearman zwischen Abweichung und Mehrrendite je Jahr (+1: je
   günstiger laut Modell, desto besser lief die Aktie; 0: kein Zusammenhang).
 
-4.359 Bewertungen waren möglich; 642 (12,8 %) brachen ab ([3.9](#39-nicht-bewertbare-unternehmen)), vor allem
+4.346 Bewertungen waren möglich; 655 (13,1 %) brachen ab ([3.9](#39-nicht-bewertbare-unternehmen)), vor allem
 weil die Schulden den Unternehmenswert übersteigen oder ein Verlust vor Steuern vorliegt. 38 Unternehmen hatten
-ein Jahr später keinen Kurs mehr (Übernahme, Insolvenz) und fallen heraus. Es bleiben 4.321 Fälle:
+ein Jahr später keinen Kurs mehr (Übernahme, Insolvenz) und fallen heraus. Es bleiben 4.308 Fälle:
 
 | Quintil | n | Mehrrendite Mittel | Median | Anteil besser als Markt |
 |---|---:|---:|---:|---:|
-| Q1 (am günstigsten) | 868 | −3,1 % | −4,3 % | 43 % |
-| Q2 | 864 | −5,4 % | −6,4 % | 39 % |
-| Q3 | 866 | −4,3 % | −4,4 % | 43 % |
-| Q4 | 864 | −2,3 % | −3,3 % | 44 % |
-| Q5 (am teuersten) | 859 | −2,3 % | −4,4 % | 42 % |
+| Q1 (am günstigsten) | 866 | −2,9 % | −4,1 % | 43 % |
+| Q2 | 862 | −5,3 % | −6,3 % | 39 % |
+| Q3 | 860 | −4,7 % | −4,7 % | 43 % |
+| Q4 | 862 | −2,2 % | −3,2 % | 44 % |
+| Q5 (am teuersten) | 858 | −2,3 % | −4,5 % | 43 % |
 
 | Indikation | n | Mehrrendite Mittel | Median | Anteil besser als Markt |
 |---|---:|---:|---:|---:|
-| Kaufen | 756 | −2,3 % | −3,5 % | 45 % |
-| Halten (unterbewertet) | 370 | −3,9 % | −5,1 % | 40 % |
-| Halten (überbewertet) | 562 | −2,7 % | −4,2 % | 43 % |
-| Nicht kaufen | 2.633 | −3,9 % | −4,7 % | 42 % |
+| Kaufen | 756 | −2,2 % | −3,5 % | 45 % |
+| Halten (unterbewertet) | 362 | −4,4 % | −5,1 % | 40 % |
+| Halten (überbewertet) | 560 | −2,5 % | −4,2 % | 42 % |
+| Nicht kaufen | 2.630 | −3,9 % | −4,7 % | 42 % |
 
 | Rangkorrelation | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mittel |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| alle | +0,11 | −0,01 | +0,03 | −0,17 | −0,22 | −0,02 | +0,19 | −0,04 | +0,03 | −0,01 | **−0,01** |
-| FCFF-Pfad (3.688) | +0,12 | +0,03 | +0,07 | −0,15 | −0,15 | −0,14 | +0,20 | +0,03 | −0,11 | −0,05 | **−0,01** |
+| alle | +0,13 | −0,01 | +0,04 | −0,18 | −0,21 | −0,02 | +0,18 | −0,06 | +0,04 | −0,01 | **−0,01** |
+| FCFF-Pfad (3.675) | +0,13 | +0,02 | +0,08 | −0,16 | −0,13 | −0,14 | +0,19 | +0,01 | −0,10 | −0,04 | **−0,01** |
 | FCFE-Pfad (633) | −0,05 | −0,38 | −0,25 | −0,18 | −0,42 | +0,24 | +0,24 | −0,48 | +0,44 | +0,20 | **−0,07** |
 
 **Befund: Über ein Jahr hat die Abweichung keine Vorhersagekraft.** Die laut Modell günstigsten 20 % liefen
-nicht besser als die teuersten (−3,1 % gegenüber −2,3 %, ohne erkennbare Reihenfolge über die Quintile), „Kaufen“
-nur geringfügig besser als „Nicht kaufen“ (−2,3 % gegenüber −3,9 %). Die Rangkorrelation liegt im Mittel bei
-null und wechselt von Jahr zu Jahr das Vorzeichen (positiv in 4 von 10 Jahren); das gilt für beide Pfade.
+nicht besser als die teuersten (−2,9 % gegenüber −2,3 %, ohne erkennbare Reihenfolge über die Quintile), „Kaufen“
+nur geringfügig besser als „Nicht kaufen“ (−2,2 % gegenüber −3,9 %). Die Rangkorrelation liegt im Mittel bei
+null und wechselt von Jahr zu Jahr das Vorzeichen (positiv in 4 von 10 Jahren, im FCFF-Pfad in 5); das gilt für
+beide Pfade.
 
 **Vergleich mit Modell 2.4.0.** Der erste Lauf mit 2.4.0 (4.441 Fälle) ergab dasselbe Bild: Quintile von −3,7 %
 (Q1) bis −4,9 % (Q5) ohne Reihenfolge, Rangkorrelation +0,01, 63 % „Nicht kaufen“. Die Verfeinerungen der
 Version 2.5 haben unplausible Einzelwerte beseitigt (negative faire Werte, Abweichungen bis +666 %), die
-Vorhersagekraft über ein Jahr aber nicht verändert. Der Befund hängt also nicht an diesen Ausreißern.
+Vorhersagekraft über ein Jahr aber nicht verändert. Der Befund hängt also nicht an diesen Ausreißern. Auch
+Version 2.5.5 (Leasing, Minderheiten) ändert das Bild nicht: Gegenüber 2.5.4 (4.321 Fälle) verschieben sich die
+Quintile um höchstens 0,4 Prozentpunkte, die Rangkorrelation bleibt bei −0,01, der FCFE-Pfad ist unverändert,
+weil beide Änderungen nur den FCFF-Pfad betreffen.
 
 Drei weitere Beobachtungen:
 
@@ -1333,10 +1348,10 @@ Drei weitere Beobachtungen:
   gewichtet, die Auswertung zählt jedes Unternehmen gleich. In diesen Jahren entwickelten sich die größten
   Unternehmen besser als das durchschnittliche Mitglied. Aussagekräftig ist deshalb der Vergleich der Gruppen
   untereinander, nicht ihr Abstand zum Index.
-- **Das Modell hält die meisten Aktien für zu teuer.** 61 % aller Fälle fallen in „Nicht kaufen“, nur 17 % in
+- **Das Modell hält die meisten Aktien für zu teuer.** 61 % aller Fälle fallen in „Nicht kaufen“, nur 18 % in
   „Kaufen“. Die Börse bewertete die Unternehmen also meist höher, als ihre Cashflows nach diesem Modell
   rechtfertigen; Apple ist kein Einzelfall ([5.2](#52-fallbeispiel-apple-zum-16102024)).
-- **Auswahl.** Es fehlen die 12,8 % nicht bewertbaren Unternehmen, vor allem stark verschuldete und solche mit
+- **Auswahl.** Es fehlen die 13,1 % nicht bewertbaren Unternehmen, vor allem stark verschuldete und solche mit
   Verlust ([3.9](#39-nicht-bewertbare-unternehmen)).
 
 Der Befund passt zur Unterscheidung zwischen Wert und Preis: Eine Bewertung sagt, was ein
@@ -1357,7 +1372,10 @@ anders darstellt, prüft diese Auswertung nicht ([7](#7-fazit-und-ausblick)).
 - **Vereinfachte Annahmen der Verfeinerungen.** Die Nutzungsdauer der Forschung gilt je Branche, nicht je
   Unternehmen, und folgt einer einzigen Tabelle ohne Datum; die Zuordnung der FMP-Branchen ist eine eigene
   Entscheidung. Nur der Steuersatz des Bundes. Weitere von Damodaran
-  empfohlene Anpassungen fehlen: Leasing als Schulden, Marketing- und Vertriebsaufwand als Investition.
+  empfohlene Anpassungen fehlen: Marketing- und Vertriebsaufwand als Investition. Der Zinssatz der
+  Leasingverträge ist nicht bekannt; angesetzt wird der Fremdkapitalzins aus dem Rating (2.5.5). Die Grafiken
+  des Investment-Checks zeigen die ausgewiesenen Zahlen ohne diese Anpassung, der Rechenweg zeigt sie als
+  eigene Zeile.
 - **Einreichungsdatum ist vorsichtig.** Die Zahlen sind meist schon Tage oder Wochen vor dem Bericht per
   Pressemitteilung bekannt; die Regel nimmt sie also eher zu spät als zu früh auf.
 - **Nachträglich korrigierte Zahlen.** FMP liefert die jeweils neueste Fassung eines Berichts, nicht die am
@@ -1373,6 +1391,18 @@ anders darstellt, prüft diese Auswertung nicht ([7](#7-fazit-und-ausblick)).
   die heutige Marge unter dem Median (Airlines nach Corona), steigt der faire Wert. Mehrere Abschreibungsjahre
   hintereinander drücken auch den Median (Take-Two, Hasbro). Rohstoffpreise werden nicht normalisiert; Damodaran
   rechnet Öl- und Gasunternehmen zusätzlich mit einem durchschnittlichen Ölpreis.
+- **Zwei bewusste Vereinfachungen gegenüber Damodaran.** (1) *Median statt Durchschnitt:* Damodaran nimmt die
+  durchschnittliche Marge über den Zyklus, bereinigt sie aber vorher um einmalige Posten. Die EBIT-Daten von FMP
+  enthalten Sonderabschreibungen, die sich nicht herausrechnen lassen. Ein Durchschnitt würde deshalb von einzelnen
+  Abschreibungsjahren bestimmt: APA hatte 2015/16 Margen von −145 % und −107 % und käme im Durchschnitt auf −5,5 %
+  statt 21,7 % im Median, obwohl sieben der zehn Jahre Gewinn brachten. In einer Testrechnung mit 43 normalisierten
+  Unternehmen (zyklisch oder vorübergehender Verlust) wären APA und Devon nicht mehr bewertbar gewesen. Der Median
+  verfolgt dasselbe Ziel wie Damodarans Bereinigung. (2) *Kein Verlustvortrag:* Damodaran verrechnet Verluste mit
+  späteren Gewinnen, bis der Vortrag aufgebraucht ist. Das Modell setzt nur im Verlustjahr den Steuersatz auf 0.
+  Ein Test mit Verlustvortrag in der Projektion änderte den fairen Wert bei 39 dieser 43 Unternehmen nicht und
+  sonst um weniger als 1 %, außer bei Warner Bros. Discovery (rund +20 % auf einen sehr kleinen Wert). Der Grund:
+  Die Marge erreicht in drei Jahren wieder den Median, sodass kaum Verluste zum Vortragen entstehen. Vorhandene
+  Verlustvorträge zum Stichtag stehen nur im Geschäftsbericht, nicht in den Daten.
 - **Krisenjahre bei nicht zyklischen Unternehmen.** Bricht der Gewinn ein, ohne dass die Marge negativ wird,
   sinkt der faire Wert weiterhin, weil die Projektion bei diesem Gewinn beginnt. Normalisiert wird nur bei
   negativer operativer Marge (vorübergehender Verlust); Verluste unterhalb des EBIT (Zinsen, Abschreibungen auf
@@ -1415,7 +1445,7 @@ anders darstellt, prüft diese Auswertung nicht ([7](#7-fazit-und-ausblick)).
   Je Jahr nennt die Übersicht nur den wichtigsten und gegebenenfalls den zweitwichtigsten Baustein. Weil Beträge
   abgeschnitten werden, kann die Summe der angezeigten Bausteine um 0,1 von der angezeigten Veränderung abweichen.
 - **Systematischer Rückblick nur über ein Jahr.** Kursrenditen ohne Dividenden, ohne Risikobereinigung und
-  gegen einen nach Börsenwert gewichteten Index; nicht bewertbare Unternehmen (12,8 % der Fälle) fehlen.
+  gegen einen nach Börsenwert gewichteten Index; nicht bewertbare Unternehmen (13,1 % der Fälle) fehlen.
 
 ---
 
@@ -1437,7 +1467,7 @@ kapitalisierter Forschung nach Damodaran geschieht das noch einmal, und zwar dur
 Das Beispiel zeigt auch, dass die Bausteine zusammengehören: Normalisierung ohne Kapitalisierung der Forschung
 hätte Apple ein Wachstum von null unterstellt.
 
-Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.321 Bewertungen
+Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.308 Bewertungen
 aller S&P-500-Unternehmen von 2015 bis 2024 zeigt, dass ein nach Damodaran umgesetztes Modell nicht anzeigt,
 welche Aktie im folgenden Jahr besser abschneidet als der Markt: Die laut Modell günstigsten 20 % liefen nicht
 besser als die teuersten, die Rangkorrelation liegt im Mittel bei −0,01 ([5.5](#55-systematischer-rückblick)).
@@ -1454,7 +1484,10 @@ zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal.
 
 Mögliche Erweiterungen:
 
-- **Weitere Anpassungen nach Damodaran** (Leasing, Marketingaufwand).
+- **Weitere Anpassungen nach Damodaran:** Marketingaufwand als Investition, Kapitalkosten, die in Jahr 6 bis 10
+  auf die der stabilen Phase gleiten, und ein auch um die Kasse bereinigtes Beta. Alle drei gehen mit den
+  vorhandenen Daten; in einer Testrechnung mit 132 Unternehmen änderte der Übergang der Kapitalkosten die Werte
+  im Median kaum (−0,4 %), einzeln aber um bis zu 30 %.
 - **Rückblick über längere Haltedauern.** Die gespeicherten Bewertungen des systematischen Rückblicks lassen
   sich ohne neue Rechnung über drei bis fünf Jahre auswerten, zusätzlich gegen einen gleich gewichteten Index
   (SPXEW liegt vor), mit Dividenden und gegen eine einfache Vergleichsregel (z. B. Kurs-Gewinn-Verhältnis).

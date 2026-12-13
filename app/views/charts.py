@@ -60,14 +60,21 @@ def base_year_steps(v: Valuation, x) -> list[dict]:
     """Die Positionen vom Ausgangswert zum freien Cashflow – mit Formel und Quelle für die Erklärung."""
     c = v.computed
     if v.path == "FCFF":
-        taxes = x.ebit * c["tax_rate"]
+        ebit, lease = c.get("ebit_adjusted", x.ebit), c.get("lease_interest", 0.0)
+        taxes = ebit * c["tax_rate"]
+        leasing = [dict(name="Zinsanteil Leasing", kind="relative", value=lease,
+                        formula="Leasingschulden (Vorjahr) × Fremdkapitalzins vor Steuern",
+                        text="Die Leasingschulden stehen schon bei den Schulden – ihr Zinsanteil gehört darum nicht "
+                             "zu den operativen Kosten (Damodaran).")] if lease else []
         return [
             dict(name="Umsatz", kind="absolute", value=x.revenue,
                  formula="Summe revenue der letzten 4 Quartale", text="Alles, was in 12 Monaten verkauft wurde."),
             dict(name="Operative Kosten", kind="relative", value=-(x.revenue - x.ebit),
                  formula="Umsatz − EBIT", text="Herstellkosten, Forschung, Vertrieb und Verwaltung."),
-            dict(name="EBIT", kind="total", value=x.ebit,
-                 formula="Summe operatingIncome der letzten 4 Quartale", text="Operatives Ergebnis vor Zinsen und Steuern."),
+            *leasing,
+            dict(name="EBIT", kind="total", value=ebit,
+                 formula="Summe operatingIncome der letzten 4 Quartale" + (" + Zinsanteil Leasing" if lease else ""),
+                 text="Operatives Ergebnis vor Zinsen und Steuern."),
             dict(name="Steuern", kind="relative", value=-taxes,
                  formula=f"EBIT × Steuersatz ({de(c['tax_rate'] * 100, 2)} %)", text="Steuern auf das operative Ergebnis (3.3)."),
             dict(name="EBIT nach Steuern", kind="total", value=c["after_tax_ebit"],

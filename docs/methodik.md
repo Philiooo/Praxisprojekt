@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.5.4**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.5.5**.
 
 ## Inhalt
 
@@ -59,6 +59,7 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `REPORT_DELAY_DAYS` | 45 | Ersatzregel für die Veröffentlichung eines Quartals | SEC-Frist 10-Q: 40 Tage |
 | `return_floor` | an (2.5) | stabile Kapital- bzw. Eigenkapitalrendite mindestens die Kapitalkosten der stabilen Phase | Damodaran: auf Dauer keine Rendite unter den Kapitalkosten |
 | `NEGATIVE_EQUITY` | – (2.5) | Abbruch, wenn der Eigenkapitalwert ≤ 0 ist | begrenzte Haftung: eine Aktie ist nie weniger als 0 wert |
+| `lease_interest` | – (2.5.5) | Zinsanteil des Leasings = Leasingschulden × Fremdkapitalzins vor Steuern | Damodaran; Zinssatz der Leasingverträge unbekannt, daher der Zins aus dem Rating |
 
 ### Zyklische Unternehmen (`app/domain/cycle.py`, Modell 2.5)
 
@@ -81,6 +82,7 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `MAX_PRICE_AGE_DAYS` | 10 | ältester zulässiger Kurs vor dem Stichtag |
 | `MIN_PEERS` | 5 | Mindestzahl Vergleichsunternehmen für den Branchenmedian der FK-Quote |
 | `MARKET_INDEX` | `^GSPC` | Marktportfolio für Beta und Rückblick |
+| `LEASE_FIELD` | `capitalLeaseObligations` | Leasingschulden (2.5.5), aus der Bilanz ein Jahr vor dem letzten Quartal; in `totalDebt` bereits enthalten |
 
 ### Nutzungsdauer der F&E (`app/domain/rd_life.py`)
 
@@ -200,7 +202,9 @@ Umsetzung: `value_fcff` in `domain/valuation.py`. Jeder Schritt erscheint mit Za
 | Schritt | Formel | WI |
 |---|---|---|
 | Steuersatz $t$ | Steueraufwand ÷ Ergebnis vor Steuern, begrenzt auf 0–99 % | (3.3) |
-| EBIT nach Steuern | EBIT × (1 − $t$) | (3.3) |
+| Zinsanteil Leasing | Leasingschulden (Vorjahr) × ($r_f$ + Aufschlag); bei normalisierter Marge Aufschlag aus der Zinsdeckung mit normalem EBIT | – (2.5.5) |
+| EBIT inkl. Leasing | EBIT + Zinsanteil Leasing; Zinsdeckung und Rating bleiben beim ausgewiesenen EBIT | – (2.5.5) |
+| EBIT nach Steuern | EBIT inkl. Leasing × (1 − $t$) | (3.3) |
 | Netto-Reinvestition | CapEx − Abschreibungen + ΔWorking Capital | Tab. 5.2 |
 | FCFF | EBIT nach Steuern − Netto-Reinvestition | (3.6) |
 | Netto-Investition Forschung | F&E-Aufwand − Abschreibung der kapitalisierten F&E | – (2.0.0) |
@@ -209,7 +213,7 @@ Umsetzung: `value_fcff` in `domain/valuation.py`. Jeder Schritt erscheint mit Za
 | Kapitalrendite (ROC) | (EBIT nach Steuern + Netto-Investition Forschung) ÷ investiertes Kapital | (3.1) |
 | Kapitalrendite bei Kapital ≤ 0 | (EBIT nach Steuern + Netto-Investition Forschung) ÷ Umsatz × Median(Umsatz ÷ Kapital) der Branche | – (2.4.0) |
 | Reinvestitionsquote | (Netto-Reinvestition + Netto-Investition Forschung) ÷ Gewinn wie in der Zeile darüber | (3.4) |
-| Normalisierung | ROC = Σ Gewinn ÷ Σ Kapital, Reinvestitionsquote = Σ Reinvestition ÷ Σ Gewinn über bis zu 5 Jahre | – (2.0.0) |
+| Normalisierung | ROC = Σ Gewinn ÷ Σ Kapital, Reinvestitionsquote = Σ Reinvestition ÷ Σ Gewinn über bis zu 5 Jahre; Gewinn je Jahr inkl. Zinsanteil Leasing × (1 − $t_{\text{gesetzlich}}$) (2.5.5) | – (2.0.0) |
 | Startwachstum | Reinvestitionsquote × ROC, höchstens 15 % | (3.2) |
 | Beta (bottom-up) | Median der um die Verschuldung bereinigten Betas der Vergleichsgruppe × $(1 + (1-t_{\text{gesetzlich}})\,D/E)$ | – (2.3.0) |
 | Eigenkapitalkosten | $r_f + \beta \cdot \text{ERP}$ | (3.12) |
@@ -224,7 +228,7 @@ Umsetzung: `value_fcff` in `domain/valuation.py`. Jeder Schritt erscheint mit Za
 | Konvergenz | Wachstum, Reinvestitionsquote und Steuersatz laufen linear in zehn Schritten vom Start- zum Zielwert | (5.1) |
 | Terminal Value | FCFF$_{11}$ ÷ (WACC stabil − Dauerwachstum), abgezinst mit dem WACC über 10 Jahre | (3.24) |
 | Unternehmenswert | Barwerte Jahre 1–10 + Barwert Terminal Value | (3.25) |
-| Eigenkapitalwert | Unternehmenswert + Kasse + kurz- und langfristige Wertpapiere − Schulden | (3.26) |
+| Eigenkapitalwert | Unternehmenswert + Kasse + kurz- und langfristige Wertpapiere − Schulden (inkl. Leasing) − Minderheitsanteile − Vorzugsaktien | (3.26), ergänzt (2.5.5) |
 | Wert je Aktie | Eigenkapitalwert ÷ verwässerte Aktienanzahl | – |
 
 **Einheitliche Marge.** Die EBIT-Marge und die F&E-Marge des Basisjahres gelten unverändert für alle zehn Jahre
@@ -337,7 +341,7 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | nur US-Unternehmen des S&P 500 |
 | Größenabhängige ICR-Tabelle | nicht nötig | nur Large Caps (so auch WI 9.5.4) |
 
-### 8.4 Über das WI-Konzept hinaus (Versionen 2.0.0 bis 2.5.4)
+### 8.4 Über das WI-Konzept hinaus (Versionen 2.0.0 bis 2.5.5)
 
 | Änderung | WI-Projekt | Umsetzung | Grund |
 |---|---|---|---|
@@ -348,6 +352,8 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | Vorübergehender Verlust | Abbruch | Normalisierung wie zyklisch (2.5) | Intel 2024: Marge −0,8 %, Median 26 % |
 | Stabile Rendite | höchstens Kapitalkosten + 5 %-Punkte | zusätzlich mindestens die Kapitalkosten (2.5) | Rendite unter dem Dauerwachstum ergab einen negativen Terminal Value |
 | Eigenkapitalwert ≤ 0 | – | Abbruch (2.5) | begrenzte Haftung |
+| Leasing | – | Zinsanteil zurück zum EBIT (2.5.5) | Leasingschulden stehen bei FMP schon in den Schulden; ohne Anpassung doppelt gezählt |
+| Minderheitsanteile, Vorzugsaktien | – | vom Eigenkapitalwert abgezogen (2.5.5) | gehören nicht den Stammaktionären |
 | Stichtagsregel | – | Einreichungsdatum statt 45 Tage | Jahresberichte in 70,6 % der Fälle später als 45 Tage eingereicht |
 | Rückblick | – | Kursänderung minus Änderung des S&P 500 | In guten Börsenjahren steigt fast jede Aktie |
 
@@ -387,6 +393,36 @@ Wirkung am 16.10.2024 (Bewertungsübersicht, 2.4.0 → 2.5.4): NRG +423 % → ni
 APA +418 % → +49 %, United Airlines −1.521 % → +141 %; kein negativer fairer Wert mehr; 49 von 500 Mitgliedern
 nicht bewertbar (davon 34 „Schulden übersteigen den Unternehmenswert“, README 3.9). Grenzen: README Kap. 6.
 
+**Leasing, Minderheitsanteile und Vorzugsaktien (2.5.5).** Ein Abgleich der gesamten Rechenlogik mit Damodaran
+(Dezember 2026) ergab zwei Lücken, die sich mit den vorhandenen Daten schließen ließen:
+
+1. *Leasing.* Die bisherige Annahme „Operating Leases fehlen in den Daten“ (Abschnitt 10, bis 2.5.4) war falsch:
+   `totalDebt` von FMP enthält die Leasingschulden bereits (McDonald's 06/2024: 52,0 Mrd. \$ Schulden, davon
+   12,8 Mrd. \$ Leasing; ebenso Costco, Starbucks). Das Modell zog das Leasing also schon als Schuld ab, ließ die
+   Leasingraten aber vollständig im EBIT – das Leasing zählte doppelt. Damodaran rechnet in diesem Fall den
+   Zinsanteil aus den operativen Kosten heraus. Umsetzung: Leasingschulden zu Beginn des Basisjahres ×
+   Fremdkapitalzins vor Steuern; dasselbe für jedes Vorjahr der Normalisierung (nach Steuern) und, mit dem
+   heutigen Anteil am Umsatz, für die Zielmarge zyklischer Unternehmen (vor 2019 standen Operating Leases nicht
+   in der Bilanz, die Margen der Vorjahre lassen sich nicht einzeln bereinigen). Im Verlustjahr mit
+   normalisierter Marge kommt der Zins aus dem Rating mit normalem EBIT – mit dem Rating des Verlustjahres hätte
+   Dollar Tree einen Leasingzins von rund 20 % erhalten und den fünffachen Wert. Manche Unternehmen (Apple) weisen
+   die Leasingschulden nur im Jahresbericht aus; in den Quartalen fehlen sie dann in beiden Feldern. Weil das
+   Leasing aus dem Quartal genau ein Jahr vor dem letzten stammt, also aus derselben Art von Bericht wie die
+   Schulden, bleibt die Rechnung konsistent.
+2. *Minderheitsanteile und Vorzugsaktien* (`minorityInterest`, `preferredStock`, letztes Quartal) werden vom
+   Eigenkapitalwert abgezogen. Die bisherige Einschätzung „bei Großunternehmen meist von geringer Bedeutung“
+   traf nicht zu: In einer Testrechnung mit 132 Unternehmen änderte sich der Wert bei 34, z. B. Sempra −52 %,
+   NextEra −34 %, Emerson −31 %, Freeport −17 %, Occidental −15 % (Vorzugsaktien von Berkshire Hathaway).
+
+Geprüft und nicht umgesetzt (dieselbe Testrechnung): Übernahmen als Reinvestition (eine einzelne Großübernahme
+in fünf Jahren treibt das Wachstum: Amgen +270 %, Broadcom +141 %), Wachstum fünf Jahre halten statt ab Jahr 1
+senken (WI-Vorgabe; ±30 % ohne erkennbaren Vorteil), Kapitalkosten in Jahr 6–10 auf die der stabilen Phase
+gleiten lassen (Median −0,4 %, einzeln ±30 %; Ausblick).
+
+Wirkung am 16.10.2024 (Bewertungsübersicht, 2.5.4 → 2.5.5): 452 statt 451 bewertet, 48 statt 49 nicht
+bewertbar (davon 33 „Schulden übersteigen den Unternehmenswert“), Median der Abweichung −51,1 % statt −50,5 %;
+Apple unverändert 120,23 \$, JPMorgan (FCFE) unverändert.
+
 ### 8.5 Wirkung (Apple zum 16.10.2024)
 
 | Rechenweg | Startwachstum | Fairer Wert |
@@ -400,6 +436,7 @@ nicht bewertbar (davon 34 „Schulden übersteigen den Unternehmenswert“, READ
 | **Modell 2.1.0** | **3,98 %** | **117,93 \$** |
 | **Modell 2.2.0** | **3,98 %** | **114,64 \$** |
 | **Modell 2.3.0** | **3,98 %** | **120,23 \$** |
+| Modell 2.4.0 bis 2.5.5 | 3,98 % | 120,23 \$ (unverändert) |
 
 Version 2.1.0 ändert bei Apple nichts: Die Branche „Consumer Electronics“ ist Damodarans „Electronics“ mit
 5 Jahren zugeordnet, also derselben Dauer wie zuvor. JPMorgan wird im FCFE-Pfad ohne F&E bewertet. Die Wirkung
@@ -579,18 +616,21 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Steuersatz | gesetzlicher Satz einschließlich der Steuern der Bundesstaaten (USA, Januar 2026: 25,63 %) | nur Bund: 21 % ab 2018, 35 % davor | **Daten:** eine Zeitreihe der Sätze mit Bundesstaaten liegt nicht vor; die festen Bundessätze sind gesetzlich belegt |
 | Nutzungsdauer F&E | je Branche nach R&DConv.xls, im Einzelfall auch je Unternehmen | je Branche nach R&DConv.xls; eine Tabelle für alle Stichtage | **Daten:** Die Tabelle liegt nur als ein Stand ohne Datum vor, nicht als Zeitreihe; die Branchennamen (Value Line) müssen den FMP-Branchen von Hand zugeordnet werden (Abschnitt 13) |
 | Weitere Kapitalisierungen | in Einzelfällen auch Marketing (Markenaufbau) oder Schulung | nicht | **Aufwand:** Abgrenzung ist eine Einzelfallentscheidung je Unternehmen und nicht automatisierbar |
-| Leasing | Leasingverpflichtungen als Schulden | nicht gesondert | **Daten:** nur `capitalLeaseObligations` vorhanden, Verpflichtungen aus Operating Leases fehlen |
+| Leasing | Leasingschulden als Schulden, Zinsanteil zurück ins EBIT; Zinssatz aus den Verträgen | wie Damodaran seit 2.5.5; Zinssatz = Fremdkapitalzins aus dem Rating | **Daten:** Zinssatz der Leasingverträge und Leasingaufwand nicht im Datenbestand. Bis 2.5.4 stand hier „Operating Leases fehlen“ – das traf nicht zu, sie sind in `totalDebt` enthalten (8.4) |
 | Normalisierung | Margen über einen ganzen Konjunkturzyklus; bei Rohstoffunternehmen zusätzlich ein normaler Rohstoffpreis | zyklische Unternehmen (Umsatz-Beta) und vorübergehende Verluste: Marge, Rendite und Reinvestitionsquote als Median über 10 Jahre (seit 2.5); sonst Summen über 5 Jahre und Marge des Basisjahres | **Daten:** keine Rohstoffpreise im Datenbestand; die Erkennung über das Umsatz-Beta ist eine eigene Regel |
 | Eigenkapital in Schieflage | Eigenkapital als Option auf den Unternehmenswert (Black-Scholes) | Abbruch bei Eigenkapitalwert ≤ 0 (seit 2.5) | **Daten:** Laufzeit der Schulden fehlt; die meisten Fälle sind Versorger, bei denen das FCFF-Modell selbst nicht passt |
 | Versorger, REITs | oft Dividendenmodell | FCFF wie alle anderen | **Aufwand:** ein dritter Bewertungspfad |
 | Unternehmenstypen | eigenes Vorgehen je Lebensphase (z. B. junge Unternehmen über Umsatz und Zielmarge) | Typ wird erkannt, bewertet wird mit Standardparametern | **Aufwand** und **WI-Vorgabe** (WI Kap. 4, 9.5) |
 | Mitarbeiteroptionen | Wert der ausstehenden Optionen vom Eigenkapitalwert abziehen | verwässerte Aktienanzahl | **Daten:** keine Angaben zu Anzahl, Ausübungspreis und Laufzeit der Optionen |
-| Minderheitsanteile, Beteiligungen | Minderheitsanteile abziehen, Beteiligungen gesondert bewerten | nicht | **Aufwand**; bei den betrachteten Großunternehmen meist von geringer Bedeutung |
+| Minderheitsanteile, Vorzugsaktien | abziehen, Minderheiten möglichst zum Marktwert | seit 2.5.5 zum Buchwert abgezogen | **Daten:** kein Marktwert der Minderheitsanteile. Bis 2.5.4 nicht abgezogen („meist von geringer Bedeutung“) – das traf nicht zu (8.4) |
+| Beteiligungen | gesondert bewerten | zum Buchwert (kurz- und langfristige Wertpapiere) addiert | **Daten:** keine Angaben zu den Beteiligungen |
+| Kapitalkosten in der Übergangsphase | gleiten in Jahr 6–10 auf die der stabilen Phase | bis Jahr 10 der heutige WACC, danach der stabile | **WI-Vorgabe**; mit den Daten möglich, im Mittel ohne Wirkung (Ausblick) |
+| Übernahmen | zählen als Reinvestition, über viele Jahre gemittelt | nur CapEx | **Daten:** fünf Jahre reichen nicht, um Großübernahmen zu glätten (Test: Amgen +270 %) |
 
 Diese Abweichungen sind keine Fehler, sondern bewusste Vereinfachungen eines automatisierten Modells, das ohne
 Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Das Bottom-up-Beta
-(seit 2.3.0), die branchenabhängige Nutzungsdauer der Forschung (seit 2.1.0) und die Normalisierung über den
-Zyklus (seit 2.5) sind inzwischen umgesetzt.
+(seit 2.3.0), die branchenabhängige Nutzungsdauer der Forschung (seit 2.1.0), die Normalisierung über den
+Zyklus (seit 2.5) sowie Leasing, Minderheitsanteile und Vorzugsaktien (seit 2.5.5) sind inzwischen umgesetzt.
 
 ---
 
@@ -612,10 +652,11 @@ Zyklus (seit 2.5) sind inzwischen umgesetzt.
 | 2.5.2 | stabile Rendite mindestens die Kapitalkosten; Abbruch bei Eigenkapitalwert ≤ 0 |
 | 2.5.3 | vorübergehender Verlust (Marge ≤ 0, Median > 0) wie zyklisch normalisiert |
 | 2.5.4 | vorübergehender Verlust auch bei Ergebnis vor Steuern ≤ 0: Steuersatz 0 im Verlustjahr |
+| 2.5.5 | Zinsanteil des Leasings zurück ins EBIT; Minderheitsanteile und Vorzugsaktien vom Eigenkapitalwert abgezogen (8.4) |
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`). Die
 Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht zum 16.10.2024 geprüft; der Rückblick
-ist mit 2.5.4 gerechnet.
+ist mit 2.5.4 und 2.5.5 gerechnet.
 
 ---
 
@@ -628,7 +669,7 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 |---|---|---|
 | Stichtage | 15.11.2015 bis 15.11.2024, einer je Jahr | Berichte zum dritten Quartal sind eingereicht (SEC-Frist 40 Tage); Zeiträume überlappen sich nicht |
 | Unternehmen | alle Mitglieder des S&P 500 am Stichtag (`members_at`) | kein Survivorship-Bias bei der Auswahl |
-| Modell | Version 2.5.4 (frühere Läufe mit 2.3.0 und 2.4.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
+| Modell | Version 2.5.5 (frühere Läufe mit 2.3.0, 2.4.0 und 2.5.4), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
 | Haltedauer | 365 Tage (`HOLDING_DAYS`) | WI Tab. 6.3 ist eine Indikation zum Stichtag |
 | Rendite | Schlusskurs am oder vor dem Ende ÷ am oder vor dem Stichtag − 1, Kurs höchstens 10 Tage alt | wie der Kurs in der Bewertung; ohne Dividenden, Aktie und Index gleich |
 | Mehrrendite | Rendite der Aktie − Rendite des S&P 500 (^GSPC) im selben Zeitraum | in guten Jahren steigt fast jede Aktie |
@@ -637,9 +678,10 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 | Nicht bewertbar | Abbruch nach Abschnitt 7: Unternehmen fehlt in diesem Jahr | WI Kap. 6.2.3 |
 | Kein Kurs ein Jahr später | Unternehmen fällt heraus, Anzahl je Jahr wird ausgegeben | Übernahme, Insolvenz, Wechsel des Tickers |
 
-Ergebnis in Kürze (Modell 2.5.4): 5.001 Bewertungsversuche, 4.359 bewertbar (642 Abbrüche, 12,8 %), 38 ohne
-Kurs ein Jahr später, 4.321 ausgewertet. Mittlere Rangkorrelation −0,01 (FCFF −0,01, FCFE −0,07), positiv in 4
-von 10 Jahren; Q1 −3,1 %, Q5 −2,3 % Mehrrendite im Mittel. Mit 2.4.0 waren es 4.441 Fälle, Rangkorrelation
+Ergebnis in Kürze (Modell 2.5.5): 5.001 Bewertungsversuche, 4.346 bewertbar (655 Abbrüche, 13,1 %), 38 ohne
+Kurs ein Jahr später, 4.308 ausgewertet. Mittlere Rangkorrelation −0,01 (FCFF −0,01, FCFE −0,07), positiv in 4
+von 10 Jahren; Q1 −2,9 %, Q5 −2,3 % Mehrrendite im Mittel. Mit 2.5.4 waren es 4.321 Fälle, Q1 −3,1 %, Q5
+−2,3 %, Rangkorrelation −0,01. Mit 2.4.0 waren es 4.441 Fälle, Rangkorrelation
 +0,01, Q1 −3,7 %, Q5 −4,9 % – derselbe Befund.
 
 ---

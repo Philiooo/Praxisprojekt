@@ -1,6 +1,7 @@
 """Tests der Weiterentwicklung nach Damodaran (Modell 2.x): normalisiertes Basisjahr, kapitalisierte Forschung
 und Entwicklung (Nutzungsdauer je Branche), gesetzlicher Steuersatz, stabile Phase, Bottom-up-Beta,
-marktbereinigter Rückblick, Kapitalrendite bei negativem Kapital (2.4), zyklische Unternehmen (2.5)."""
+marktbereinigter Rückblick, Kapitalrendite bei negativem Kapital (2.4), zyklische Unternehmen (2.5),
+Leasing und Minderheitsanteile (2.5.5)."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -11,8 +12,8 @@ from app.domain.beta import beta_from_returns, peer_median, relever, unlever
 from app.domain.check_valuation import APPLE, ICR_2024, JPM
 from app.domain.cycle import Sensitivity, assess_cycle, margin_path, revenue_sensitivity, temporary_loss
 from app.domain.rd_life import DAMODARAN_RD_GROUPS, DAMODARAN_RD_LIFE, FMP_TO_DAMODARAN, RD_LIFE_MAX, rd_life
-from app.domain.valuation import (PastYear, ValuationError, free_cash_flow_to_firm, marginal_tax_rate, normalized_base,
-                                  research_asset, value_fcfe, value_fcff)
+from app.domain.valuation import (PastYear, ValuationError, free_cash_flow_to_firm, interest_coverage, marginal_tax_rate,
+                                  normalized_base, research_asset, synthetic_rating, value_fcfe, value_fcff)
 from app.pipeline.history import backtest
 
 UTC = timezone.utc
@@ -329,3 +330,51 @@ def test_loss_year_with_normalized_margin_is_valued_without_tax():
     assert v.intrinsic_value > 0
     with pytest.raises(ValuationError, match="keine normalisierbaren Vorjahre"):
         value_fcff(replace(loss, cycle_margin=0.25, past_years=None), ICR_2024)
+
+
+# --------------------------------------------------------------------------- Modell 2.5.5: Leasing, Minderheiten
+
+
+def test_lease_interest_is_added_back_to_ebit():
+    """Leasingschulden stehen schon in den Schulden -> Zinsanteil (Leasing × (Zins + Aufschlag)) zurück ins EBIT."""
+    plain = value_fcff(APPLE, ICR_2024)
+    v = value_fcff(replace(APPLE, lease_liabilities=10_000), ICR_2024)
+    interest = 10_000 * (APPLE.risk_free_rate + plain.computed["default_spread"])
+    assert v.computed["lease_interest"] == pytest.approx(interest)
+    assert v.computed["ebit_adjusted"] == pytest.approx(APPLE.ebit + interest)
+    assert v.computed["icr"] == plain.computed["icr"]               # Zinsdeckung bleibt beim ausgewiesenen EBIT
+    assert v.intrinsic_value > plain.intrinsic_value
+    assert plain.computed["lease_interest"] == 0                    # ohne Leasing wie bisher
+
+
+def test_lease_interest_also_raises_past_earnings_and_the_cycle_margin():
+    """Die Vorjahre bekommen den Zinsanteil nach Steuern, die Zielmarge den heutigen Anteil am Umsatz."""
+    past = [PastYear(f"Jahr {i}", 100.0, 30.0, 500.0, lease=50.0) for i in range(8)]
+    x = replace(APPLE, past_years=past, cycle_margin=0.25, lease_liabilities=10_000)
+    v = value_fcff(x, ICR_2024)
+    rate = v.computed["lease_rate"]
+    earnings = 100.0 + 50.0 * rate * (1 - v.computed["tax_rate"])          # WI-Apple: ohne gesetzlichen Satz
+    assert v.computed["roc"] == pytest.approx(earnings / 500.0)
+    assert v.computed["reinvestment_rate"] == pytest.approx(30.0 / earnings)
+    assert v.computed["ebit_margin_stable"] == pytest.approx(0.25 + 10_000 * rate / APPLE.revenue)
+
+
+def test_minority_interest_and_preferred_stock_are_deducted():
+    """Minderheitsanteile und Vorzugsaktien gehören nicht den Stammaktionären (Damodaran)."""
+    plain = value_fcff(APPLE, ICR_2024)
+    v = value_fcff(replace(APPLE, minority_interest=3_000, preferred_stock=2_000), ICR_2024)
+    assert v.bridge["equity_value"] == pytest.approx(plain.bridge["equity_value"] - 5_000)
+    assert v.bridge["enterprise_value"] == pytest.approx(plain.bridge["enterprise_value"])
+    assert v.intrinsic_value == pytest.approx(plain.intrinsic_value - 5_000 / APPLE.diluted_shares)
+
+
+def test_lease_rate_comes_from_the_normal_ebit_in_a_loss_year():
+    """Verlustjahr mit normalisierter Marge: Der Leasingzins kommt aus der Zinsdeckung mit dem normalen EBIT, nicht aus
+    der schlechtesten Bonitätsstufe des Verlustjahres."""
+    loss = replace(APPLE, ebit=-0.02 * APPLE.revenue, income_before_tax=-0.03 * APPLE.revenue, income_tax_expense=0.0,
+                   past_years=years(*[(100.0, 30.0, 500.0)] * 8), cycle_margin=0.25, lease_liabilities=10_000,
+                   interest_expense=3_000)
+    v = value_fcff(loss, ICR_2024)
+    assert v.computed["lease_rate"] < APPLE.risk_free_rate + v.computed["default_spread"]
+    normal_icr = interest_coverage(0.25 * APPLE.revenue, 3_000, APPLE.interest_income)[0]
+    assert v.computed["lease_rate"] == pytest.approx(APPLE.risk_free_rate + synthetic_rating(normal_icr, ICR_2024)[1])

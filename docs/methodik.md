@@ -457,7 +457,9 @@ die stabile Phase. Wirkung am 16.10.2024: 14 Werte ändern sich um mehr als 1 % 
 −62 % → −2 %, ServiceNow −80 % → −39 %, Tesla −68 % → +22 %). Netflix und Palantir werden nicht erfasst.
 Stabilität: Bei Grenzfällen wechselt die Methode; von 92 Sprüngen über 25 % in zwölf Wachstumsunternehmen
 (2017–2024) liegen 23 an einem Wechsel, und für einzelne Unternehmen nimmt die Zahl der Sprünge zu (Epam 2 → 7).
-Eine Schwelle von 15 % statt 20 % erzeugte mehr Wechsel. Es gibt keine Hysterese und keine Mischung; beides wäre
+Eine Schwelle von 15 % statt 20 % erzeugte mehr Wechsel. Sensitivität (README 5.5): Schwelle 15/20/25 %, Obergrenze 20/30/40 % und 3/5/7 Jahre volles Wachstum ändern die
+Rangkorrelation des Rückblicks nicht (−0,004 bis −0,005); die Parameter bestimmen nur, welche und wie viele Unternehmen
+die Umsatzmethode bekommen. Es gibt keine Hysterese und keine Mischung; beides wäre
 ein möglicher nächster Schritt. Die Zahlen der Regeln (Schwellen, Obergrenzen, Zeiträume) sind Entscheidungen dieses Projekts für den automatischen
 Betrieb, keine Vorgaben von Damodaran, der sie je Unternehmen von Hand setzt. Funds from Operations (FFO) für REITs
 werden nicht verwendet, weil sich nicht belegen ließ, dass Damodaran sie so einsetzt. Beide Regeln verbessern die Nähe zum Buch und die Abdeckung, nicht die Vorhersage

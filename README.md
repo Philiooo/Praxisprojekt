@@ -1438,6 +1438,29 @@ dreht sich das Bild ohne erkennbare Reihenfolge, und „Kaufen“ liegt hinter �
 bleibt in allen sechs Auswertungen zwischen −0,01 und +0,02. Eine stabile Aussage für längere Haltedauern lässt sich
 damit nicht ableiten ([7](#7-fazit-und-ausblick)).
 
+**Sensitivität der eigenen Parameter der Umsatzmethode (2.7.0).** Schwelle (20 %), Obergrenze des Startwachstums
+(30 %) und Dauer des vollen Wachstums (5 Jahre) sind Entscheidungen dieses Projekts. Um zu zeigen, ob das Ergebnis von
+ihnen abhängt, wurde der Rückblick (10 Stichtage, 1 Jahr, Kurs) mit je einem geänderten Wert neu gerechnet. Die
+Messung läuft über die Datendateien ohne Datenbank und weicht daher in der dritten Stelle vom Hauptlauf ab (4.485
+statt 4.494 Fälle).
+
+| Variante | Firmen-Stichtage mit Umsatzmethode | Q1 (günstigste) | Q5 (teuerste) | Rangkorrelation (Mittel) |
+|---|---:|---:|---:|---:|
+| **Basis: Schwelle 20 %, Obergrenze 30 %, 5 Jahre volles Wachstum** | 178 | −2,9 % | −2,7 % | −0,004 |
+| Schwelle 15 % | 312 | −2,6 % | −2,9 % | −0,005 |
+| Schwelle 25 % | 105 | −2,9 % | −2,6 % | −0,005 |
+| Obergrenze 20 % | 178 | −3,1 % | −2,6 % | −0,005 |
+| Obergrenze 40 % | 178 | −2,9 % | −2,7 % | −0,004 |
+| 3 Jahre volles Wachstum | 178 | −2,9 % | −2,8 % | −0,004 |
+| 7 Jahre volles Wachstum | 178 | −2,9 % | −2,8 % | −0,004 |
+
+**Befund:** Die Rangkorrelation liegt in allen Varianten bei −0,004 bis −0,005, der Abstand zwischen günstigster und
+teuerster Gruppe bleibt innerhalb von etwa 0,5 Prozentpunkten. Das Ergebnis, dass die Abweichung nichts vorhersagt,
+hängt also nicht an diesen Parametern. Die Schwelle bestimmt, wie viele Unternehmen die Umsatzmethode bekommen (105 bei
+25 %, 178 bei 20 %, 312 bei 15 % von rund 4.500); Obergrenze und Dauer ändern nur die Werte dieser Unternehmen. Die
+Wahl der Parameter ist damit eine Frage der Plausibilität (Corona-Erholer und Energiewerte bei 15 % bis 20 %, siehe
+[3.8](#38-verfeinerungen-des-modells)), nicht der Vorhersagegüte.
+
 ---
 
 ## 6 Grenzen des Modells

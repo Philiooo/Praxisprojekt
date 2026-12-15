@@ -1318,13 +1318,13 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.320 Quartalsbericht
 
 | Vorgang | gemessene Dauer (Modell 2.7.1) |
 |---|---|
-| Import aller Rohdaten (einmalig) | ca. 7,5 min |
+| Import aller Rohdaten (einmalig) | ca. 7,3 min (437 s) |
 | Einzelbewertung (inkl. Branchenmedian und Bottom-up-Beta; Microsoft) | 1,4 s |
 | Einzelbewertung, Branche bereits berechnet (Nvidia, gleicher Sektor und Stichtag) | 0,5 s |
-| Verlauf: alle Quartale eines Unternehmens (40 Stichtage, beim ersten Bewerten automatisch; Coca-Cola, PepsiCo) | ca. 29 s |
+| Verlauf: alle Quartale eines Unternehmens (40 Stichtage, beim ersten Bewerten automatisch; Walmart, Procter & Gamble) | ca. 28 s |
 | Seite Branche (erster Aufruf, Sektor Healthcare) | 0,5 s |
 | Systematischer Rückblick: 5.001 Bewertungsversuche an 10 Stichtagen ([5.5](#55-systematischer-rückblick)) | ca. 3,6 min |
-| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf) | ca. 27 s |
+| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf) | ca. 31 s |
 
 Maßnahmen für kurze Antwortzeiten:
 

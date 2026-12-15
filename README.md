@@ -348,7 +348,7 @@ Minderheitsanteile und Vorzugsaktien vom Eigenkapitalwert ab. Version 2.6.0 folg
 und Zahlungsnetzwerke, Börsen, Datenanbieter und Versicherungsmakler werden wie Industrieunternehmen bewertet (FCFF).
 Version 2.7.0 (15.12.2026) setzt zwei weitere Punkte aus dem Buch um: REITs und regulierte Versorger werden über ihre
 Ausschüttungen bewertet (Dividendenmodell), und nachhaltig stark wachsende Unternehmen über eine Umsatzprojektion mit
-Zielmarge und Kapitalbedarf der Branche. Maßgeblich ist 2.7.0.
+Zielmarge und Kapitalbedarf der Branche. Version 2.7.1 ersetzt im Eigenkapitalpfad ein Verlustjahr durch den Durchschnitt der Vorjahre. Maßgeblich ist 2.7.1.
 
 ### 3.2 Stichtagsprinzip
 
@@ -667,7 +667,7 @@ nicht im Modell.
 Das Modell bricht bewusst ab, wenn die Rechnung keinen sinnvollen Wert liefern würde; eine Zahl, die sich nicht
 begründen lässt, wäre schlechter als keine (WI Kap. 6.2.3). Den Grund zeigt die Bewertungsübersicht je
 Unternehmen im Reiter „Nicht bewertbar“, der Investment-Check als Meldung. Am 16.10.2024 betraf das 30 von 500
-Mitgliedern (6,0 %), im systematischen Rückblick 505 von 5.001 Bewertungsversuchen (10,1 %,
+Mitgliedern (6,0 %), im systematischen Rückblick 466 von 5.001 Bewertungsversuchen (9,3 %,
 [5.5](#55-systematischer-rückblick)).
 
 | Grund (Meldung) | Was dahintersteckt | 16.10.2024 | Beispiele |
@@ -1139,7 +1139,7 @@ derselbe Code wie im Betrieb von der Abfrage bis zur Speicherung durchläuft.
 Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
 Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
 verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet. Der
-Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.7.0
+Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.7.1
 unverändert durch.
 
 
@@ -1190,7 +1190,7 @@ Wachstum und nur 76,40 \$. Apples eigentliche Investition ist die Forschung (30,
 plausibles Wachstum von 3,98 %. Zugleich sinkt die Kapitalrendite von 72 % auf 47 %, weil 72,6 Mrd. \$
 Forschungsvermögen zum investierten Kapital zählen.
 
-| | Modell 2.7.0 |
+| | Modell 2.7.1 |
 |---|---|
 | Fairer Wert | 120,94 \$ |
 | Kurs am 16.10.2024 | 231,78 \$ |
@@ -1199,7 +1199,7 @@ Forschungsvermögen zum investierten Kapital zählen.
 
 Dass der Endwert nahe am WI-Rechenweg liegt (120,94 \$ gegenüber 117,30 \$), ist für diesen Stichtag
 Zufall: Die Effekte heben sich hier weitgehend auf. Der Unterschied zeigt sich im **Verlauf**. Verglichen werden
-die Quartalsbewertungen von Anfang 2016 bis Ende 2024 (je 36 Stichtage, Modell 2.7.0; für Apple und JPMorgan ändert 2.7.0 nichts):
+die Quartalsbewertungen von Anfang 2016 bis Ende 2024 (je 36 Stichtage, Modell 2.7.1; für Apple und JPMorgan ändern 2.7.0 und 2.7.1 nichts):
 
 | | Apple | JPMorgan |
 |---|---|---|
@@ -1315,7 +1315,7 @@ Maßnahmen für kurze Antwortzeiten:
 
 Ein Rückblick über ein einzelnes Unternehmen mit überlappenden Jahresfenstern kann nichts belegen
 ([6](#6-grenzen-des-modells)). Um die Frage zu beantworten, ob die Abweichung zwischen fairem Wert und Kurs als
-Kaufsignal taugt, wurde das Modell (Version 2.7.0) auf alle Unternehmen angewendet
+Kaufsignal taugt, wurde das Modell (Version 2.7.1) auf alle Unternehmen angewendet
 (`python -m app.pipeline.backtest`):
 
 - **Stichtage:** jeweils der 15.11. der Jahre 2015 bis 2024. Mitte November sind die Berichte zum dritten
@@ -1328,34 +1328,34 @@ Kaufsignal taugt, wurde das Modell (Version 2.7.0) auf alle Unternehmen angewend
   Indikation und die Rangkorrelation nach Spearman zwischen Abweichung und Mehrrendite je Jahr (+1: je
   günstiger laut Modell, desto besser lief die Aktie; 0: kein Zusammenhang).
 
-4.496 Bewertungen waren möglich; 505 (10,1 %) brachen ab ([3.9](#39-nicht-bewertbare-unternehmen)), vor allem
+4.535 Bewertungen waren möglich; 466 (9,3 %) brachen ab ([3.9](#39-nicht-bewertbare-unternehmen)), vor allem
 weil die Schulden den Unternehmenswert übersteigen oder ein Verlust vor Steuern vorliegt. 41 Unternehmen hatten
-ein Jahr später keinen Kurs mehr (Übernahme, Insolvenz) und fallen heraus. Es bleiben 4.455 Fälle:
+ein Jahr später keinen Kurs mehr (Übernahme, Insolvenz) und fallen heraus. Es bleiben 4.494 Fälle:
 
 | Quintil | n | Mehrrendite Mittel | Median | Anteil besser als Markt |
 |---|---:|---:|---:|---:|
-| Q1 (am günstigsten) | 895 | −3,1 % | −4,1 % | 43 % |
-| Q2 | 891 | −4,9 % | −6,1 % | 40 % |
-| Q3 | 891 | −5,0 % | −5,0 % | 41 % |
-| Q4 | 891 | −3,0 % | −4,2 % | 42 % |
-| Q5 (am teuersten) | 887 | −2,8 % | −4,3 % | 43 % |
+| Q1 (am günstigsten) | 902 | −3,1 % | −4,2 % | 43 % |
+| Q2 | 898 | −5,1 % | −6,2 % | 39 % |
+| Q3 | 901 | −5,0 % | −4,8 % | 42 % |
+| Q4 | 898 | −3,1 % | −4,3 % | 42 % |
+| Q5 (am teuersten) | 895 | −2,7 % | −4,2 % | 43 % |
 
 | Indikation | n | Mehrrendite Mittel | Median | Anteil besser als Markt |
 |---|---:|---:|---:|---:|
-| Kaufen | 875 | −2,9 % | −4,1 % | 45 % |
-| Halten (unterbewertet) | 371 | −4,0 % | −4,9 % | 41 % |
-| Halten (überbewertet) | 611 | −3,0 % | −4,2 % | 43 % |
-| Nicht kaufen | 2.598 | −4,2 % | −5,1 % | 41 % |
+| Kaufen | 879 | −2,8 % | −4,1 % | 45 % |
+| Halten (unterbewertet) | 377 | −4,1 % | −5,0 % | 41 % |
+| Halten (überbewertet) | 615 | −3,0 % | −4,2 % | 43 % |
+| Nicht kaufen | 2.623 | −4,2 % | −5,1 % | 41 % |
 
 | Rangkorrelation | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mittel |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| alle | +0,12 | +0,02 | +0,01 | −0,13 | −0,17 | −0,04 | +0,13 | −0,09 | +0,01 | +0,07 | **−0,01** |
+| alle | +0,12 | +0,02 | +0,01 | −0,14 | −0,17 | −0,03 | +0,12 | −0,08 | +0,01 | +0,07 | **−0,01** |
 | FCFF-Pfad (3.442) | +0,10 | +0,02 | +0,03 | −0,15 | −0,14 | −0,09 | +0,06 | −0,04 | −0,11 | −0,02 | **−0,03** |
-| FCFE-Pfad inkl. REITs und Versorger (1.013) | +0,18 | −0,02 | −0,00 | −0,06 | −0,11 | +0,06 | +0,34 | −0,21 | +0,37 | +0,44 | **+0,10** |
+| FCFE-Pfad inkl. REITs und Versorger (1.052) | +0,19 | −0,02 | −0,01 | −0,11 | −0,11 | +0,10 | +0,31 | −0,17 | +0,37 | +0,40 | **+0,09** |
 
 **Befund: Über ein Jahr hat die Abweichung keine Vorhersagekraft.** Die laut Modell günstigsten 20 % liefen
-nicht besser als die teuersten (−3,1 % gegenüber −2,8 %, ohne erkennbare Reihenfolge über die Quintile), „Kaufen“
-nur geringfügig besser als „Nicht kaufen“ (−2,9 % gegenüber −4,2 %). Die Rangkorrelation liegt im Mittel bei
+nicht besser als die teuersten (−3,1 % gegenüber −2,7 %, ohne erkennbare Reihenfolge über die Quintile), „Kaufen“
+nur geringfügig besser als „Nicht kaufen“ (−2,8 % gegenüber −4,2 %). Die Rangkorrelation liegt im Mittel bei
 null und wechselt von Jahr zu Jahr das Vorzeichen (positiv in 6 von 10 Jahren, im FCFF-Pfad in 4); das gilt für
 beide Pfade.
 
@@ -1374,7 +1374,7 @@ Drei weitere Beobachtungen:
 - **Das Modell hält die meisten Aktien für zu teuer.** 61 % aller Fälle fallen in „Nicht kaufen“, nur 18 % in
   „Kaufen“. Die Börse bewertete die Unternehmen also meist höher, als ihre Cashflows nach diesem Modell
   rechtfertigen; Apple ist kein Einzelfall ([5.2](#52-fallbeispiel-apple-zum-16102024)).
-- **Auswahl.** Es fehlen die 10,1 % nicht bewertbaren Unternehmen, vor allem stark verschuldete und solche mit
+- **Auswahl.** Es fehlen die 9,3 % nicht bewertbaren Unternehmen, vor allem stark verschuldete und solche mit
   Verlust ([3.9](#39-nicht-bewertbare-unternehmen)).
 
 Der Befund passt zur Unterscheidung zwischen Wert und Preis: Eine Bewertung sagt, was ein
@@ -1391,19 +1391,19 @@ unabhängig.
 
 | Haltedauer | Rendite | n | Q1 (am günstigsten) | Q5 (am teuersten) | Kaufen | Nicht kaufen | Rangkorrelation (Mittel) | Jahre mit positiver Korrelation |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| 1 Jahr | Kurs | 4.455 | −3,1 % | −2,8 % | −2,9 % | −4,2 % | −0,01 | 6 von 10 |
-| 1 Jahr | mit Dividenden | 4.455 | −0,7 % | −1,1 % | −0,4 % | −2,3 % | +0,00 | 6 von 10 |
-| 3 Jahre | Kurs | 3.460 | −10,5 % | −11,1 % | −11,9 % | −12,1 % | +0,01 | 6 von 8 |
-| 3 Jahre | mit Dividenden | 3.460 | −2,0 % | −4,8 % | −3,3 % | −5,2 % | +0,02 | 6 von 8 |
-| 5 Jahre | Kurs | 2.494 | −19,2 % | −15,3 % | −19,9 % | −15,7 % | −0,01 | 2 von 6 |
-| 5 Jahre | mit Dividenden | 2.494 | −1,8 % | −2,0 % | −2,3 % | −1,1 % | +0,01 | 2 von 6 |
+| 1 Jahr | Kurs | 4.494 | −3,1 % | −2,7 % | −2,8 % | −4,2 % | −0,01 | 6 von 10 |
+| 1 Jahr | mit Dividenden | 4.494 | −0,7 % | −1,0 % | −0,4 % | −2,3 % | +0,00 | 6 von 10 |
+| 3 Jahre | Kurs | 3.492 | −10,5 % | −11,3 % | −11,8 % | −12,3 % | +0,01 | 6 von 8 |
+| 3 Jahre | mit Dividenden | 3.492 | −2,0 % | −4,9 % | −3,2 % | −5,3 % | +0,02 | 6 von 8 |
+| 5 Jahre | Kurs | 2.516 | −19,3 % | −15,7 % | −20,0 % | −16,0 % | −0,01 | 2 von 6 |
+| 5 Jahre | mit Dividenden | 2.516 | −1,8 % | −2,4 % | −2,3 % | −1,3 % | +0,01 | 2 von 6 |
 
 (Mittlere Mehrrendite je Gruppe. Die Mediane liegen bei drei und fünf Jahren weit darunter, bei fünf Jahren mit
 Dividenden zwischen −20 % und −30 %: Wenige Aktien mit sehr hohen Renditen heben den Mittelwert; die meisten
 Aktien liegen deutlich hinter dem kapitalgewichteten Index.)
 
 **Befund: Auch über drei und fünf Jahre und mit Dividenden zeigt sich keine Vorhersagekraft.** Bei drei Jahren
-mit Dividenden liegt die günstigste Gruppe im Mittel vor der teuersten (−2,0 % gegenüber −4,8 %), bei fünf Jahren
+mit Dividenden liegt die günstigste Gruppe im Mittel vor der teuersten (−2,0 % gegenüber −4,9 %), bei fünf Jahren
 dreht sich das Bild ohne erkennbare Reihenfolge, und „Kaufen“ liegt hinter „Nicht kaufen“. Die Rangkorrelation
 bleibt in allen sechs Auswertungen zwischen −0,01 und +0,02. Eine stabile Aussage für längere Haltedauern lässt sich
 damit nicht ableiten ([7](#7-fazit-und-ausblick)).
@@ -1531,7 +1531,7 @@ Jahreswechsel 2023/24).
 Das Beispiel zeigt auch, dass die Bausteine zusammengehören: Normalisierung ohne Kapitalisierung der Forschung
 hätte Apple ein Wachstum von null unterstellt.
 
-Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.455 Bewertungen
+Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.494 Bewertungen
 aller S&P-500-Unternehmen von 2015 bis 2024 zeigt, dass ein nach Damodaran umgesetztes Modell nicht anzeigt,
 welche Aktie im folgenden Jahr besser abschneidet als der Markt: Die laut Modell günstigsten 20 % liefen nicht
 besser als die teuersten, die Rangkorrelation liegt im Mittel bei −0,01 ([5.5](#55-systematischer-rückblick)).
@@ -1561,7 +1561,7 @@ Mögliche Erweiterungen:
   Bewertung zyklischer Unternehmen? Dazu Rohstoffpreise (WTI-Ölpreis bei FRED) und eine Zyklusbereinigung im
   FCFE-Pfad für Versicherer.
 - **Optionsbewertung des Eigenkapitals** für Unternehmen, deren Schulden den Unternehmenswert übersteigen. Das
-  Dividendenmodell für Versorger und REITs ist seit 2.7.0 umgesetzt; offen ist ein FFO-Ansatz für REITs.
+  Dividendenmodell für Versorger und REITs ist seit 2.7.0 umgesetzt; offen ist ein FFO-Ansatz für REITs, dessen Verwendung durch Damodaran sich nicht belegen ließ.
 - **Bankspezifische Datenquellen** (regulatorisches Eigenkapital) für den FCFE-Pfad.
 - **Ursachen verlinken.** Für das Warum hinter den Zahlen könnte jeder Tooltip auf den Geschäftsbericht des
   Jahres verweisen: Die Rohdateien enthalten dazu einen Link zur SEC (`finalLink`), der beim Import bisher

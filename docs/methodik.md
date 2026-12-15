@@ -439,7 +439,7 @@ oder „Diversified Utilities“. Nicht dabei: Independent Power Producers, Immo
 Banken (`value_fcfe`: FCFE = Dividenden + Netto-Rückkäufe, Abzinsung mit den Eigenkapitalkosten), Typ „Dividend“. Eigene
 Vergleichsgruppen „REITs“ und „Regulierte Versorger“. Beta: Median der unverschuldeten Betas der Gruppe, mit der
 eigenen Verschuldung (Schulden ÷ Börsenwert) wieder aufgesetzt, anders als bei Banken. Wirkung am 16.10.2024: 465
-statt 455 bewertet (12 neu: ARE, BXP, CCI, D, DLR, DOC, DTE, EIX, IRM, NI, PCG, UDR; 2 verloren: Eversource,
+statt 455 bewertet (470 mit 2.7.1, das Verlustjahre im Eigenkapitalpfad über den Durchschnitt der Vorjahre rechnet) (12 neu: ARE, BXP, CCI, D, DLR, DOC, DTE, EIX, IRM, NI, PCG, UDR; 2 verloren: Eversource,
 SBA Communications), 42 Werte ändern sich um mehr als 1 %. Grenze: Der Jahresüberschuss der REITs ist durch
 Abschreibungen gedrückt und bei manchen nicht höher als die Ausschüttung, dann ist das fundamentale Wachstum negativ
 (Realty Income: Ausschüttung 2,4 Mrd. $, Endwert-FCFE 0,7 Mrd. $); FFO wird nicht verwendet.
@@ -703,7 +703,7 @@ Zyklus (seit 2.5) sowie Leasing, Minderheitsanteile und Vorzugsaktien (seit 2.5.
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`). Die
 Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht zum 16.10.2024 geprüft; der Rückblick
-ist mit 2.7.0 gerechnet (frühere Läufe: 2.3.0 bis 2.6.0); die Zahlen in Abschnitt 12 und in der README (5.5) sind mit 2.7.0 gerechnet.
+ist mit 2.7.1 gerechnet (frühere Läufe: 2.3.0 bis 2.7.0); die Zahlen in Abschnitt 12 und in der README (5.5) sind mit 2.7.1 gerechnet.
 
 ---
 
@@ -716,7 +716,7 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 |---|---|---|
 | Stichtage | 15.11.2015 bis 15.11.2024, einer je Jahr | Berichte zum dritten Quartal sind eingereicht (SEC-Frist 40 Tage); Zeiträume überlappen sich nicht |
 | Unternehmen | alle Mitglieder des S&P 500 am Stichtag (`members_at`) | kein Survivorship-Bias bei der Auswahl |
-| Modell | Version 2.7.0 (frühere Läufe mit 2.3.0, 2.4.0, 2.5.4, 2.5.5 und 2.6.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
+| Modell | Version 2.7.1 (frühere Läufe mit 2.3.0, 2.4.0, 2.5.4, 2.5.5, 2.6.0 und 2.7.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
 | Haltedauer | 365 Tage (`HOLDING_DAYS`); mit `--jahre 3` oder `--jahre 5` auch 3 und 5 Jahre (überlappende Zeiträume, nur Stichtage mit Kursdaten bis zum Ende) | WI Tab. 6.3 ist eine Indikation zum Stichtag |
 | Rendite | Schlusskurs am oder vor dem Ende ÷ am oder vor dem Stichtag − 1, Kurs höchstens 10 Tage alt | wie der Kurs in der Bewertung; ohne Dividenden, Aktie und Index gleich |
 | Mehrrendite | Rendite der Aktie − Rendite des S&P 500 (^GSPC) im selben Zeitraum | in guten Jahren steigt fast jede Aktie |
@@ -725,12 +725,12 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 | Nicht bewertbar | Abbruch nach Abschnitt 7: Unternehmen fehlt in diesem Jahr | WI Kap. 6.2.3 |
 | Kein Kurs ein Jahr später | Unternehmen fällt heraus, Anzahl je Jahr wird ausgegeben | Übernahme, Insolvenz, Wechsel des Tickers |
 
-Ergebnis in Kürze (Modell 2.7.0): 5.001 Bewertungsversuche, 4.496 bewertbar (505 Abbrüche, 10,1 %), 41 ohne
-Kurs ein Jahr später, 4.455 ausgewertet. Mittlere Rangkorrelation −0,01 (FCFF −0,03, FCFE inkl. REITs und Versorger
-+0,10), positiv in 6 von 10 Jahren; Q1 −3,1 %, Q5 −2,8 % Mehrrendite im Mittel. Über drei und fünf Jahre, auch mit
+Ergebnis in Kürze (Modell 2.7.1): 5.001 Bewertungsversuche, 4.535 bewertbar (466 Abbrüche, 9,3 %), 41 ohne
+Kurs ein Jahr später, 4.494 ausgewertet. Mittlere Rangkorrelation −0,01 (FCFF −0,03, FCFE inkl. REITs und Versorger
++0,09), positiv in 6 von 10 Jahren; Q1 −3,1 %, Q5 −2,7 % Mehrrendite im Mittel. Über drei und fünf Jahre, auch mit
 Dividenden, liegt die Rangkorrelation zwischen −0,01 und +0,02 (README 5.5).
 
-Frühere Läufe (Datenstand zum jeweiligen Lauf): Mit 2.6.0 waren es 4.374 bewertbar (627 Abbrüche), 4.333 ausgewertet,
+Frühere Läufe (Datenstand zum jeweiligen Lauf): Mit 2.7.0 waren es 4.496 bewertbar (505 Abbrüche), 4.455 ausgewertet, Rangkorrelation −0,01, Q1 −3,1 %, Q5 −2,8 %. Mit 2.6.0 waren es 4.374 bewertbar (627 Abbrüche), 4.333 ausgewertet,
 Rangkorrelation −0,01, Q1 −3,3 %, Q5 −2,2 %. Mit 2.5.5 waren es 5.001 Bewertungsversuche, 4.346 bewertbar
 (655 Abbrüche, 13,1 %), 38 ohne Kurs ein Jahr später, 4.308 ausgewertet, mittlere Rangkorrelation −0,01 (FCFF −0,01,
 FCFE −0,07), positiv in 4 von 10 Jahren; Q1 −2,9 %, Q5 −2,3 %. Mit 2.5.4 waren es 4.321 Fälle, Q1 −3,1 %, Q5 −2,3 %,

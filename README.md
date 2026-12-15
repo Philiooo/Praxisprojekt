@@ -640,25 +640,27 @@ nicht nötig:
 | Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | das Modell bewertet S&P-500-Unternehmen; alle berichten in US-Dollar |
 | Größenabhängige ICR-Tabelle | nicht nötig | S&P-500-Unternehmen sind Large Caps; die Large-Cap-Tabelle ist sachgerecht (so auch WI 9.5.4) |
 
-Darüber hinaus wurden folgende Punkte geändert, die das WI-Projekt nicht als Verfeinerung vorsieht:
+Darüber hinaus wurden folgende Punkte geändert, die das WI-Projekt nicht als Verfeinerung vorsieht (ausführliche
+Begründungen und Messwerte: [docs/methodik.md](docs/methodik.md), Abschnitte 8.4 und 10):
 
-| Änderung | WI-Projekt | Modell 2.x | Begründung |
-|---|---|---|---|
-| Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4: Nutzungsdauer je Branche nicht automatisch ableitbar) | als Investition behandelt, Nutzungsdauer je Branche 2–10 Jahre nach Damodarans Tabelle (seit 2.1.0; in 2.0.0 einheitlich fünf Jahre) | Ohne sie unterschätzt die Normalisierung das Wachstum forschungsintensiver Unternehmen; bei Apple ergäbe sie ein Wachstum von null ([5.2](#52-fallbeispiel-apple-zum-16102024)) |
-| Beta | FMP-Profil (heutiger Wert); seit 1.1.0 Regression der eigenen Aktie | Bottom-up: Median der um die Verschuldung bereinigten Betas der Branche, mit eigener Verschuldung zurückgerechnet (2.3.0) | Damodarans bevorzugtes Vorgehen: Das Beta einer einzelnen Aktie hat einen Standardfehler von 0,1 bis 0,2 ([3.4](#34-kapitalkosten-und-beta)) |
-| Kapital in der Bilanz ≤ 0 | Abbruch | Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (Median, mindestens 5 Unternehmen derselben Branche; 2.4.0) | Nach Aktienrückkäufen ist das Bilanzkapital oft negativ, obwohl das Unternehmen hoch profitabel ist (VeriSign, Fortinet). Damodaran schätzt den Kapitalbedarf dann über „Sales to Capital“ mit Branchenwerten; die Übertragung ist eine eigene Ableitung ([methodik.md, 8.4](docs/methodik.md)) |
-| Zyklische Unternehmen | wie alle anderen (WI 9.5.1: keine Zyklusabgrenzung) | erkannt über das Umsatz-Beta; Marge läuft in 3 Jahren auf den Median über 10 Jahre, Rendite und Reinvestitionsquote als Median über 10 Jahre (2.5) | Im Boom rechnete das Modell den Boom für immer fort (APA +418 %, NRG +423 %), in der Krise die Krise (United Airlines −1.578 %). Damodaran normalisiert zyklische Unternehmen über einen ganzen Zyklus |
-| Vorübergehender Verlust | Abbruch | heutige Marge ≤ 0, Median über 10 Jahre > 0: wie zyklisch normalisiert; im Verlustjahr keine Steuer (2.5) | Damodaran: einen vorübergehenden Verlust normalisieren statt das Unternehmen auszusortieren (Intel 2024: Marge −0,8 %, Median 26 %) |
-| Rendite der stabilen Phase | nur nach oben begrenzt (3.17) | zusätzlich mindestens die Kapitalkosten der stabilen Phase (2.5) | Damodaran: Auf Dauer verdient ein Unternehmen mindestens seine Kapitalkosten. Ohne Untergrenze ergab eine Rendite unter dem Dauerwachstum einen negativen Terminal Value |
-| Eigenkapitalwert ≤ 0 | – | Abbruch „Schulden übersteigen den Unternehmenswert“ (2.5) | Wegen der begrenzten Haftung ist eine Aktie nie weniger als 0 wert. Damodaran bewertet solche Aktien als Option auf den Unternehmenswert; dafür fehlt die Laufzeit der Schulden in den Daten ([6](#6-grenzen-des-modells)) |
-| Leasing | nicht betrachtet | Zinsanteil der Leasingraten (Leasingschulden des Vorjahres × Fremdkapitalzins vor Steuern) zurück zum EBIT, auch in den Vorjahren und in der Zielmarge zyklischer Unternehmen (2.5.5) | Die Schulden von FMP enthalten die Leasingschulden bereits (geprüft an McDonald's, Costco, Starbucks). Damodaran rechnet den Zinsanteil dann aus den operativen Kosten heraus, sonst zählt das Leasing doppelt: einmal als Schuld, einmal als Kostenblock im EBIT |
-| Minderheitsanteile und Vorzugsaktien | nicht betrachtet | vom Eigenkapitalwert abgezogen (2.5.5) | Das EBIT enthält die Tochterfirmen vollständig; der Anteil anderer Eigentümer daran und die Vorzugsaktien gehören nicht den Stammaktionären (Damodaran). Beispiele: Freeport (Minderheit an der Mine in Indonesien), Occidental (Vorzugsaktien von Berkshire Hathaway) |
-| Wachstumsdeckel und Reinvestition | Startwachstum auf höchstens 15 % begrenzt, die Reinvestitionsquote blieb unverändert | Greift der Deckel, sinkt die Reinvestitionsquote auf Wachstum ÷ Kapitalrendite (FCFE: ÷ Eigenkapitalrendite) (2.6.0) | Damodaran: Wachstum, Reinvestition und Rendite müssen zusammenpassen (Little Book). Wer nur 15 % wächst, investiert nur so viel, wie diese 15 % bei der gegebenen Rendite brauchen. Betrifft 14 von 500 Unternehmen am 16.10.2024 (Beispiel Visa am 16.10.2024: Reinvestitionsquote 44 % statt 64 %, Wachstum 15 % ÷ Rendite 34 % statt 21,6 % ÷ 34 %) |
-| REITs und regulierte Versorger | FCFF-Pfad; bei vielen Unternehmen Abbruch „Schulden übersteigen den Unternehmenswert“ oder ein Wert weit unter dem Kurs | Eigenkapitalpfad (FCFE = Dividenden + Netto-Rückkäufe, abgezinst mit den Eigenkapitalkosten), Auswahl nach der Branche laut Profil (REIT-Branchen, Regulated Electric/Gas/Water, Diversified Utilities), nicht nach dem Scheitern der FCFF-Rechnung; eigene Vergleichsgruppen „REITs“ und „Regulierte Versorger“; Beta der Gruppe um die Verschuldung bereinigt und mit der eigenen Verschuldung wieder aufgesetzt (2.7.0) | Damodaran bewertet Versorger und REITs über ihre Ausschüttungen, weil sie dauerhaft mehr investieren, als sie verdienen, und das über Schulden und neue Aktien bezahlen. Nicht dazu gehören unregulierte Stromerzeuger (Constellation, NRG, Vistra) und Immobiliendienstleister (CBRE, CoStar). Grenze: Der Jahresüberschuss der REITs ist durch Abschreibungen gedrückt, Funds from Operations (FFO) werden nicht verwendet; die Werte der REITs bleiben deshalb weit unter dem Kurs (Realty Income −80 %, Welltower −90 %) |
-| Wachstumsunternehmen | Startwachstum aus Reinvestition × Rendite, höchstens 15 %, Marge bleibt wie heute | Umsatzmethode (2.7.0), wenn das nachhaltige Umsatzwachstum (kleineres der Wachstumsraten über 3 und 5 Jahre) über 20 % liegt und das Unternehmen nicht zyklisch ist: Umsatzwachstum (höchstens 30 %) fünf Jahre lang, dann linear auf das Dauerwachstum; Marge in fünf Jahren auf die Zielmarge der Branche (Median der S&P-500-Vergleichsunternehmen, bei weniger als 5 Werten des Sektors; nie unter der heutigen Marge); Reinvestition = Umsatzzuwachs ÷ Umsatz je Kapital der Branche (ebenfalls mit Sektor-Ersatz); Verlustjahre mit Steuersatz 0 | Damodaran (Kap. 5 und 6) bewertet junge und schnell wachsende Unternehmen über den Umsatz: Die Marge nähert sich dem Branchenwert, der Kapitalbedarf folgt dem Umsatzzuwachs. Das alte Verfahren hielt Palo Alto, CrowdStrike und ServiceNow bei etwa −80 % |
-| Zahlungsnetzwerke, Börsen, Makler | als Finanzwerte (FCFE) bewertet | FCFF-Pfad, eigene Vergleichsgruppe „Finanzdienstleister ohne Banken“ für Beta und Kapitalstruktur (2.6.0) | Damodaran (Kap. 9) meint mit Finanzunternehmen Banken, Versicherer und Vermögensverwalter, bei denen sich Schulden und Reinvestition nicht trennen lassen. Feste Liste: Visa, Mastercard, PayPal, Global Payments sowie die FMP-Branchen „Financial - Data & Stock Exchanges“ und „Insurance - Brokers“ (17 Unternehmen). **Weicht von WI Abb. 4.1 ab** (dort entscheidet nur der Sektor) und ist mit dem Betreuer abzustimmen. American Express und Capital One bleiben Kreditgeber (FCFE) |
-| Stichtagsregel | – (das WI-Projekt bewertet nur einen Stichtag) | Einreichungsdatum des Berichts statt 45 Tage | exakt statt pauschal ([3.2](#32-stichtagsprinzip)) |
-| Rückblick | – | Kursänderung abzüglich S&P 500 | In guten Börsenjahren steigt fast jede Aktie; aussagekräftig ist nur der Vergleich mit dem Markt |
+| Änderung | Modell 2.x (Version) | Warum |
+|---|---|---|
+| Forschung und Entwicklung | als Investition, Nutzungsdauer je Branche 2–10 Jahre nach Damodaran (2.1.0) | sonst werden Gewinn, Wachstum und Rendite falsch gemessen |
+| Beta | Bottom-up: Median der um die Verschuldung bereinigten Branchenbetas, mit eigener Verschuldung (2.3.0) | Damodarans Vorgehen; das Beta einer einzelnen Aktie ist verrauscht |
+| Kapital in der Bilanz ≤ 0 | Rendite aus eigener Marge × Umsatz ÷ Kapital der Branche (2.4.0) | statt Abbruch nach Aktienrückkäufen |
+| Zyklische Unternehmen | erkannt über das Umsatz-Beta; Marge in 3 Jahren auf den Median über 10 Jahre (2.5) | Boom oder Krise nicht fortschreiben |
+| Vorübergehender Verlust | wie zyklisch normalisiert, im Verlustjahr keine Steuer (2.5) | statt Abbruch (Intel 2024) |
+| Rendite der stabilen Phase | zusätzlich mindestens die Kapitalkosten (2.5) | auf Dauer verdient ein Unternehmen mindestens seine Kapitalkosten |
+| Eigenkapitalwert ≤ 0 | Abbruch „Schulden übersteigen den Unternehmenswert“ (2.5) | begrenzte Haftung; für die Optionsbewertung fehlt die Laufzeit der Schulden |
+| Leasing | Zinsanteil der Leasingraten zurück ins EBIT (2.5.5) | die Schulden enthalten das Leasing bereits |
+| Minderheitsanteile, Vorzugsaktien | vom Eigenkapitalwert abgezogen (2.5.5) | gehören nicht den Stammaktionären |
+| Wachstumsdeckel | greift der 15-%-Deckel, sinkt die Reinvestitionsquote auf Wachstum ÷ Rendite (2.6.0) | Wachstum, Reinvestition und Rendite müssen zusammenpassen |
+| Zahlungsnetzwerke, Börsen, Makler | FCFF-Pfad, eigene Vergleichsgruppe, feste Liste (17 Unternehmen; 2.6.0) | Damodaran (Kap. 9); weicht von WI Abb. 4.1 ab, mit dem Betreuer abzustimmen |
+| REITs, regulierte Versorger | Eigenkapitalpfad nach der Branche (Dividendenmodell; 2.7.0) | schwache Werte der REITs wegen gedrückten Jahresüberschusses, FFO nicht verwendet |
+| Wachstumsunternehmen | Umsatzmethode bei nachhaltigem Umsatzwachstum über 20 %, nicht zyklisch (2.7.0) | Damodaran (Kap. 5 und 6); Schwelle und Obergrenzen sind Projektentscheidungen |
+| Verlust im Eigenkapitalpfad | Durchschnitt der Vorjahre statt Abbruch (2.7.1) | normalisierter Gewinn |
+| Stichtagsregel | Einreichungsdatum des Berichts statt 45 Tage ([3.2](#32-stichtagsprinzip)) | exakt statt pauschal |
+| Rückblick | Kursänderung abzüglich S&P 500 | in guten Börsenjahren steigt fast jede Aktie; aussagekräftig ist nur der Vergleich mit dem Markt |
 
 **Zyklische Unternehmen (2.5) im Einzelnen.** Ob ein Unternehmen zyklisch ist, wird berechnet, nicht aus einer
 Liste gelesen: Für jedes der letzten zehn Jahre ist die Konjunktur das mittlere Umsatzwachstum (Median) aller
@@ -846,67 +848,31 @@ die eigentliche Fachlogik ist bereits ohne Datenbank testbar. Das hält den Code
 
 ```text
 dcf/
-├── compose.yaml              Dienste mongo und app
-├── Dockerfile                Image der App
-├── requirements.txt          Python-Pakete mit festen Versionen
+├── compose.yaml, Dockerfile, requirements.txt   Dienste mongo und app, Image, Pakete mit festen Versionen
 ├── .env.example              Vorlage für Zugangsdaten (.env wird nicht eingecheckt)
-├── .streamlit/config.toml    Erscheinungsbild
 ├── mongo/init/               legt beim ersten Start den App-Benutzer an
 ├── data/                     Rohdaten (nicht im Repository, Aufbau siehe Abschnitt 8)
-├── docs/
-│   ├── methodik.md           Annahmen, Parameter, Stichtagsregeln, Abweichungen vom WI-Konzept
-│   └── img/                  Screenshots für diese README
+├── docs/                     methodik.md (Annahmen, Parameter, Abweichungen), img/ (Screenshots)
 └── app/
-    ├── main.py               Einstieg, Seitennavigation
-    ├── config.py             Einstellungen aus Umgebungsvariablen
-    ├── domain/
+    ├── main.py, config.py    Einstieg und Seitennavigation, Einstellungen aus Umgebungsvariablen
+    ├── domain/               reine Fachlogik ohne Datenbank
     │   ├── valuation.py      FCFF- und FCFE-Bewertung, Rating, Indikation, Normalisierung, F&E, Steuersatz
     │   ├── cycle.py          zyklische Unternehmen: Umsatz-Beta, Marge über den Zyklus (2.5)
     │   ├── rd_life.py        Nutzungsdauer der F&E je Branche (Damodaran, R&DConv.xls)
-    │   ├── scorecard.py      Investment-Check: Ampelgrenzen und Gesamturteil
-    │   ├── explain.py        Investment-Check: Tooltips „Warum hat sich der Wert verändert?“
-    │   ├── evaluation.py     Statistik des systematischen Rückblicks (Quintile, Rangkorrelation)
     │   ├── beta.py           Beta-Regression, Bottom-up-Beta (bereinigen, zurückrechnen, Median)
-    │   ├── fiscal_year.py    Geschäftsjahre aus Quartalen
-    │   ├── index_membership.py   S&P-500-Mitglieder an einem Tag
-    │   ├── check_valuation.py    Abgleich mit den Tabellen des WI-Projekts
-    │   └── check_fiscal_year.py  Prüfung der Geschäftsjahresbildung
-    ├── db/
-    │   ├── connection.py     Verbindungsaufbau
-    │   ├── schema.py         Collection-Namen
-    │   └── repository.py     Abfragen
-    ├── importer/
-    │   ├── __main__.py       startet den kompletten Import
-    │   ├── files.py          findet und liest die Rohdateien
-    │   ├── statements.py     GuV, Cashflow, Bilanz je Quartal -> statements
-    │   ├── profiles.py       Stammdaten -> companies
-    │   ├── prices.py         Tagesschlusskurse -> prices
-    │   ├── index_prices.py   S&P 500 (^GSPC) -> prices
-    │   ├── market_data.py    Zins, ERP, ICR-Tabelle (Excel) -> market_data
-    │   └── index_changes.py  Aufnahmen/Entfernungen im S&P 500 -> index_changes
+    │   ├── scorecard.py, explain.py   Investment-Check: Ampelgrenzen, Gesamturteil, Tooltips
+    │   ├── evaluation.py     Statistik des Rückblicks (Quintile, Rangkorrelation)
+    │   ├── fiscal_year.py, index_membership.py   Geschäftsjahre aus Quartalen, S&P-500-Mitglieder an einem Tag
+    │   └── check_valuation.py, check_fiscal_year.py   Abgleich mit den WI-Tabellen, Prüfung der Jahresbildung
+    ├── db/                   Verbindung, Collection-Namen, Abfragen
+    ├── importer/             liest die Rohdateien: Berichte, Stammdaten, Kurse, Zins/ERP/ICR, Indexänderungen
     ├── pipeline/
-    │   ├── __main__.py       Bewertung über die Kommandozeile
     │   ├── inputs.py         Eingaben zum Stichtag inkl. Quellenangaben, Jahresblöcke für die Normalisierung
-    │   ├── run.py            Bewertung ausführen und speichern
-    │   ├── history.py        Verlauf je Quartal, Rückblick, Branchenkennzahlen
-    │   ├── check.py          Kennzahlen je Geschäftsjahr für den Investment-Check
+    │   ├── run.py, history.py, check.py   Bewertung ausführen und speichern, Verlauf und Branche, Kennzahlen je Jahr
     │   ├── backtest.py       systematischer Rückblick über alle S&P-500-Unternehmen
-    │   └── screener.py       Bewertungsübersicht: alle S&P-500-Unternehmen an einem Stichtag
-    ├── views/
-    │   ├── check.py          Seite Investment-Check (Startseite)
-    │   ├── calculation.py    Seite Rechenweg
-    │   ├── sector.py         Seite Branche
-    │   ├── screener.py       Seite Bewertungsübersicht
-    │   ├── charts.py         alle Diagramme
-    │   └── state.py          Zwischenspeicher, gemeinsame Hilfsfunktionen
-    └── tests/
-        ├── test_model.py     automatische Tests des Modells (18)
-        ├── test_scorecard.py automatische Tests des Investment-Checks (5)
-        ├── test_damodaran.py automatische Tests der Verfeinerungen (31)
-        ├── test_evaluation.py   Tests der Statistik des Rückblicks (4)
-        ├── test_charts.py    Tests der Diagramm-Hilfen für Grafik 2 und 3 (6)
-        ├── test_explain.py   Tests der Erklärungen in Tooltip und Jahresübersicht (7)
-        └── test_integration.py  Integrationstests mit Datenbank im Arbeitsspeicher (10)
+    │   └── screener.py       Bewertungsübersicht aller Mitglieder an einem Stichtag
+    ├── views/                Seiten Investment-Check, Rechenweg, Branche, Bewertungsübersicht; charts.py, state.py
+    └── tests/                automatische Tests (siehe 4.7)
 ```
 
 ### 4.3 Datenfluss
@@ -1014,77 +980,38 @@ tragen zusätzlich `series = "verlauf"`, damit sie sich von Einzelbewertungen un
 
 ### 4.5 Module im Einzelnen
 
-**`domain/valuation.py`** enthält beide Bewertungspfade als reine Funktionen (`value_fcff`, `value_fcfe`). Jeder
-Rechenschritt ist mit der Formelnummer des WI-Projekts kommentiert. Die Verfeinerungen bestehen aus drei
-kleinen Bausteinen: `normalized_base` (Summen über die Vorjahre, `PastYear`), `research_asset`
-(Forschungsvermögen und Abschreibung) und `marginal_tax_rate`; die Begrenzung der Überrendite am WACC der
-stabilen Phase schaltet `roc_cap_on_stable_wacc` ein. Die Nutzungsdauer der Forschung je Branche
-steht als Tabelle in `domain/rd_life.py` (`rd_life`). Die FCFF-Formel steht an genau einer
-Stelle (`free_cash_flow_to_firm`) und wird von Bewertung, Verlauf und Branchenvergleich gemeinsam genutzt;
-dasselbe gilt für die Ausschüttung im FCFE-Pfad (`shareholder_payout`). Unplausible Eingaben (negatives
-Ergebnis vor Steuern, negatives investiertes Kapital, Kapitalkosten ≤ Dauerwachstum) führen zu einem
-`ValuationError` mit verständlicher Meldung, nicht zu einer falschen Zahl. Seit 2.5 kommen hinzu: `cycle_base`
-(Median von Rendite und Reinvestitionsquote über zehn Jahre für zyklische Unternehmen), die Untergrenze der
-stabilen Rendite (`return_floor`) und der Abbruch bei einem Eigenkapitalwert ≤ 0 (`NEGATIVE_EQUITY`).
+**`domain/valuation.py`** enthält beide Bewertungspfade als reine Funktionen (`value_fcff`, `value_fcfe`), jeder
+Rechenschritt mit der Formelnummer des WI-Projekts kommentiert. Die FCFF-Formel steht an genau einer Stelle
+(`free_cash_flow_to_firm`) und wird von Bewertung, Verlauf und Branchenvergleich gemeinsam genutzt, ebenso die
+Ausschüttung im FCFE-Pfad (`shareholder_payout`). Die Verfeinerungen bestehen aus kleinen Bausteinen
+(`normalized_base`, `cycle_base`, `research_asset`, `marginal_tax_rate`) und Schaltern in den Eingaben. Unplausible
+Eingaben (negatives Ergebnis vor Steuern, negatives Kapital, Kapitalkosten ≤ Dauerwachstum, Eigenkapitalwert ≤ 0)
+führen zu einem `ValuationError` mit verständlicher Meldung, nicht zu einer falschen Zahl.
 
-**`domain/cycle.py`** (2.5) enthält die Zyklus-Logik als reine Funktionen: `revenue_sensitivity` (Umsatz-Beta und
-Korrelation gegenüber der Konjunktur), `assess_cycle` (Median und typische Abweichung der Marge, zyklisch ja/nein),
-`temporary_loss` (heutige Marge ≤ 0, Median > 0) und `margin_path` (Weg der Marge in drei Jahren zum Median).
-Die Konjunkturreihe selbst bildet `pipeline/inputs.py` (`market_revenue_growth`) aus allen S&P-500-Mitgliedern
-am Stichtag, einmal je Stichtag.
+**`domain/cycle.py`** (2.5) erkennt zyklische Unternehmen (`revenue_sensitivity`, `assess_cycle`), bildet den Weg der
+Marge zum Median (`margin_path`) und erkennt vorübergehende Verluste (`temporary_loss`); die Konjunkturreihe bildet
+`pipeline/inputs.py` aus allen S&P-500-Mitgliedern am Stichtag.
 
-**`domain/scorecard.py`** enthält die sechs Kriterien des Investment-Checks als reine Funktionen
-(`rate_valuation`, `rate_growth`, …) und das Gesamturteil (`verdict`). Alle Grenzen stehen als Konstanten am
-Dateianfang, damit sie sich begründen und ändern lassen ([3.7](#37-investment-check)).
+**`domain/scorecard.py`** und **`domain/explain.py`** enthalten die sechs Kriterien, das Gesamturteil und die Tooltips des
+Investment-Checks als reine Funktionen; alle Grenzen stehen als Konstanten am Dateianfang ([3.7](#37-investment-check),
+[3.10](#310-herkunft-der-erklärungen)).
 
-**`domain/explain.py`** baut die Tooltips der Grafiken 2 bis 5 (`cash_tip`, `return_tip`, `solidity_tip`,
-`payout_tip`): reine Funktionen, die aus zwei Geschäftsjahren den Beitrag jedes Bausteins berechnen. Dort liegt
-auch `year_change`, die Beschriftung „Veränderung zum Vorjahr“ aus Grafik 2, und `amount` bzw. `bar_label`, die
-Beträge abschneiden und unter 1 Mrd. \$ in Mio. \$ angeben. Wie aus den Zahlen die Sätze entstehen, zeigt
-[3.10](#310-herkunft-der-erklärungen).
+**`domain/beta.py`** bildet Monatsrenditen, Regression und die Bausteine des Bottom-up-Betas (`unlever`, `relever`,
+`peer_median`; [3.4](#34-kapitalkosten-und-beta)); die Monatsrenditen jedes Unternehmens werden nur einmal geladen,
+und nur Monate vor dem Stichtag gehen in die Regression ein. **`domain/fiscal_year.py`** fasst Quartale zu
+Geschäftsjahren zusammen (Stromgrößen summiert, Bestandsgrößen zum letzten Quartal),
+**`domain/index_membership.py`** rekonstruiert die S&P-500-Mitglieder eines Tages aus dem Änderungsprotokoll.
 
-**`domain/beta.py`** bildet Monatsschlusskurse, Monatsrenditen und die Regression, dazu die Bausteine des
-Bottom-up-Betas: `unlever`, `relever` und `peer_median` ([3.4](#34-kapitalkosten-und-beta)). `pipeline/inputs.py`
-sucht die Vergleichsgruppe (`bottom_up_beta`); die Monatsrenditen jedes Unternehmens werden dabei nur einmal
-geladen und für alle Stichtage verwendet, wobei nur Monate vor dem Stichtag in die Regression eingehen.
+**`pipeline/inputs.py`** ist die einzige Stelle mit Stichtagslogik (`known_at`: Einreichungsdatum bzw. Ersatzregel).
+Hier werden die FMP-Vorzeichen umgedreht, die bekannten Quartale in Jahresblöcke zerlegt und die Branchenmediane
+je Gruppe und Stichtag nur einmal berechnet. **`pipeline/history.py`** bewertet für jedes Quartal der letzten zehn Jahre
+nur die noch fehlenden Stichtage, **`pipeline/check.py`** stellt die Kennzahlen je Geschäftsjahr mit derselben
+Stichtagsregel und denselben Formeln wie die Bewertung zusammen (Verlustjahre mit Steuersatz 0).
 
-**`domain/fiscal_year.py`** fasst Quartale zu Geschäftsjahren zusammen: Stromgrößen werden summiert,
-Bestandsgrößen zum letzten Quartal gelesen. Felder wie Aktienanzahl oder Ergebnis je Aktie werden nicht
-summiert.
-
-**`domain/index_membership.py`** rekonstruiert aus dem Änderungsprotokoll, welche Unternehmen an einem Tag im
-S&P 500 waren.
-
-**`pipeline/inputs.py`** ist die einzige Stelle mit Stichtagslogik (`known_at`: Einreichungsdatum bzw.
-Ersatzregel). Hier werden auch die FMP-Vorzeichen umgedreht (`fcff_from_statements`, `net_share_repurchases`)
-und die bekannten Quartale rückwärts in Jahresblöcke zerlegt (`year_blocks`), aus denen die Vorjahre für die
-Normalisierung und der F&E-Aufwand von bis zu 15 Jahren entstehen. Der Branchenmedian der FK-Quote
-wird je Sektor und Stichtag nur einmal berechnet und zwischengespeichert.
-
-**`pipeline/history.py`** erzeugt für jedes Quartal der letzten zehn Jahre einen Stichtag (Tag der Einreichung
-des Berichts), bewertet nur die noch fehlenden und liefert die Daten für Verlauf, Rückblick (mit Vergleich zum
-S&P 500) und Branchenvergleich.
-
-**`pipeline/check.py`** stellt für den Investment-Check je Geschäftsjahr (die letzten zehn, die am Stichtag
-bekannt waren) plus die letzten vier Quartale (TTM) Umsatz, Free Cashflow, Kapital- und Eigenkapitalrendite,
-Kasse, Schulden und Ausschüttung zusammen. Es verwendet dieselbe Stichtagsregel (`known_at`), dieselbe
-FCFF-Formel und dieselbe Kapitalisierung der Forschung wie die Bewertung. Die Kapitalkosten früherer Jahre stammen aus den gespeicherten
-Quartalsbewertungen. Zusätzlich liefert es je Jahr die Bausteine des FCFF (EBIT, Steuern, Investitionen,
-Abschreibungen, Working Capital) und der Kapitalrendite (Gewinn, eingesetztes Kapital). Verlustjahre werden mit Steuersatz 0 gerechnet und erscheinen als negativer Free
-Cashflow statt als Lücke.
-
-**`pipeline/backtest.py`** bewertet für den systematischen Rückblick ([5.5](#55-systematischer-rückblick)) alle
-Mitglieder des S&P 500 an je einem Stichtag pro Jahr, speichert die Läufe mit `series = "rueckblick"` und
-setzt nach einem Abbruch dort fort, wo er aufgehört hat. Die Statistik (Quintile, Rangkorrelation nach
-Spearman) liegt als reine Funktionen in `domain/evaluation.py`.
-
-**`pipeline/screener.py`** bewertet für die Bewertungsübersicht alle Mitglieder am gewählten Stichtag
-(`screen`), speichert mit `series = "uebersicht"`, rechnet bei einem zweiten Aufruf nur Fehlendes und liest die
-Ergebnisse mit Name, Sektor und Gruppe (`load_results`, `group_of`).
-
-**`views/`** enthält je Seite eine Datei. Alle Diagramme liegen in `charts.py`, damit Farben und Beschriftungen
-einheitlich sind. Aufwendige Abfragen (Branche: rund 80 Unternehmen je Sektor) werden mit `st.cache_data`
-zwischengespeichert.
+**`pipeline/backtest.py`** bewertet für den Rückblick ([5.5](#55-systematischer-rückblick)) alle Mitglieder an je einem
+Stichtag pro Jahr und setzt nach einem Abbruch fort; **`pipeline/screener.py`** bewertet für die Bewertungsübersicht
+alle Mitglieder an einem Stichtag. **`views/`** enthält je Seite eine Datei, alle Diagramme liegen in `charts.py`;
+aufwendige Abfragen werden mit `st.cache_data` zwischengespeichert.
 
 ### 4.6 Containerisierung und Sicherheit
 
@@ -1200,18 +1127,14 @@ Stichtagsprinzip zurück:
 | + Überrendite am WACC der stabilen Phase begrenzt | 3,98 % | 8,5 % | 47,0 % | 114,63 \$ |
 | **+ Bottom-up-Beta (aktuelles Modell)** | **3,98 %** | **8,5 %** | **47,0 %** | **120,94 \$** |
 
-Die Überrendite der stabilen Phase (Kapitalrendite höchstens WACC der stabilen Phase plus 5 Prozentpunkte) senkt den
-Terminal Value und den fairen Wert um 2,8 %; Startwachstum, Reinvestitionsquote und Kapitalrendite des Basisjahres
-bleiben gleich, weil sich nur die stabile Phase ändert. Das Bottom-up-Beta ersetzt Apples eigenes Beta (1,24) durch das
-Beta des Sektors Technology (1,07 nach Anpassung an Apples Verschuldung); der WACC sinkt von 9,6 % auf 8,8 %, der
-faire Wert steigt um 5,5 %. Das Bottom-up-Beta wirkt nicht immer in dieselbe Richtung: Zum 16.10.2016 lag Apples
-eigenes Beta unter dem der Branche, dort steigt der WACC (8,4 % → 8,8 %) und der faire Wert sinkt
-(38,05 \$ → 37,05 \$). Zyklische Unternehmen, Leasing, Minderheitsanteile und Wachstumsdeckel ändern bei Apple nichts:
-Apple ist nicht zyklisch (Umsatz-Beta rund 1), macht keinen Verlust, verdient weit mehr als seine Kapitalkosten, hat
-keine Minderheitsanteile und erreicht den Wachstumsdeckel nicht. Seine Leasingschulden (12,4 Mrd. \$) weist Apple nur
-im Jahresbericht aus; in den Quartalsberichten stehen sie laut FMP weder im Feld für Leasing noch in den Schulden, es
-wird also nichts doppelt gezählt. Das Modell nimmt das Leasing aus dem Quartal genau ein Jahr vor dem letzten, also
-aus derselben Art von Bericht wie die Schulden.
+Die Begrenzung der Überrendite der stabilen Phase (Kapitalrendite höchstens WACC der stabilen Phase plus 5 Prozentpunkte)
+senkt den fairen Wert um 2,8 %. Das Bottom-up-Beta ersetzt Apples eigenes Beta (1,24) durch das des Sektors Technology
+(1,07 nach Anpassung an die Verschuldung); der WACC sinkt von 9,6 % auf 8,8 %, der Wert steigt um 5,5 %. Es wirkt nicht immer
+in dieselbe Richtung: Zum 16.10.2016 lag Apples eigenes Beta unter dem der Branche, der Wert sinkt dort (38,05 \$ → 37,05 \$).
+Zyklische Unternehmen, Leasing, Minderheitsanteile, Wachstumsdeckel, Dividendenmodell und Umsatzmethode ändern bei Apple nichts:
+Apple ist nicht zyklisch (Umsatz-Beta rund 1), macht keinen Verlust, hat keine Minderheitsanteile und erreicht weder den
+Wachstumsdeckel noch die Schwelle der Umsatzmethode. Seine Leasingschulden (12,4 Mrd. \$) stehen nur im Jahresbericht, in den
+Quartalsberichten laut FMP weder im Feld für Leasing noch in den Schulden; es wird also nichts doppelt gezählt.
 
 Die Tabelle zeigt, warum Normalisierung und F&E zusammengehören: Apple investiert kaum in Sachanlagen, über fünf
 Jahre summiert sich die klassische Netto-Reinvestition auf etwa null. Normalisierung allein ergäbe deshalb kein
@@ -1389,27 +1312,18 @@ nur geringfügig besser als „Nicht kaufen“ (−2,8 % gegenüber −4,2 %). D
 null und wechselt von Jahr zu Jahr das Vorzeichen (positiv in 6 von 10 Jahren, im FCFF-Pfad in 4); das gilt für
 beide Pfade.
 
-**Stabilität über die Modellstufen.** Ältere Modellstufen (2.4 bis 2.5.5, Leasing, Zyklusnormalisierung und
-Minderheitsanteile) ergaben dasselbe Bild: keine Reihenfolge über die Quintile, Rangkorrelation um null. Auch die
-Änderungen in 2.6.0 (Wachstumsdeckel mit Reinvestition, Nicht-Banken im FCFF-Pfad, korrigierte Daten von Paramount und
-Staples) und in 2.7.0 (Dividendenmodell, Umsatzmethode) verschieben die Quintile nur um wenige Zehntel Prozentpunkte. Der Befund hängt also nicht an einzelnen
-Ausreißern oder Verfeinerungen.
+**Stabilität über die Modellstufen.** Ältere Modellstufen (2.4 bis 2.6.0) ergaben dasselbe Bild: keine Reihenfolge über die
+Quintile, Rangkorrelation um null; auch die Änderungen in 2.7 verschieben die Quintile nur um wenige Zehntel Prozentpunkte.
+Der Befund hängt nicht an einzelnen Ausreißern oder Verfeinerungen.
 
-Drei weitere Beobachtungen:
+Drei Beobachtungen: (1) **Alle Gruppen liegen hinter dem S&P 500.** Der Index ist nach Börsenwert gewichtet, die Auswertung
+zählt jedes Unternehmen gleich; aussagekräftig ist der Vergleich der Gruppen untereinander. (2) **Das Modell hält die meisten
+Aktien für zu teuer:** 61 % der Fälle fallen in „Nicht kaufen“, 18 % in „Kaufen“ (Apple ist kein Einzelfall,
+[5.2](#52-fallbeispiel-apple-zum-16102024)). (3) **Auswahl:** Es fehlen die 9,3 % nicht bewertbaren Unternehmen
+([3.9](#39-nicht-bewertbare-unternehmen)).
 
-- **Alle Gruppen liegen hinter dem S&P 500.** Das liegt nicht am Modell: Der Index ist nach Börsenwert
-  gewichtet, die Auswertung zählt jedes Unternehmen gleich. In diesen Jahren entwickelten sich die größten
-  Unternehmen besser als das durchschnittliche Mitglied. Aussagekräftig ist deshalb der Vergleich der Gruppen
-  untereinander, nicht ihr Abstand zum Index.
-- **Das Modell hält die meisten Aktien für zu teuer.** 61 % aller Fälle fallen in „Nicht kaufen“, nur 18 % in
-  „Kaufen“. Die Börse bewertete die Unternehmen also meist höher, als ihre Cashflows nach diesem Modell
-  rechtfertigen; Apple ist kein Einzelfall ([5.2](#52-fallbeispiel-apple-zum-16102024)).
-- **Auswahl.** Es fehlen die 9,3 % nicht bewertbaren Unternehmen, vor allem stark verschuldete und solche mit
-  Verlust ([3.9](#39-nicht-bewertbare-unternehmen)).
-
-Der Befund passt zur Unterscheidung zwischen Wert und Preis: Eine Bewertung sagt, was ein
-Unternehmen wert ist, nicht, wann sich der Kurs diesem Wert annähert. Ob sich das über längere Haltedauern
-anders darstellt, zeigt der folgende Abschnitt.
+Der Befund passt zur Unterscheidung zwischen Wert und Preis: Eine Bewertung sagt, was ein Unternehmen wert ist, nicht, wann
+sich der Kurs diesem Wert annähert. Ob sich das über längere Haltedauern anders darstellt, zeigt der folgende Abschnitt.
 
 **Längere Haltedauer und Dividenden** (`--jahre 3`, `--jahre 5`, `--mit-dividenden`; dieselben gespeicherten
 Bewertungen, keine neue Rechnung). Mit Dividenden wird die Aktie mit dem bereinigten Schlusskurs (`adjClose`)
@@ -1465,120 +1379,87 @@ Wahl der Parameter ist damit eine Frage der Plausibilität (Corona-Erholer und E
 
 ## 6 Grenzen des Modells
 
-- **Normalisierung glättet, beseitigt Sprünge aber nicht.** Die Höhe des Gewinns stammt weiterhin aus den
-  letzten vier Quartalen, und Kapitalmarktdaten wirken unmittelbar ([5.2](#52-fallbeispiel-apple-zum-16102024)).
-  Die Marktrisikoprämie wechselt nur einmal im Jahr und erzeugt zum Jahreswechsel eine Stufe.
-- **Normalisierung schaut zurück.** Fünf Jahre Durchschnitt unterstellen, dass die Zukunft der jüngeren
-  Vergangenheit ähnelt. Ein Unternehmen, das sein Geschäftsmodell gerade ändert, wird damit falsch eingeschätzt.
-  Bei kaum reinvestierenden Unternehmen ergibt sich ein Startwachstum nahe null (Apple 2015 bis 2022), das dem
-  tatsächlichen Umsatzwachstum widerspricht.
-- **Vereinfachte Annahmen der Verfeinerungen.** Die Nutzungsdauer der Forschung gilt je Branche, nicht je
-  Unternehmen, und folgt einer einzigen Tabelle ohne Datum; die Zuordnung der FMP-Branchen ist eine eigene
-  Entscheidung. Nur der Steuersatz des Bundes. Weitere von Damodaran
-  empfohlene Anpassungen fehlen: Marketing- und Vertriebsaufwand als Investition. Der Zinssatz der
-  Leasingverträge ist nicht bekannt; angesetzt wird der Fremdkapitalzins aus dem Rating (2.5.5). Die Grafiken
-  des Investment-Checks zeigen die ausgewiesenen Zahlen ohne diese Anpassung, der Rechenweg zeigt sie als
-  eigene Zeile.
-- **Einreichungsdatum ist vorsichtig.** Die Zahlen sind meist schon Tage oder Wochen vor dem Bericht per
-  Pressemitteilung bekannt; die Regel nimmt sie also eher zu spät als zu früh auf.
-- **Nachträglich korrigierte Zahlen.** FMP liefert die jeweils neueste Fassung eines Berichts, nicht die am
-  Stichtag veröffentlichte.
-- **Lückenhafter Zinsaufwand.** In rund 10 % aller Quartale fehlt der Zinsaufwand oder steht auf 0
-  (Apple weist ihn seit Ende 2023 nicht mehr getrennt aus). Die Zinsdeckung und damit das synthetische
-  Rating fallen dann zu gut aus.
-- **Zyklische Unternehmen: Erkennung über das Umsatz-Beta.** Die Konjunkturreihe ist das mittlere
-  Umsatzwachstum der S&P-500-Mitglieder, nicht das Wirtschaftswachstum; die Grenzen 2,5 und 0,5 sind Annahmen.
-  Corona-Jahre können ein Unternehmen zyklisch erscheinen lassen (Reise, Pfizer mit dem Impfstoff), und Hausbauer
-  oder Autozulieferer, deren Umsatz 2014–2024 gleichmäßig wuchs, gelten nicht als zyklisch und bleiben Ausreißer
-  (Aptiv +214 %, PulteGroup +120 % am 16.10.2024). Der Median über zehn Jahre wirkt in beide Richtungen: Liegt
-  die heutige Marge unter dem Median (Airlines nach Corona), steigt der faire Wert. Mehrere Abschreibungsjahre
-  hintereinander drücken auch den Median (Take-Two, Hasbro). Rohstoffpreise werden nicht normalisiert; Damodaran
-  rechnet Öl- und Gasunternehmen zusätzlich mit einem durchschnittlichen Ölpreis.
-- **Zwei bewusste Vereinfachungen gegenüber Damodaran.** (1) *Median statt Durchschnitt:* Damodaran nimmt die
-  durchschnittliche Marge über den Zyklus, bereinigt sie aber vorher um einmalige Posten. Die EBIT-Daten von FMP
-  enthalten Sonderabschreibungen, die sich nicht herausrechnen lassen. Ein Durchschnitt würde deshalb von einzelnen
-  Abschreibungsjahren bestimmt: APA hatte 2015/16 Margen von −145 % und −107 % und käme im Durchschnitt auf −5,5 %
-  statt 21,7 % im Median, obwohl sieben der zehn Jahre Gewinn brachten. In einer Testrechnung mit 43 normalisierten
-  Unternehmen (zyklisch oder vorübergehender Verlust) wären APA und Devon nicht mehr bewertbar gewesen. Der Median
-  verfolgt dasselbe Ziel wie Damodarans Bereinigung. (2) *Kein Verlustvortrag:* Damodaran verrechnet Verluste mit
-  späteren Gewinnen, bis der Vortrag aufgebraucht ist. Das Modell setzt nur im Verlustjahr den Steuersatz auf 0.
-  Ein Test mit Verlustvortrag in der Projektion änderte den fairen Wert bei 39 dieser 43 Unternehmen nicht und
-  sonst um weniger als 1 %, außer bei Warner Bros. Discovery (rund +20 % auf einen sehr kleinen Wert). Der Grund:
-  Die Marge erreicht in drei Jahren wieder den Median, sodass kaum Verluste zum Vortragen entstehen. Vorhandene
-  Verlustvorträge zum Stichtag stehen nur im Geschäftsbericht, nicht in den Daten.
-- **Krisenjahre bei nicht zyklischen Unternehmen.** Bricht der Gewinn ein, ohne dass die Marge negativ wird,
-  sinkt der faire Wert weiterhin, weil die Projektion bei diesem Gewinn beginnt. Normalisiert wird nur bei
-  negativer operativer Marge (vorübergehender Verlust); Verluste unterhalb des EBIT (Zinsen, Abschreibungen auf
-  Beteiligungen) führen weiter zum Abbruch.
-- **Versorger und Immobilien (REITs): seit 2.7.0 über die Ausschüttungen, bei REITs mit Grenze.** Sie investieren
-  dauerhaft mehr, als sie verdienen, und finanzieren das über Schulden; das FCFF-Modell unterschätzte sie stark oder
-  brach ab. Das Dividendenmodell (Eigenkapitalpfad) bewertet am 16.10.2024 12 Unternehmen zusätzlich (u. a. Dominion,
-  DTE, Edison, Crown Castle, Digital Realty, Boston Properties) und hebt die Mehrzahl der Versorger auf etwa −5 bis
-  −40 % gegenüber dem Kurs (Median aller geänderten Werte: −43 % statt −81 %). Zwei Unternehmen, die vorher bewertet wurden, brachen mit 2.7.0 zunächst
-  ab: Eversource (Jahresüberschuss ≤ 0, seit 2.7.1 über den Durchschnitt der Vorjahre bewertet) und SBA Communications (negatives Eigenkapital, weiter nicht bewertbar); das ist der Preis
-  einer Auswahl nach der Branche statt nach dem Scheitern der FCFF-Rechnung. REITs bleiben weit unter dem Kurs
-  (Realty Income −80 %, Welltower −90 %, Prologis −72 %): Ihr Jahresüberschuss ist durch Abschreibungen gedrückt und
-  übersteigt bei manchen nicht die Ausschüttung (Realty Income: Ausschüttung 2,4 Mrd. \$ = Jahresüberschuss, negatives
-  Gewinnwachstum, Endwert-FCFE 0,7 Mrd. \$). Funds from Operations (FFO) würden das beheben, werden aber nicht verwendet.
-- **Eigenkapitalwert ≤ 0 bricht ab.** Damodaran würde die Aktie als Option auf den Unternehmenswert bewerten
-  (Black-Scholes mit Unternehmenswert, Schulden, Laufzeit der Schulden und Schwankung des Unternehmenswerts). Die
-  Laufzeit der Schulden steht nicht in den Daten; bei Versorgern, die die meisten dieser Fälle stellen, liegt der
-  negative Wert zudem am ungeeigneten Modell, nicht an einer echten Schieflage.
-- **Schnell wachsende Unternehmen: seit 2.7.0 teilweise über den Umsatz.** Das alte Verfahren begrenzte das
-  Startwachstum auf 15 % und ließ es in zehn Jahren auslaufen (Palo Alto Networks, CrowdStrike, ServiceNow um −80 %
-  bis −90 % am 16.10.2024). Die Umsatzmethode greift nur bei nachhaltigem Umsatzwachstum über 20 % (Minimum aus 3
-  und 5 Jahren) und nicht bei zyklischen Unternehmen; am 16.10.2024 betrifft das 14 Unternehmen (u. a. Palo Alto
-  −87 % → −34 %, Nvidia −62 % → −2 %, ServiceNow −80 % → −39 %). Netflix und Palantir erreichen die Schwelle nicht
-  (Netflix wächst zu langsam, Palantir hat weniger als sechs Jahre Daten) und bleiben um −90 % unterbewertet:
-  der Befund gilt für sie unverändert. **Grenze:** Die Methode wechselt, wenn die Schwelle über- oder
-  unterschritten wird; bei Grenzfällen entstehen dabei Sprünge. Im Verlauf von zwölf Wachstumsunternehmen
-  (2017–2024) liegen 23 von 92 Sprüngen über 25 % an einem solchen Wechsel; über die ganze Gruppe nimmt die Zahl
-  der Sprünge gegenüber dem alten Verfahren zu (z. B. Epam 2 → 7, Fortinet 3 → 6).
-- **Liste der Nicht-Banken (offen, mit dem Betreuer abzustimmen).** Visa, Mastercard, PayPal, Global Payments,
-  Börsen, Datenanbieter und Versicherungsmakler (17 Unternehmen) werden wie Industrieunternehmen bewertet (FCFF),
-  nicht wie Banken (FCFE). Das weicht vom WI-Projekt ab, das nur nach dem Sektor unterscheidet, und folgt Damodaran
-  (Kap. 9), der mit Finanzunternehmen Banken, Versicherer und Vermögensverwalter meint. Die Abgrenzung ist eine
-  Einzelfallentscheidung dieses Projekts. Sie verändert Werte deutlich (Visa 113 → 240 \$, Mastercard 218 → 311 \$,
-  Moody's 243 → 135 \$ am 16.10.2024); Grenzfälle wie Ratingagenturen und Finanzdatenanbieter sind diskutierbar. Die
-  Liste ist klein (`NON_BANK_TICKERS`, `NON_BANK_INDUSTRIES` in `app/domain/valuation.py`) und lässt sich ohne
-  weitere Änderung anpassen.
-- **Hohe Werte bei zyklischen und schnell wachsenden Firmen.** Am 16.10.2024 liegen 13 von 470 Werten mehr als
-  100 % über dem Kurs (Everest +217 %, Aptiv +214 %, Arch Capital +182 %, United +167 %, Delta +157 %, Lululemon
-  +137 %). Gründe: Die Zykluserkennung (Umsatz-Beta) erfasst Airlines, aber nicht Aptiv, PulteGroup oder
-  D.R. Horton, die ihre Spitzenmargen fortschreiben; Versicherer haben im Eigenkapitalpfad keine Zyklusprüfung;
-  bei Lululemon und Paycom trägt ein langes Wachstum bei einem Endwertanteil über 80 %. Getestet und nicht übernommen:
-  lockerere Schwellen der Zykluserkennung (erfassen auch Google, Abbott, Mastercard, senken die Zahl der Werte über
-  +100 % nur von 13 auf 11) und der gesetzliche Steuersatz bei Steuerertrag (Aptiv 221 $ → 217 $, unerklärter
-  Ausreißer bei Wynn). Eine bessere Regel wäre eine eigene Entwicklung und keine Damodaran-Vorgabe; sie bleibt eine
-  dokumentierte Grenze ([methodik.md](docs/methodik.md), Abschnitt 10).
-- **Versicherer ohne Zyklusbereinigung.** Der FCFE-Pfad normalisiert über fünf Jahre, aber nicht über einen
-  Zyklus; nach Rekordjahren der Prämien erscheinen Versicherer stark unterbewertet (Everest +217 %).
-- **Sektor und Branche aus dem heutigen Profil.** Änderungen der Branchenzuordnung (z. B. die GICS-Neuordnung
-  2018) werden nicht berücksichtigt; das betrifft den Branchenvergleich und die Nutzungsdauer der Forschung.
-- **Lineare Konvergenz** ohne Konjunkturzyklen, Produktwechsel oder Krisen.
-- **Unternehmenstypen** werden erkannt, aber mit Standardparametern bewertet.
-- **Bottom-up-Beta mit grober Vergleichsgruppe.** Die Gruppe folgt der FMP-Branche bzw. dem Sektor aus dem
-  heutigen Profil. Ist die Branche zu klein, mischt der Sektor sehr unterschiedliche Geschäfte (Apple mit
-  Halbleiter- und Softwareherstellern). Damodaran gewichtet bei Mischkonzernen zusätzlich nach
-  Geschäftsbereichen und bereinigt auch um die Kasse; beides fehlt. Kursreihen ohne Dividenden.
-- **Ampelgrenzen des Investment-Checks sind Annahmen.** Die Grenzen (z. B. 2 %-Punkte Abstand zu den
-  Kapitalkosten, 125 % Ausschüttung) sind begründet, aber nicht empirisch kalibriert. Das Gesamturteil
-  verdichtet sechs Kriterien zu einem Satz und ersetzt keine eigene Prüfung.
-- **Rückblick je Unternehmen ist kein Test.** Die frühere Seite Herleitung zeigte ihn je Unternehmen. Er
-  vergleicht mit dem S&P 500, bleibt aber die Betrachtung eines einzelnen Unternehmens mit überlappenden Zeiträumen und ohne Risikobereinigung. Bei Apple lag die Richtung
-  des Modells nur an 15 von 36 Stichtagen richtig (die Aktie schlug den Markt an 30 von 36), bei JPMorgan an
-  24 von 36 (gemessen mit Modell 2.6.0). Daraus folgt weder, dass das Modell falsch rechnet, noch, dass es Kursbewegungen vorhersagen
-  kann: Bei 36 überlappenden Jahresfenstern eines einzelnen Unternehmens sind die Beobachtungen nicht
-  unabhängig, und ein Ergebnis wie 15 von 36 kann ebenso Zufall sein wie 24 von 36. Ob das Modell 2.x
-  treffsicherer ist als der WI-Rechenweg, ist damit **nicht belegt**; belegt ist nur, dass es stabiler ist.
-  Die Auswertung über alle Unternehmen steht in [5.5](#55-systematischer-rückblick).
-- **Das Warum nur bis zu den Zahlen.** Die Tooltips zeigen, welcher Baustein einen Wert bewegt hat und ob das
-  EBIT über Umsatz oder Marge kam. Die Ursachen dahinter stehen nicht in den Daten. Bei Kasse und Schulden bleibt
-  ein Posten „Übriges“ (z. B. langfristige Wertpapiere, Zukäufe, Zinsen), der nicht weiter aufgeschlüsselt ist.
-  Je Jahr nennt die Übersicht nur den wichtigsten und gegebenenfalls den zweitwichtigsten Baustein. Weil Beträge
-  abgeschnitten werden, kann die Summe der angezeigten Bausteine um 0,1 von der angezeigten Veränderung abweichen.
-- **Systematischer Rückblick nur über ein Jahr.** Kursrenditen ohne Dividenden, ohne Risikobereinigung und
-  gegen einen nach Börsenwert gewichteten Index; nicht bewertbare Unternehmen (13,1 % der Fälle) fehlen.
+**Daten und Stichtag**
+
+- **Einreichungsdatum und Korrekturen.** Das Einreichungsdatum ist vorsichtig (Zahlen sind oft Tage vorher per Pressemitteilung
+  bekannt). FMP liefert die jeweils neueste Fassung eines Berichts, nicht die am Stichtag veröffentlichte.
+- **Lückenhafter Zinsaufwand.** In rund 10 % aller Quartale fehlt der Zinsaufwand oder steht auf 0 (Apple weist ihn seit
+  Ende 2023 nicht mehr getrennt aus); die Zinsdeckung und das synthetische Rating fallen dann zu gut aus.
+- **Sektor und Branche aus dem heutigen Profil.** Änderungen der Zuordnung (z. B. die GICS-Neuordnung 2018) werden nicht
+  berücksichtigt; das betrifft Branchenvergleich, Bottom-up-Beta und Nutzungsdauer der Forschung.
+- **Falsche Fremddaten.** Einige Ticker tragen die Daten anderer Unternehmen (z. B. MON, STI, XL); sie sind nicht bewertbar
+  und fehlen im Rückblick (kleine Verzerrung zugunsten der Überlebenden).
+
+**Vereinfachungen gegenüber Damodaran** (Gründe: [methodik.md](docs/methodik.md), Abschnitt 10)
+
+- **Normalisierung** schaut zurück und glättet Sprünge nur teilweise: Der Gewinn stammt aus den letzten vier Quartalen, die
+  Marktrisikoprämie wechselt einmal im Jahr und erzeugt eine Stufe. Bei kaum reinvestierenden Unternehmen ergibt sich ein
+  Startwachstum nahe null (Apple 2015 bis 2022).
+- **Annahmen der Verfeinerungen.** Nutzungsdauer der Forschung je Branche statt je Unternehmen (eine Tabelle ohne Datum, die
+  Zuordnung der FMP-Branchen ist eigen), nur der Bundessteuersatz, kein Marketing als Investition, Zinssatz der Leasingverträge
+  aus dem Rating. Beta: grobe Vergleichsgruppe (FMP-Branche bzw. Sektor), keine Gewichtung nach Geschäftsbereichen, keine
+  Kassenbereinigung, Kursreihen ohne Dividenden.
+- **Median statt Durchschnitt, kein Verlustvortrag.** Damodaran bereinigt die Margen um einmalige Posten; die EBIT-Daten von FMP
+  enthalten Sonderabschreibungen, die sich nicht herausrechnen lassen. Ein Durchschnitt würde von einzelnen Abschreibungsjahren
+  bestimmt (APA: −5,5 % statt 21,7 % im Median); der Median verfolgt dasselbe Ziel. Ein Test mit Verlustvortrag änderte den Wert
+  bei 39 von 43 normalisierten Unternehmen nicht und sonst um weniger als 1 %; vorhandene Vorträge stehen nicht in den Daten.
+- **Eigenkapitalwert ≤ 0 bricht ab.** Damodaran bewertet solche Aktien als Option auf den Unternehmenswert; dafür fehlt die
+  Laufzeit der Schulden.
+- **Rohstoffpreise** werden nicht normalisiert, Damodaran rechnet Öl und Gas zusätzlich mit einem durchschnittlichen Ölpreis.
+- **Lineare Konvergenz** ohne Konjunkturzyklen, Produktwechsel oder Krisen. Bricht der Gewinn eines nicht zyklischen
+  Unternehmens ein, ohne dass die Marge negativ wird, sinkt der Wert weiter; Verluste unterhalb des EBIT führen zum Abbruch.
+
+**Zyklus und Wachstum (2.5 bis 2.7)**
+
+- **Zykluserkennung über das Umsatz-Beta.** Die Konjunkturreihe ist das mittlere Umsatzwachstum der S&P-500-Mitglieder; die
+  Grenzen 2,5 und 0,5 sind Annahmen. Corona-Jahre können ein Unternehmen zyklisch erscheinen lassen (Reise, Pfizer). Airlines
+  werden erkannt, Aptiv, PulteGroup und D.R. Horton nicht; Versicherer haben im Eigenkapitalpfad keine Zyklusprüfung.
+  Getestet und nicht übernommen: lockerere Schwellen (erfassen auch Google, Abbott, Mastercard, senken die Zahl der Werte über
+  +100 % nur von 13 auf 11) und der gesetzliche Steuersatz bei Steuerertrag (Aptiv 221 \$ → 217 \$, unerklärter Ausreißer bei Wynn).
+  Eine bessere Regel wäre eine eigene Entwicklung und keine Damodaran-Vorgabe.
+- **Hohe Werte.** Am 16.10.2024 liegen 13 von 470 Werten mehr als 100 % über dem Kurs (Everest +217 %, Aptiv +214 %, Arch Capital
+  +182 %, United +167 %, Delta +157 %, Lululemon +137 %); bei Lululemon und Paycom trägt ein langes Wachstum bei einem
+  Endwertanteil über 80 %.
+- **Schnell wachsende Unternehmen (seit 2.7.0 teilweise über den Umsatz).** Die Umsatzmethode greift bei nachhaltigem
+  Umsatzwachstum über 20 % (Minimum aus 3 und 5 Jahren) und nicht bei zyklischen Unternehmen; am 16.10.2024 betrifft das 14
+  Unternehmen (Palo Alto −87 % → −34 %, Nvidia −62 % → −2 %, ServiceNow −80 % → −39 %). Netflix und Palantir erreichen die
+  Schwelle nicht (Netflix wächst zu langsam, Palantir hat weniger als sechs Jahre Daten) und bleiben um −90 % unterbewertet.
+  **Grenze:** Beim Über- oder Unterschreiten der Schwelle wechselt die Methode. Im Verlauf von zwölf Wachstumsunternehmen
+  (2017–2024) liegen 23 von 92 Sprüngen über 25 % an einem solchen Wechsel, und die Zahl der Sprünge nimmt gegenüber dem alten
+  Verfahren zu (Epam 2 → 7, Fortinet 3 → 6). Schwelle, Obergrenze und Dauer sind Projektentscheidungen; ihre Sensitivität zeigt
+  [5.5](#55-systematischer-rückblick).
+
+**Versorger, REITs und Finanzwerte**
+
+- **Versorger und REITs (seit 2.7.0 über die Ausschüttungen).** Das Dividendenmodell bewertet am 16.10.2024 12 Unternehmen
+  zusätzlich (u. a. Dominion, DTE, Edison, Crown Castle, Digital Realty) und hebt die Mehrzahl der Versorger auf −5 bis −40 %
+  gegenüber dem Kurs (Median der geänderten Werte −43 % statt −81 %). SBA Communications (negatives Eigenkapital) ist nicht
+  bewertbar. **REITs bleiben weit unter dem Kurs** (Realty Income −80 %, Welltower −90 %, Prologis −72 %): Ihr
+  Jahresüberschuss ist durch Abschreibungen gedrückt und übersteigt bei manchen nicht die Ausschüttung (Realty Income:
+  negatives Gewinnwachstum, Endwert-FCFE 0,7 statt 2,4 Mrd. \$). Funds from Operations (FFO) würden das beheben, werden aber nicht
+  verwendet, weil sich ihr Einsatz durch Damodaran nicht belegen ließ.
+- **Liste der Nicht-Banken (offen, mit dem Betreuer abzustimmen).** Visa, Mastercard, PayPal, Global Payments, Börsen,
+  Datenanbieter und Versicherungsmakler (17 Unternehmen) werden wie Industrieunternehmen bewertet (FCFF), nicht wie Banken
+  (FCFE). Das weicht vom WI-Projekt ab, das nur nach dem Sektor unterscheidet, und folgt Damodaran (Kap. 9). Die Abgrenzung ist
+  eine Einzelfallentscheidung dieses Projekts und verändert Werte deutlich (Visa 113 → 240 \$, Mastercard 218 → 311 \$,
+  Moody's 243 → 135 \$); Grenzfälle wie Ratingagenturen sind diskutierbar. Die Liste ist klein (`NON_BANK_TICKERS`,
+  `NON_BANK_INDUSTRIES` in `app/domain/valuation.py`) und lässt sich ohne weitere Änderung anpassen.
+
+**Prüfung und Darstellung**
+
+- **Rückblick je Unternehmen ist kein Test.** Er vergleicht mit dem S&P 500, bleibt aber die Betrachtung eines einzelnen
+  Unternehmens mit überlappenden Zeiträumen und ohne Risikobereinigung. Bei Apple lag die Richtung des Modells an 15 von 36
+  Stichtagen richtig (die Aktie schlug den Markt an 30 von 36), bei JPMorgan an 24 von 36 (Modell 2.6.0); bei überlappenden
+  Fenstern kann beides Zufall sein. Ob Modell 2.x treffsicherer ist als der WI-Rechenweg, ist **nicht belegt**; belegt ist nur,
+  dass es stabiler ist. Die Auswertung über alle Unternehmen steht in [5.5](#55-systematischer-rückblick).
+- **Systematischer Rückblick.** Gerechnet über 1, 3 und 5 Jahre, mit und ohne Dividenden, aber ohne Risikobereinigung und gegen
+  einen nach Börsenwert gewichteten Index; die nicht bewertbaren Unternehmen (9,3 % der Fälle) fehlen.
+- **Ampelgrenzen des Investment-Checks sind Annahmen.** Die Grenzen (z. B. 2 %-Punkte Abstand zu den Kapitalkosten, 125 %
+  Ausschüttung) sind begründet, aber nicht empirisch kalibriert; das Gesamturteil ersetzt keine eigene Prüfung.
+- **Das Warum nur bis zu den Zahlen.** Die Tooltips zeigen, welcher Baustein einen Wert bewegt hat; die Ursachen dahinter stehen
+  nicht in den Daten. Bei Kasse und Schulden bleibt ein Posten „Übriges“, und wegen abgeschnittener Beträge kann die Summe der
+  Bausteine um 0,1 von der Veränderung abweichen. Die Grafiken des Investment-Checks zeigen die ausgewiesenen Zahlen ohne die
+  Anpassungen der Verfeinerungen, der Rechenweg zeigt sie als eigene Zeile.
 
 ---
 

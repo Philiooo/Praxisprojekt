@@ -389,21 +389,24 @@ bewertet jedes Unternehmen genau an den Tagen, an denen ein neuer Bericht einger
 
 ```mermaid
 flowchart TD
-    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden<br/>Quartale (bis zu 15 Jahre), Bilanz, Kurs, Zins, ERP,<br/>Kurse der Vergleichsunternehmen für das Beta"]
-    B --> C{"Sektor = Finanzen?"}
-    C -- nein --> D["FCFF-Pfad"]
+    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden"]
+    B --> C{"Bank, Versicherer,<br/>Vermögensverwalter?"}
     C -- ja --> E["FCFE-Pfad"]
-    D --> D1["Basisjahr: EBIT nach Steuern, Reinvestition,<br/>Kapitalrendite, FCFF – mit kapitalisierter F&E"]
-    D1 --> D2["Kapitalkosten: Bottom-up-Beta, CAPM,<br/>synthetisches Rating, WACC"]
-    E --> E1["Basisjahr: Jahresüberschuss, Ausschüttung,<br/>Eigenkapitalrendite, FCFE"]
-    E1 --> E2["Eigenkapitalkosten: Bottom-up-Beta, CAPM"]
-    D2 --> F["Normalisierung über 5 Jahre,<br/>Startwachstum und stabile Phase (Dauerwachstum ≥ 0 %)"]
-    E2 --> F
-    F --> G["10 Jahre Projektion<br/>lineare Konvergenz"]
+    C -- nein --> R{"REIT oder<br/>regulierter Versorger?"}
+    R -- ja --> V["Dividendenmodell<br/>(Eigenkapitalpfad)"]
+    R -- nein --> W{"Umsatzwachstum > 20 %<br/>und nicht zyklisch?"}
+    W -- ja --> U["Umsatzmethode<br/>(FCFF)"]
+    W -- nein --> D["FCFF-Pfad"]
+    D --> F["Basisjahr normalisieren"]
+    U --> F
+    E --> F
+    V --> F
+    F --> K["Kapitalkosten:<br/>Bottom-up-Beta, CAPM"]
+    K --> G["10 Jahre Projektion"]
     G --> H["Terminal Value"]
-    H --> I["Abzinsen, Brücke zum Eigenkapital,<br/>Wert je Aktie"]
-    I --> J["Abweichung vom Kurs, Indikation"]
-    J --> K[("Speichern: raw_data,<br/>computed_inputs, dcf_results")]
+    H --> I["Abzinsen,<br/>Wert je Aktie"]
+    I --> J["Abweichung vom Kurs,<br/>Indikation"]
+    J --> S[("Speichern in<br/>3 Phasen")]
 ```
 
 *Abb. 1: Ablauf einer Bewertung. Quelle: eigene Darstellung.*

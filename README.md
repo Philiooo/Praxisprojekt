@@ -1286,15 +1286,15 @@ Eingabe eigener Annahmen (Beta, FK-Quote) in der Seitenleiste; sie ist nur noch 
 Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.320 Quartalsberichte und 5.426.989 Tageskurse
 (MongoDB-Collections `companies`, `statements`, `prices`).
 
-| Vorgang | gemessene Dauer (Modell 2.6.0, nicht neu gemessen) |
+| Vorgang | gemessene Dauer (Modell 2.7.1) |
 |---|---|
 | Import aller Rohdaten (einmalig) | ca. 7,5 min |
-| Einzelbewertung (inkl. Branchenmedian und Bottom-up-Beta; Microsoft) | 0,96 s |
-| Einzelbewertung, Branche bereits berechnet (Nvidia, gleicher Sektor und Stichtag) | 0,24 s |
+| Einzelbewertung (inkl. Branchenmedian und Bottom-up-Beta; Microsoft) | 1,4 s |
+| Einzelbewertung, Branche bereits berechnet (Nvidia, gleicher Sektor und Stichtag) | 0,5 s |
 | Verlauf: alle Quartale eines Unternehmens (40 Stichtage, beim ersten Bewerten automatisch; Coca-Cola, PepsiCo) | ca. 29 s |
 | Seite Branche (erster Aufruf, Sektor Healthcare) | 0,5 s |
-| Systematischer Rückblick: 5.001 Bewertungsversuche an 10 Stichtagen ([5.5](#55-systematischer-rückblick)) | ca. 2,7 min |
-| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf) | 15 bis 21 s |
+| Systematischer Rückblick: 5.001 Bewertungsversuche an 10 Stichtagen ([5.5](#55-systematischer-rückblick)) | ca. 3,6 min |
+| Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf) | ca. 27 s |
 
 Maßnahmen für kurze Antwortzeiten:
 

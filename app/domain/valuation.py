@@ -51,7 +51,7 @@ GROWTH_TRIGGER = 0.20            # nachhaltiges Umsatzwachstum p. a., ab dem die
 GROWTH_START_CAP = 0.30          # höchstes Startwachstum der Umsatzmethode
 GROWTH_HIGH_YEARS = 5            # Jahre mit dem vollen Startwachstum
 GROWTH_MARGIN_YEARS = 5          # Jahre bis zur Zielmarge
-MODEL_VERSION = "2.7.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MODEL_VERSION = "2.7.1"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 # Modell 2.5: Ist der Eigenkapitalwert <= 0, bricht die Bewertung ab. Aktionäre haften nur mit ihrer Einlage; Damodaran
 # bewertet solche Aktien als Option auf den Unternehmenswert – das setzt dieses Modell nicht um.
 NEGATIVE_EQUITY = "Schulden übersteigen den Unternehmenswert: fairer Wert <= 0"
@@ -671,11 +671,21 @@ class FcfeInputs:
     return_floor: bool = False                  # Modell 2.5: stabile Rendite mindestens die Eigenkapitalkosten
     cap_reinvestment: bool = False              # Modell 2.6.0: Reinvestitionsquote folgt dem gedeckelten Wachstum
     company_type: str = "Financial"             # Modell 2.7.0: "Dividend" für REITs und regulierte Versorger
+    normalize_loss: bool = False                # Modell 2.7.1: Verlustjahr -> durchschnittlicher Gewinn der Vorjahre
 
 
 def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float | None = None) -> Valuation:
     """wacc_shift verschiebt hier die Eigenkapitalkosten (FCFE wird mit ihnen abgezinst)."""
     notes = []
+    if x.net_income <= 0 and x.normalize_loss:
+        # Modell 2.7.1 (Damodaran: normalisierter Gewinn): Ein Verlustjahr ersetzt der durchschnittliche Jahresüberschuss
+        # der letzten Jahre, wenn dieser positiv ist.
+        years = (x.past_years or [])[:NORMALIZATION_YEARS]
+        average = sum(y.earnings for y in years) / len(years) if years else 0.0
+        if len(years) >= MIN_NORMALIZATION_YEARS and average > 0:
+            notes.append(f"Verlust im Basisjahr ({x.net_income:,.0f}) – Durchschnitt der letzten {len(years)} Jahre "
+                         f"({average:,.0f}) als Gewinn angesetzt")
+            x = replace(x, net_income=average)
     if x.net_income <= 0:
         raise ValuationError("Jahresüberschuss <= 0: FCFE-Projektion nicht sinnvoll")
     if x.equity_prev <= 0:

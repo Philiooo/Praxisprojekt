@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.7.0**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.7.1**.
 
 ## Inhalt
 
@@ -458,7 +458,9 @@ die stabile Phase. Wirkung am 16.10.2024: 14 Werte ändern sich um mehr als 1 % 
 Stabilität: Bei Grenzfällen wechselt die Methode; von 92 Sprüngen über 25 % in zwölf Wachstumsunternehmen
 (2017–2024) liegen 23 an einem Wechsel, und für einzelne Unternehmen nimmt die Zahl der Sprünge zu (Epam 2 → 7).
 Eine Schwelle von 15 % statt 20 % erzeugte mehr Wechsel. Es gibt keine Hysterese und keine Mischung; beides wäre
-ein möglicher nächster Schritt. Beide Regeln verbessern die Nähe zum Buch und die Abdeckung, nicht die Vorhersage
+ein möglicher nächster Schritt. Die Zahlen der Regeln (Schwellen, Obergrenzen, Zeiträume) sind Entscheidungen dieses Projekts für den automatischen
+Betrieb, keine Vorgaben von Damodaran, der sie je Unternehmen von Hand setzt. Funds from Operations (FFO) für REITs
+werden nicht verwendet, weil sich nicht belegen ließ, dass Damodaran sie so einsetzt. Beide Regeln verbessern die Nähe zum Buch und die Abdeckung, nicht die Vorhersage
 (Rückblick: Rangkorrelation −0,01).
 
 ### 8.5 Wirkung (Apple zum 16.10.2024)
@@ -697,6 +699,7 @@ Zyklus (seit 2.5) sowie Leasing, Minderheitsanteile und Vorzugsaktien (seit 2.5.
 | 2.5.5 | Zinsanteil des Leasings zurück ins EBIT; Minderheitsanteile und Vorzugsaktien vom Eigenkapitalwert abgezogen (8.4) |
 | 2.6.0 | Reinvestitionsquote folgt dem 15-%-Wachstumsdeckel (Wachstum ÷ Rendite); Zahlungsnetzwerke, Börsen, Datenanbieter und Versicherungsmakler im FCFF-Pfad (feste Liste V, MA, PYPL, GPN sowie FMP-Branchen „Financial - Data & Stock Exchanges“ und „Insurance - Brokers“) mit eigener Vergleichsgruppe für Beta und Kapitalstruktur |
 | 2.7.0 | REITs und regulierte Versorger im Eigenkapitalpfad (Dividendenmodell); Umsatzmethode für nachhaltig wachsende, nicht zyklische Unternehmen (8.4) |
+| 2.7.1 | Eigenkapitalpfad: Verlust im Basisjahr wird durch den Durchschnitt der letzten Jahre ersetzt, wenn dieser positiv ist (normalisierter Gewinn nach Damodaran); AIG, Invesco, Truist, Eversource, Ventas am 16.10.2024 bewertbar (470 von 500) |
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`). Die
 Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht zum 16.10.2024 geprüft; der Rückblick

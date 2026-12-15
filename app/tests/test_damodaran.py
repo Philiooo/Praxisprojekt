@@ -510,3 +510,13 @@ def test_growth_method_values_a_loss_making_company():
     assert v.computed["growth_model"] and v.computed["ebit_margin"] < 0
     assert v.projection[-1].cash_flow > 0
     assert v.intrinsic_value > 0
+
+
+def test_fcfe_loss_year_uses_average_of_previous_years_only_with_flag():
+    loss = replace(JPM, net_income=-1e9, past_years=years((10e9, 4e9, 80e9), (12e9, 5e9, 80e9), (11e9, 4e9, 80e9)))
+    with pytest.raises(ValuationError):
+        value_fcfe(loss)
+    v = value_fcfe(replace(loss, normalize_loss=True))
+    assert v.intrinsic_value > 0 and any("Durchschnitt" in n for n in v.notes)
+    with pytest.raises(ValuationError):                          # Vorjahre ebenfalls Verlust: weiter nicht bewertbar
+        value_fcfe(replace(loss, normalize_loss=True, past_years=years((-1e9, 0, 80e9), (-2e9, 0, 80e9), (1e9, 0, 80e9))))

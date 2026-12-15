@@ -729,6 +729,7 @@ def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
         return_floor=True,
         cap_reinvestment=True,
         company_type="Dividend" if dividend else "Financial",
+        normalize_loss=True,
     )
     sources = {"base_period": f"{s['income'].period_start:%m/%Y}–{s['income'].period_end:%m/%Y}",
                **m["sources"], "known": known_source(s["last_income_quarter"]),

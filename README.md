@@ -666,15 +666,15 @@ nicht im Modell.
 
 Das Modell bricht bewusst ab, wenn die Rechnung keinen sinnvollen Wert liefern würde; eine Zahl, die sich nicht
 begründen lässt, wäre schlechter als keine (WI Kap. 6.2.3). Den Grund zeigt die Bewertungsübersicht je
-Unternehmen im Reiter „Nicht bewertbar“, der Investment-Check als Meldung. Am 16.10.2024 betraf das 35 von 500
-Mitgliedern (7,0 %), im systematischen Rückblick 505 von 5.001 Bewertungsversuchen (10,1 %,
+Unternehmen im Reiter „Nicht bewertbar“, der Investment-Check als Meldung. Am 16.10.2024 betraf das 30 von 500
+Mitgliedern (6,0 %), im systematischen Rückblick 505 von 5.001 Bewertungsversuchen (10,1 %,
 [5.5](#55-systematischer-rückblick)).
 
 | Grund (Meldung) | Was dahintersteckt | 16.10.2024 | Beispiele |
 |---|---|---:|---|
 | Schulden übersteigen den Unternehmenswert: fairer Wert ≤ 0 | Barwert aller Cashflows plus Kasse reicht nicht für die Schulden. Eine Aktie kann wegen der begrenzten Haftung nicht weniger als 0 wert sein (2.5). Meist Unternehmen, die dauerhaft mehr investieren, als sie verdienen, und das über Schulden finanzieren. Seit 2.5.5 zählen auch Minderheitsanteile und Vorzugsaktien zu den Ansprüchen vor den Aktionären | 20 | Boeing, Baxter, Hasbro, Kreuzfahrt (Royal Caribbean, Norwegian), hoch verschuldete Unternehmen nach Zukäufen (Catalent), Ford (Kredite der eigenen Autobank); Versorger und REITs laufen seit 2.7.0 über das Dividendenmodell |
 | Ergebnis vor Steuern ≤ 0: Steuersatz nicht bestimmbar | Verlust vor Steuern, der sich nicht normalisieren lässt: Die operative Marge ist positiv und der Verlust entsteht erst unterhalb des EBIT (Zinsen, Abschreibungen auf Beteiligungen), oder die Marge ist auch im Median der letzten zehn Jahre nicht positiv | 7 | Bristol-Myers Squibb, 3M, Moderna, Newmont |
-| Jahresüberschuss ≤ 0: FCFE-Projektion nicht sinnvoll | Banken, Versicherer und Vermögensverwalter (FCFE-Pfad) mit Verlust | 5 | AIG, Invesco, Truist, Eversource, Ventas (die beiden letzten seit 2.7.0 im Eigenkapitalpfad) |
+| Jahresüberschuss ≤ 0: FCFE-Projektion nicht sinnvoll | Banken, Versicherer und Vermögensverwalter (FCFE-Pfad) mit Verlust | – | seit 2.7.1 ersetzt der Durchschnitt der letzten Jahre ein Verlustjahr (AIG, Invesco, Truist, Eversource, Ventas wurden dadurch bewertbar); bleibt nur, wenn auch der Durchschnitt nicht positiv ist |
 | zu wenige Quartale bis zum Stichtag | für TTM und Vorjahr nötig: 8 Quartale GuV, 5 Bilanz; betrifft Abspaltungen und Neuemissionen | 2 | GE Vernova, Amentum |
 | Investiertes Kapital ≤ 0 und keine Branche mit mindestens 5 Vergleichsunternehmen | Bilanzkapital nach Aktienrückkäufen negativ, Umsatz ÷ Kapital der Branche nicht bestimmbar (2.4) | 1 | Cardinal Health |
 | Eigenkapital des Vorjahres ≤ 0: ROE nicht bestimmbar | Finanzpfad mit negativem Eigenkapital nach Aktienrückkäufen | 1 | SBA Communications (REIT, negatives Eigenkapital nach Rückkäufen); MSCI zählt seit 2.6.0 nicht mehr als Bank (FCFF) |
@@ -1083,7 +1083,7 @@ Die Tests konzentrieren sich auf die Rechenlogik, weil dort ein Fehler unbemerkt
 WI-Projekts wird jeder Zwischenwert (Steuersatz, Kapitalrendite, WACC, Terminal Value, Wert je Aktie) mit
 dem dort dokumentierten Wert verglichen.
 
-**Automatische Tests** (`pytest`, 97 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 47 in
+**Automatische Tests** (`pytest`, 98 Tests: 18 in `test_model.py`, 5 in `test_scorecard.py`, 48 in
 `test_damodaran.py`, 4 in `test_evaluation.py`, 6 in `test_charts.py`, 7 in `test_explain.py`, 10 in `test_integration.py`, alle unter
 `app/tests/`):
 
@@ -1461,8 +1461,8 @@ damit nicht ableiten ([7](#7-fazit-und-ausblick)).
   dauerhaft mehr, als sie verdienen, und finanzieren das über Schulden; das FCFF-Modell unterschätzte sie stark oder
   brach ab. Das Dividendenmodell (Eigenkapitalpfad) bewertet am 16.10.2024 12 Unternehmen zusätzlich (u. a. Dominion,
   DTE, Edison, Crown Castle, Digital Realty, Boston Properties) und hebt die Mehrzahl der Versorger auf etwa −5 bis
-  −40 % gegenüber dem Kurs (Median aller geänderten Werte: −43 % statt −81 %). Zwei Unternehmen, die vorher bewertet wurden, brechen jetzt
-  ab: Eversource (Jahresüberschuss ≤ 0) und SBA Communications (negatives Eigenkapital); das ist der Preis
+  −40 % gegenüber dem Kurs (Median aller geänderten Werte: −43 % statt −81 %). Zwei Unternehmen, die vorher bewertet wurden, brachen mit 2.7.0 zunächst
+  ab: Eversource (Jahresüberschuss ≤ 0, seit 2.7.1 über den Durchschnitt der Vorjahre bewertet) und SBA Communications (negatives Eigenkapital, weiter nicht bewertbar); das ist der Preis
   einer Auswahl nach der Branche statt nach dem Scheitern der FCFF-Rechnung. REITs bleiben weit unter dem Kurs
   (Realty Income −80 %, Welltower −90 %, Prologis −72 %): Ihr Jahresüberschuss ist durch Abschreibungen gedrückt und
   übersteigt bei manchen nicht die Ausschüttung (Realty Income: Ausschüttung 2,4 Mrd. \$ = Jahresüberschuss, negatives

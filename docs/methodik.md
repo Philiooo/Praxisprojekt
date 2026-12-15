@@ -195,6 +195,25 @@ Standardwert 5 Jahre. Die Tabelle hat kein Datum und gilt für alle Stichtage gl
 
 ---
 
+### Datenkorrekturen am Datenstand 09/2026
+
+**Datenkorrektur Paramount (15.12.2026):** Im Datenstand 09/2026 trug das Kürzel PARA die Zahlen von Banzai International (das Kürzel wurde nach der Fusion mit Skydance neu vergeben). Paramount wurde dadurch mit falschen Kursen (670 \$ statt 10,52 \$ am 16.10.2024) und Verlusten bewertet oder brach ab. Die fünf betroffenen Dateien (Berichte, Profil, Kurse) stammen jetzt aus dem Datenstand 01/2026 (Sicherung der Originale in `datensicherung_2026-12-15`), ebenso das Profil von Staples (SPLS, vorher ein Fondsprofil). Paramount wird am 16.10.2024 bewertet (21 \$ bei 10,52 \$ Kurs; vorübergehender Verlust, Typ Declining). Die Kurse enden damit am 08.08.2025.
+
+**Weitere Datenprüfung (15.12.2026).** Der Datenstand 09/2026 wurde mit dem von 01/2026 verglichen (Kurse, Aktienzahlen, Profile):
+
+- *Aktiensplits* (z. B. Booking 25:1, KLA 10:1, Amcor 1:5, DuPont 1:3) sind in Kursen und Aktienzahlen gegenläufig
+  angepasst; Börsenwert und Kurs je Aktie stimmen. Kein Handlungsbedarf.
+- *Abspaltungen*: Bei Becton Dickinson (BDX, Kurse × 0,786) und FedEx (FDX, × 0,805) sind die Kurse rückwirkend
+  gekürzt, die Aktienzahlen aber nicht. Der Börsenwert wäre dadurch um rund 20 % zu niedrig, der faire Wert je Aktie
+  passte nicht zum Kurs. Die Kursdateien beider Firmen stammen deshalb aus dem Datenstand 01/2026 (nicht angepasst;
+  sie enden am 09.01.2026, Bewertungen nach diesem Tag sind für BDX und FDX nicht möglich). Der Rückblick endet vorher.
+- *Kürzel, die heute anderen Firmen gehören*: MON (Monsanto), STI (SunTrust), XL (XL Group), LIFE (Life Technologies),
+  APC (Anadarko, vermischt mit einer neuen Firma) und PCL (Plum Creek) liefern in beiden Datenständen die Zahlen
+  anderer, später gelisteter Firmen oder nur Fondsdaten. Diese ehemaligen Mitglieder lassen sich nicht bewerten (kein
+  Kurs oder keine Berichte zu ihrer Zeit im Index). Sie fehlen im Rückblick, es entstehen keine falschen Werte;
+  die Auswahl ist leicht verzerrt zugunsten der bis heute gelisteten Firmen (Survivorship-Bias, gering: sechs
+  Firmen in zehn Jahren). Eine Korrektur ist ohne zusätzliche Datenquelle nicht möglich.
+
 ## 5 Rechenweg FCFF
 
 Umsetzung: `value_fcff` in `domain/valuation.py`. Jeder Schritt erscheint mit Zahlen auf der Seite Rechenweg.

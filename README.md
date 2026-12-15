@@ -693,22 +693,9 @@ Mitgliedern (6,0 %), im systematischen Rückblick 466 von 5.001 Bewertungsversuc
 | Kein aktueller Kurs / kein Beta / Wert fehlt | Datenlücken: umbenannter Ticker, Aktie nicht mehr gehandelt, fehlendes Feld im Bericht | – | – |
 | WACC der stabilen Phase ≤ stabiles Wachstum | Terminal Value nicht definiert; tritt praktisch nicht auf | – | – |
 
-**Datenkorrektur Paramount (15.12.2026):** Im Datenstand 09/2026 trug das Kürzel PARA die Zahlen von Banzai International (das Kürzel wurde nach der Fusion mit Skydance neu vergeben). Paramount wurde dadurch mit falschen Kursen (670 \$ statt 10,52 \$ am 16.10.2024) und Verlusten bewertet oder brach ab. Die fünf betroffenen Dateien (Berichte, Profil, Kurse) stammen jetzt aus dem Datenstand 01/2026 (Sicherung der Originale in `datensicherung_2026-12-15`), ebenso das Profil von Staples (SPLS, vorher ein Fondsprofil). Paramount wird am 16.10.2024 bewertet (21 \$ bei 10,52 \$ Kurs; vorübergehender Verlust, Typ Declining). Die Kurse enden damit am 08.08.2025.
-
-**Weitere Datenprüfung (15.12.2026).** Der Datenstand 09/2026 wurde mit dem von 01/2026 verglichen (Kurse, Aktienzahlen, Profile):
-
-- *Aktiensplits* (z. B. Booking 25:1, KLA 10:1, Amcor 1:5, DuPont 1:3) sind in Kursen und Aktienzahlen gegenläufig
-  angepasst; Börsenwert und Kurs je Aktie stimmen. Kein Handlungsbedarf.
-- *Abspaltungen*: Bei Becton Dickinson (BDX, Kurse × 0,786) und FedEx (FDX, × 0,805) sind die Kurse rückwirkend
-  gekürzt, die Aktienzahlen aber nicht. Der Börsenwert wäre dadurch um rund 20 % zu niedrig, der faire Wert je Aktie
-  passte nicht zum Kurs. Die Kursdateien beider Firmen stammen deshalb aus dem Datenstand 01/2026 (nicht angepasst;
-  sie enden am 09.01.2026, Bewertungen nach diesem Tag sind für BDX und FDX nicht möglich). Der Rückblick endet vorher.
-- *Kürzel, die heute anderen Firmen gehören*: MON (Monsanto), STI (SunTrust), XL (XL Group), LIFE (Life Technologies),
-  APC (Anadarko, vermischt mit einer neuen Firma) und PCL (Plum Creek) liefern in beiden Datenständen die Zahlen
-  anderer, später gelisteter Firmen oder nur Fondsdaten. Diese ehemaligen Mitglieder lassen sich nicht bewerten (kein
-  Kurs oder keine Berichte zu ihrer Zeit im Index). Sie fehlen im Rückblick, es entstehen keine falschen Werte;
-  die Auswahl ist leicht verzerrt zugunsten der bis heute gelisteten Firmen (Survivorship-Bias, gering: sechs
-  Firmen in zehn Jahren). Eine Korrektur ist ohne zusätzliche Datenquelle nicht möglich.
+Einzelne Kürzel im Datenstand 09/2026 trugen Daten anderer Firmen (z. B. Paramount) oder hatten nicht angepasste Kurse nach
+Abspaltungen (Becton Dickinson, FedEx); sie wurden korrigiert bzw. sind nicht bewertbar (MON, STI, XL u. a.; kleiner
+Survivorship-Bias). Die Einzelheiten stehen in [docs/methodik.md](docs/methodik.md), Abschnitt 4 (Datenkorrekturen).
 
 Fachlich sind die ersten beiden Gründe die wichtigsten. Damodaran würde beide Gruppen bewerten: Aktien mit
 Schulden über dem Unternehmenswert als Option auf das Unternehmen, Versorger und REITs über ihre Ausschüttungen
@@ -1025,37 +1012,16 @@ dem dort dokumentierten Wert verglichen.
 
 | Bereich | Geprüft wird |
 |---|---|
-| WI-Abgleich | Apple 92,71 \$ (Tab. 7.5), JPMorgan 323,08 \$ (Tab. 8.5) |
-| Gemeinsame Formeln | FCFF-Hilfsfunktion liefert denselben Wert wie die Bewertung |
-| Grenzfälle | Steuersatz > 100 % und < 0 % wird begrenzt; Ergebnis vor Steuern ≤ 0 bricht ab |
-| Wachstum | Startwachstum von 50 % wird auf 15 % begrenzt und als Hinweis ausgegeben |
-| Indikation | alle vier Stufen nach Tab. 6.3 |
-| Stichtagsregel | das Apple-Quartal bis 28.09.2024 (eingereicht 01.11.2024) gilt am 16.10.2024 als unbekannt; ohne oder mit unplausiblem Einreichungsdatum greift die Ersatzregel |
-| Beta-Regression | bekanntes Beta 1,5 aus konstruierten Kursen exakt wiedergefunden; zu wenige Monate → kein Beta; keine Rendite über eine Monatslücke |
-| Rückblick | Kurs ein Jahr nach dem Stichtag wird korrekt zugeordnet |
-| Dauerwachstum | negatives Startwachstum wird nicht als ewiges Schrumpfen übernommen (Untergrenze 0 %) |
-| Geschäftsjahre | Umsatz wird summiert, Aktienanzahl nicht; fehlendes Quartal wird abgelehnt |
-| Indexmitglieder | Mitgliedschaft vor Aufnahme, dazwischen und nach Entfernung |
-| Normalisierung | Summen über die Jahre; mindestens drei, höchstens fünf Jahre; ein Ausreißerjahr bestimmt das Wachstum nicht mehr; ohne Vorjahre bleibt die WI-Rechnung unverändert |
-| Forschung und Entwicklung | Forschungsvermögen und Abschreibung; der FCFF bleibt gleich; Kapital und Reinvestition steigen; Damodarans Rechenbeispiel (10 Jahre: 23.686,60 / 4.105,20) exakt nachgerechnet |
-| Nutzungsdauer je Branche | Apple 5, Biotech 10, Software 3, Banken 2 Jahre; Grobgruppe und Standardwert; jede zugeordnete Branche steht in Damodarans Tabelle |
-| Stabile Phase | Überrendite am WACC der stabilen Phase begrenzt; ohne den Schalter bleibt die WI-Rechnung unverändert |
-| Bottom-up-Beta | Bereinigen und Zurückrechnen um die Verschuldung; Median erst ab fünf Werten, Ausreißer ohne Wirkung; Renditen ab dem Stichtag ändern das Beta nicht |
-| Kapital ≤ 0 (2.4.0) | ohne Branchenwert Abbruch; mit Branchenwert Kapitalrendite = Marge × Umsatz ÷ Kapital; positives Kapital (Apple) unverändert |
-| Zyklische Unternehmen (2.5) | Umsatz-Beta 3 bei dreifacher Schwankung, nahe 0 bei gleichmäßigem Wachstum; zyklisch erst ab Beta 2,5 und Korrelation 0,5; Median ignoriert ein Abschreibungsjahr (−200 %); mindestens 7 Jahre, Median > 0; Marge in 3 Jahren auf den Median; über dem Median liegende Marge senkt den Wert; Median über 10 statt Summe über 5 Jahre |
-| Vorübergehender Verlust (2.5) | negative Marge bei positivem Median wird normalisiert; Verlustjahr ohne Steuer bewertbar, ohne Vorjahre Abbruch |
-| Stabile Phase und Eigenkapital (2.5) | Rendite unter den Kapitalkosten wird angehoben, hohe Rendite bleibt; Eigenkapitalwert ≤ 0 bricht ab |
-| Leasing und Minderheiten (2.5.5) | Zinsanteil = Leasingschulden × Fremdkapitalzins wird zum EBIT addiert, die Zinsdeckung bleibt beim ausgewiesenen EBIT; auch Vorjahre und Zielmarge steigen; im Verlustjahr kommt der Leasingzins aus dem normalen EBIT; Minderheitsanteile und Vorzugsaktien mindern den Eigenkapitalwert um genau ihren Betrag |
-| Dividendenmodell und Wachstumsunternehmen (2.7.0) | Versorger und REITs wählen den Eigenkapitalpfad nach der Branche (Unregulierte Stromerzeuger nicht), eigene Vergleichsgruppen, Typ „Dividend“; die Umsatzmethode ist ohne Schalter und unter der Schwelle wirkungslos, folgt sonst dem Umsatzpfad (Wachstum fünf Jahre voll, dann linear; Reinvestition = Umsatzzuwachs ÷ Umsatz je Kapital), ist bei 30 % begrenzt, nie unter der heutigen Marge und bewertet auch ein Verlustjahr |
-| Wachstumsdeckel und Nicht-Banken (2.6.0) | Greift der 15-%-Deckel, sinkt die Reinvestitionsquote auf Wachstum ÷ Kapitalrendite (FCFF und FCFE), ohne Deckel und ohne Schalter bleibt der Wert gleich; Visa, Mastercard, Börsen und Makler werden als normale Unternehmen bewertet, Banken und Kreditgeber (Capital One, American Express) nicht; Nicht-Banken bilden eine eigene Vergleichsgruppe |
-| Steuersatz | 35 % bis 2017, 21 % ab 2018; linearer Übergang vom effektiven zum gesetzlichen Satz |
-| Rückblick mit Markt | Aktie +30 %, Markt +20 % ergibt +10 %-Punkte Mehrrendite |
-| Diagramme (Grafik 2 und 3) | Prozent bei zwei positiven Jahren, ab +200 % gekappt; zwei Verlustjahre als Prozent auf die Höhe des Verlusts (−1 → −3 = +200 %, −29 → −9 = −69 %); Vorzeichenwechsel als „ins Plus“/„ins Minus“; Grafik 3 wechselt grün/rot genau am Schnittpunkt von Rendite und WACC |
-| Beträge | abgeschnitten statt gerundet (1,99 → 1,9; 39,7 bleibt 39,7 trotz binärer Darstellung), unter 1 Mrd. \$ in Mio. \$ |
-| Tooltip-Erklärungen und Jahresübersicht | je Jahr ein Satz mit dem wichtigsten Grund (Working Capital bei Apple 2018, höherer Gewinn 2021, „keine Ausschüttung“ bei negativem Cashflow); Bausteine ergeben genau die Veränderung des FCFF, größter Treiber zuerst; TTM ohne „Warum“; Rendite nach Gewinn, Kapital und Aktienrückkäufen; Kasse minus Schulden geht mit Cashflow, Ausschüttung und Übrigem genau auf; Ausschüttungslücke aus der Kasse |
-| Systematischer Rückblick | Rangplätze bei gleichen Werten, Rangkorrelation, Quintile je Jahr, Mehrrendite je Gruppe |
-| Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt; Bottom-up-Beta aus der Branche; Banken im FCFE-Pfad; manuelles Beta hat Vorrang; Rückblick bewertet alle Mitglieder einmal und misst die Mehrrendite richtig; Bewertungsübersicht bewertet alle Mitglieder einmal, sortiert und gruppiert sie; die FCFF-Bausteine eines Jahres ergeben den FCFF; negatives Kapital nutzt Umsatz ÷ Kapital der Branche (n = 5) |
-| Investment-Check | CAGR, Ampelgrenzen aller sechs Kriterien (auch Rating-Schreibweise „Aaa/AAA“), Gesamturteil trennt Preis und Qualität |
+| WI-Abgleich und Formeln | Apple 92,71 \$ (Tab. 7.5), JPMorgan 323,08 \$ (Tab. 8.5); die FCFF-Hilfsfunktion liefert denselben Wert wie die Bewertung |
+| Grenzfälle und Abbrüche | Steuersatz > 100 % und < 0 % wird begrenzt; Ergebnis vor Steuern ≤ 0, Eigenkapitalwert ≤ 0 und fehlende Vorjahre brechen ab; Startwachstum von 50 % wird auf 15 % begrenzt |
+| Stichtagsregeln | das Apple-Quartal bis 28.09.2024 (eingereicht 01.11.2024) gilt am 16.10.2024 als unbekannt; Geschäftsjahre (Umsatz summiert, Aktienzahl nicht, fehlendes Quartal abgelehnt); Indexmitglieder vor, zwischen und nach Aufnahme und Entfernung |
+| Verfeinerungen (2.0 bis 2.5.5) | Normalisierung, Forschung und Entwicklung (Damodarans Rechenbeispiel), Nutzungsdauer je Branche, Begrenzung der Überrendite, Steuersatz (35 % bis 2017, 21 % ab 2018), Leasing und Minderheitsanteile |
+| Beta und Kapitalkosten | Regression (bekanntes Beta 1,5 exakt wiedergefunden), Bereinigen und Zurückrechnen um die Verschuldung, Median erst ab fünf Werten, keine Renditen nach dem Stichtag |
+| Zyklische Unternehmen, Verlust, Kapital ≤ 0 | Umsatz-Beta und Schwellen (2,5 und 0,5), Median über zehn Jahre, vorübergehender Verlust, Kapitalrendite aus Branchenwert (2.4.0) |
+| Modell 2.6 und 2.7 | Wachstumsdeckel mit Reinvestition, Nicht-Banken im FCFF-Pfad, Eigenkapitalpfad für Versorger und REITs, Umsatzmethode (ein/aus, Pfad, Deckel, Verlust), Verlustjahr im FCFE-Pfad |
+| Rückblick und Investment-Check | Rangplätze, Rangkorrelation, Quintile, Mehrrendite gegen den Markt; CAGR, Ampelgrenzen aller sechs Kriterien, Gesamturteil trennt Preis und Qualität |
+| Diagramme und Erklärungen | Prozentangaben (ab +200 % gekappt, Verlustjahre), abgeschnittene Beträge, Tooltip-Sätze und Jahresübersicht |
+| Integration (Datenbank im Arbeitsspeicher) | Bewertung von der Abfrage bis zur Speicherung in drei Phasen; ein am 04.11. eingereichtes Quartal ist am 16.10. unbekannt |
 
 Die Tests benötigen keine laufende Datenbank und laufen in wenigen Sekunden. Die Integrationstests bauen
 dafür mit `mongomock` eine Datenbank im Arbeitsspeicher mit zwölf künstlichen Unternehmen auf, sodass
@@ -1565,7 +1531,7 @@ Auf der Startseite **Investment-Check** Unternehmen und Stichtag wählen und **B
 Rechenweg und Branche beziehen sich auf diese Auswahl. Die **Bewertungsübersicht** hat einen
 eigenen Stichtag; ein Klick auf eine Zeile öffnet das Unternehmen im Investment-Check. Beim ersten Aufruf eines Unternehmens
 werden einmalig alle Quartalsbewertungen berechnet (Verlauf und Kapitalkosten früherer Jahre); das
-dauert wenige Sekunden und zeigt einen Fortschrittsbalken.
+dauert etwa eine halbe Minute und zeigt einen Fortschrittsbalken.
 
 Bewertung über die Kommandozeile:
 
@@ -1573,7 +1539,7 @@ Bewertung über die Kommandozeile:
 docker compose run --rm app python -m app.pipeline AAPL 2024-10-16
 ```
 
-Systematischer Rückblick über alle S&P-500-Unternehmen (einmalig, bei uns rund zwei Minuten; abbrechen und
+Systematischer Rückblick über alle S&P-500-Unternehmen (einmalig, bei uns rund vier Minuten; abbrechen und
 neu starten ist möglich):
 
 ```powershell

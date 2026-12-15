@@ -1534,6 +1534,15 @@ Wahl der Parameter ist damit eine Frage der Plausibilität (Corona-Erholer und E
   unterschritten wird; bei Grenzfällen entstehen dabei Sprünge. Im Verlauf von zwölf Wachstumsunternehmen
   (2017–2024) liegen 23 von 92 Sprüngen über 25 % an einem solchen Wechsel; über die ganze Gruppe nimmt die Zahl
   der Sprünge gegenüber dem alten Verfahren zu (z. B. Epam 2 → 7, Fortinet 3 → 6).
+- **Hohe Werte bei zyklischen und schnell wachsenden Firmen.** Am 16.10.2024 liegen 13 von 470 Werten mehr als
+  100 % über dem Kurs (Everest +217 %, Aptiv +214 %, Arch Capital +182 %, United +167 %, Delta +157 %, Lululemon
+  +137 %). Gründe: Die Zykluserkennung (Umsatz-Beta) erfasst Airlines, aber nicht Aptiv, PulteGroup oder
+  D.R. Horton, die ihre Spitzenmargen fortschreiben; Versicherer haben im Eigenkapitalpfad keine Zyklusprüfung;
+  bei Lululemon und Paycom trägt ein langes Wachstum bei einem Endwertanteil über 80 %. Getestet und nicht übernommen:
+  lockerere Schwellen der Zykluserkennung (erfassen auch Google, Abbott, Mastercard, senken die Zahl der Werte über
+  +100 % nur von 13 auf 11) und der gesetzliche Steuersatz bei Steuerertrag (Aptiv 221 $ → 217 $, unerklärter
+  Ausreißer bei Wynn). Eine bessere Regel wäre eine eigene Entwicklung und keine Damodaran-Vorgabe; sie bleibt eine
+  dokumentierte Grenze ([methodik.md](docs/methodik.md), Abschnitt 10).
 - **Versicherer ohne Zyklusbereinigung.** Der FCFE-Pfad normalisiert über fünf Jahre, aber nicht über einen
   Zyklus; nach Rekordjahren der Prämien erscheinen Versicherer stark unterbewertet (Everest +217 %).
 - **Sektor und Branche aus dem heutigen Profil.** Änderungen der Branchenzuordnung (z. B. die GICS-Neuordnung

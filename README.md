@@ -18,6 +18,36 @@ ein Bottom-up-Beta und die Normalisierung zyklischer Unternehmen über einen gan
 
 ---
 
+## Kurzfassung
+
+**Aufgabe.** Eine Webanwendung bewertet Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit
+einem Discounted-Cashflow-Modell nach Damodaran und beantwortet, ob eine Investition lohnt. Es verwendet nur
+Informationen, die am Stichtag öffentlich bekannt waren.
+
+**Umsetzung.** Das Modell des WI-Projekts ist vollständig umgesetzt und mit dessen Rechenweg abgeglichen (Apple
+92,71 $, JPMorgan 323,08 $; der Abgleich besteht in jeder Modellversion). Darüber hinaus folgt es Damodaran in elf
+Punkten: normalisiertes Basisjahr, kapitalisierte Forschung, gesetzlicher Steuersatz, Bottom-up-Beta, Zyklusnormalisierung,
+Leasing, Minderheitsanteile, Wachstumsdeckel mit Reinvestition, Nicht-Banken, Dividendenmodell für Versorger und REITs
+sowie Umsatzmethode für nachhaltig wachsende Unternehmen ([3.8](#38-verfeinerungen-des-modells)). Jede Änderung ist
+versioniert (aktuell 2.7.1), begründet und mit Vorher-nachher-Zahlen belegt; 98 automatische Tests.
+
+**Ergebnis.** Am 16.10.2024 sind 470 von 500 Unternehmen bewertbar. Ein systematischer Rückblick über 4.494
+Bewertungen (2015 bis 2024) zeigt **keine Vorhersagekraft**: Die laut Modell günstigsten 20 % liefen im Mittel nicht
+besser als die teuersten (−3,1 % gegenüber −2,7 % Mehrrendite), die Rangkorrelation liegt bei −0,01, auch über drei
+und fünf Jahre und mit Dividenden. Das ist kein Rechenfehler, sondern entspricht dem Wesen der Methode: Ein DCF-Modell
+schätzt, was ein Unternehmen wert ist, nicht wann der Kurs diesen Wert erreicht ([5.5](#55-systematischer-rückblick)).
+
+**Grenzen.** REITs liegen weit unter dem Kurs (der Jahresüberschuss ist durch Abschreibungen gedrückt; FFO wird nicht
+verwendet, weil sich dessen Einsatz durch Damodaran nicht belegen ließ). Netflix und Palantir erreichen die Schwelle der
+Umsatzmethode nicht und bleiben um etwa −90 % unterbewertet, SBA Communications ist wegen negativen Eigenkapitals nicht
+bewertbar. An der Wachstumsschwelle wechselt die Methode, bei Grenzfällen entstehen Sprünge. Schwellen und Obergrenzen
+der Umsatzmethode sind Entscheidungen dieses Projekts, keine Vorgaben von Damodaran ([6](#6-grenzen-des-modells)).
+
+**Das Dashboard** zeigt den Rechenweg Schritt für Schritt, einen Investment-Check mit fünf Kriterien, den Verlauf über
+zehn Jahre, den Branchenvergleich und eine Bewertungsübersicht aller Mitglieder.
+
+---
+
 ## Inhaltsverzeichnis
 
 1. [Einleitung](#1-einleitung)

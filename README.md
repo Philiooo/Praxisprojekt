@@ -388,6 +388,7 @@ bewertet jedes Unternehmen genau an den Tagen, an denen ein neuer Bericht einger
 ### 3.3 Bewertungsablauf
 
 ```mermaid
+%%{init: {"flowchart": {"htmlLabels": false}, "themeVariables": {"fontFamily": "Arial"}}}%%
 flowchart TD
     A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden"]
     B --> C{"Bank, Versicherer,<br/>Vermögensverwalter?"}

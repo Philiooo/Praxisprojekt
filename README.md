@@ -31,7 +31,8 @@ Leasing, Minderheitsanteile, Wachstumsdeckel mit Reinvestition, Nicht-Banken, Di
 sowie Umsatzmethode für nachhaltig wachsende Unternehmen ([3.8](#38-verfeinerungen-des-modells)). Jede Änderung ist
 versioniert (aktuell 2.7.1), begründet und mit Vorher-nachher-Zahlen belegt; 98 automatische Tests.
 
-**Ergebnis.** Am 16.10.2024 sind 470 von 500 Unternehmen bewertbar. Ein systematischer Rückblick über 4.494
+**Ergebnis.** Am 16.10.2024 sind 470 von 500 Unternehmen bewertbar; für die 30 übrigen nennt die README jeweils den Grund
+([3.9](#39-nicht-bewertbare-unternehmen)). Ein systematischer Rückblick über 4.494
 Bewertungen (2015 bis 2024) zeigt **keine Vorhersagekraft**: Die laut Modell günstigsten 20 % liefen im Mittel nicht
 besser als die teuersten (−3,1 % gegenüber −2,7 % Mehrrendite), die Rangkorrelation liegt bei −0,01, auch über drei
 und fünf Jahre und mit Dividenden. Das ist kein Rechenfehler, sondern entspricht dem Wesen der Methode: Ein DCF-Modell
@@ -44,7 +45,8 @@ bewertbar. An der Wachstumsschwelle wechselt die Methode, bei Grenzfällen entst
 der Umsatzmethode sind Entscheidungen dieses Projekts, keine Vorgaben von Damodaran ([6](#6-grenzen-des-modells)).
 
 **Das Dashboard** zeigt den Rechenweg Schritt für Schritt, einen Investment-Check mit fünf Kriterien, den Verlauf über
-zehn Jahre, den Branchenvergleich und eine Bewertungsübersicht aller Mitglieder.
+zehn Jahre, den Branchenvergleich und eine Bewertungsübersicht aller Mitglieder. Die Erklärungstexte unter den Grafiken
+erzeugt keine KI: Sie entstehen nach festen Regeln aus den Geschäftsjahreszahlen ([3.10](#310-herkunft-der-erklärungen)).
 
 ---
 
@@ -679,14 +681,15 @@ Das Modell bricht bewusst ab, wenn die Rechnung keinen sinnvollen Wert liefern w
 begründen lässt, wäre schlechter als keine (WI Kap. 6.2.3). Den Grund zeigt die Bewertungsübersicht je
 Unternehmen im Reiter „Nicht bewertbar“, der Investment-Check als Meldung. Am 16.10.2024 betraf das 30 von 500
 Mitgliedern (6,0 %), im systematischen Rückblick 466 von 5.001 Bewertungsversuchen (9,3 %,
-[5.5](#55-systematischer-rückblick)).
+[5.5](#55-systematischer-rückblick)). Die Tabelle nennt alle 30 Unternehmen vom 16.10.2024 mit dem Grund; für andere Stichtage
+zeigt der Reiter „Nicht bewertbar“ der Bewertungsübersicht die Liste samt Meldung.
 
-| Grund (Meldung) | Was dahintersteckt | 16.10.2024 | Beispiele |
+| Grund (Meldung) | Was dahintersteckt | 16.10.2024 | Unternehmen (vollständig) |
 |---|---|---:|---|
-| Schulden übersteigen den Unternehmenswert: fairer Wert ≤ 0 | Barwert aller Cashflows plus Kasse reicht nicht für die Schulden. Eine Aktie kann wegen der begrenzten Haftung nicht weniger als 0 wert sein (2.5). Meist Unternehmen, die dauerhaft mehr investieren, als sie verdienen, und das über Schulden finanzieren. Seit 2.5.5 zählen auch Minderheitsanteile und Vorzugsaktien zu den Ansprüchen vor den Aktionären | 20 | Boeing, Baxter, Hasbro, Kreuzfahrt (Royal Caribbean, Norwegian), hoch verschuldete Unternehmen nach Zukäufen (Catalent), Ford (Kredite der eigenen Autobank); Versorger und REITs laufen seit 2.7.0 über das Dividendenmodell |
-| Ergebnis vor Steuern ≤ 0: Steuersatz nicht bestimmbar | Verlust vor Steuern, der sich nicht normalisieren lässt: Die operative Marge ist positiv und der Verlust entsteht erst unterhalb des EBIT (Zinsen, Abschreibungen auf Beteiligungen), oder die Marge ist auch im Median der letzten zehn Jahre nicht positiv | 7 | Bristol-Myers Squibb, 3M, Moderna, Newmont |
+| Schulden übersteigen den Unternehmenswert: fairer Wert ≤ 0 | Barwert aller Cashflows plus Kasse reicht nicht für die Schulden. Eine Aktie kann wegen der begrenzten Haftung nicht weniger als 0 wert sein (2.5). Meist Unternehmen, die dauerhaft mehr investieren, als sie verdienen, und das über Schulden finanzieren. Seit 2.5.5 zählen auch Minderheitsanteile und Vorzugsaktien zu den Ansprüchen vor den Aktionären | 20 | Boeing, Baxter, Catalent, Dayforce, Ford (Kredite der eigenen Autobank), Hasbro, Hess, CarMax, Marathon Oil, Norwegian Cruise Line, Royal Caribbean, RTX, Seagate, Targa Resources, Tyson Foods, Viatris, Walgreens, Warner Bros. Discovery, Western Digital, Williams |
+| Ergebnis vor Steuern ≤ 0: Steuersatz nicht bestimmbar | Verlust vor Steuern, der sich nicht normalisieren lässt: Die operative Marge ist positiv und der Verlust entsteht erst unterhalb des EBIT (Zinsen, Abschreibungen auf Beteiligungen), oder die Marge ist auch im Median der letzten zehn Jahre nicht positiv | 6 | Bristol-Myers Squibb, Caesars, 3M, Moderna, Newmont, Stanley Black & Decker |
 | Jahresüberschuss ≤ 0: FCFE-Projektion nicht sinnvoll | Banken, Versicherer und Vermögensverwalter (FCFE-Pfad) mit Verlust | – | seit 2.7.1 ersetzt der Durchschnitt der letzten Jahre ein Verlustjahr (AIG, Invesco, Truist, Eversource, Ventas wurden dadurch bewertbar); bleibt nur, wenn auch der Durchschnitt nicht positiv ist |
-| zu wenige Quartale bis zum Stichtag | für TTM und Vorjahr nötig: 8 Quartale GuV, 5 Bilanz; betrifft Abspaltungen und Neuemissionen | 2 | GE Vernova, Amentum |
+| zu wenige Quartale bis zum Stichtag | für TTM und Vorjahr nötig: 8 Quartale GuV, 5 Bilanz; betrifft Abspaltungen und Neuemissionen | 2 | Amentum, GE Vernova |
 | Investiertes Kapital ≤ 0 und keine Branche mit mindestens 5 Vergleichsunternehmen | Bilanzkapital nach Aktienrückkäufen negativ, Umsatz ÷ Kapital der Branche nicht bestimmbar (2.4) | 1 | Cardinal Health |
 | Eigenkapital des Vorjahres ≤ 0: ROE nicht bestimmbar | Finanzpfad mit negativem Eigenkapital nach Aktienrückkäufen | 1 | SBA Communications (REIT, negatives Eigenkapital nach Rückkäufen); MSCI zählt seit 2.6.0 nicht mehr als Bank (FCFF) |
 | EBIT nach Steuern ≤ 0 und keine normalisierbaren Vorjahre | operativer Verlust ohne zehn brauchbare Vorjahre | – | – |

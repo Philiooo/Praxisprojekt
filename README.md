@@ -104,7 +104,7 @@ Für eine einzige Bewertung werden Gewinn- und Verlustrechnung, Kapitalflussrech
 Quartale, ein Aktienkurs, ein risikoloser Zins, eine Marktrisikoprämie, ein Beta, eine Bonitätstabelle und
 Vergleichswerte der Branche benötigt. Jede dieser Größen hat ein eigenes Veröffentlichungsdatum.
 
-Daraus ergeben sich drei Probleme:
+Daraus ergeben sich vier Probleme:
 
 - **Aufwand und Nachvollziehbarkeit.** Tabellenkalkulationen werden schnell unübersichtlich; welche Zahl aus
   welcher Quelle stammt, ist im Nachhinein oft nicht mehr erkennbar.
@@ -135,12 +135,8 @@ Ziel ist eine Anwendung, die
    (Investment-Check, [3.7](#37-investment-check)).
 
 **Nicht Teil der Arbeit** sind Echtzeitdaten, eine Kursprognose, eine Anlageempfehlung und qualitative
-Informationen wie Nachrichten. Die Prognosegüte wird nur in einem einfachen Rückblick über ein Jahr geprüft
-([5.5](#55-systematischer-rückblick)). Zyklische Unternehmen wurden zunächst wie alle anderen nach Abb. 4.1 des
-WI-Projekts dem passenden Unternehmenstyp zugeordnet (mit dem Betreuer abgestimmt). Die Prüfung der größten
-Abweichungen in der Bewertungsübersicht zeigte, dass sie die meisten Ausreißer verursachten; seit Modell 2.5
-werden sie deshalb mit einer Marge über einen ganzen Zyklus bewertet ([3.8](#38-verfeinerungen-des-modells)).
-Die angezeigte
+Informationen wie Nachrichten. Die Prognosegüte wird nur in einem Rückblick über alle
+S&P-500-Unternehmen geprüft (1, 3 und 5 Jahre, [5.5](#55-systematischer-rückblick)). Die angezeigte
 Einstufung („Kaufen“ … „Nicht kaufen“) und das Gesamturteil des Investment-Checks sind Modellindikationen auf
 Basis von Finanzzahlen, keine Empfehlung. Die Anwendung ist ein Prototyp für den
 lokalen Betrieb.
@@ -360,25 +356,13 @@ wurde mit den Rechenbeispielen des WI-Projekts (Apple, JPMorgan Chase) bis auf R
 Darauf aufbauend folgten Datenimport, Stichtagsabfragen, Speicherung und schließlich die Oberfläche. Nach jeder
 Iteration wurden die WI-Werte erneut geprüft. Ein abschließendes Review deckte auf, dass die erste Fassung
 Informationen nach dem Stichtag verwendete; die daraus abgeleiteten Korrekturen sind in
-[3.2](#32-stichtagsprinzip) beschrieben und erhöhten die Modellversion auf 1.1.0; die genauere Aufteilung 
-des Terminal Value führte zu 1.2.0, die Untergrenze für das Dauerwachstum zu 1.3.0. Die Auswertung des Verlaufs
-zeigte anschließend, dass ein einzelnes Basisjahr den fairen Wert stark springen lässt. Damit wurden die im
-WI-Projekt bereits geplanten Verfeinerungen vordringlich; ihre Umsetzung ist Modellversion 2.0.0 ([3.8](#38-verfeinerungen-des-modells)).
-Version 2.1.0 ersetzte die einheitliche Nutzungsdauer der Forschung durch Damodarans Werte je Branche, Version
-2.2.0 schloss mit der Begrenzung der Überrendite am WACC der stabilen Phase die letzte offene Verfeinerung ab,
-Version 2.3.0 ersetzte das Beta der einzelnen Aktie durch ein Bottom-up-Beta der Branche, Version 2.4.0 macht
-Unternehmen mit negativem Kapital in der Bilanz bewertbar (Kapitalrendite aus eigener Marge × Umsatz ÷ Kapital
-der Branche). Version 2.5 entstand aus der Prüfung der Ausreißer in der Bewertungsübersicht: zyklische Unternehmen und vorübergehende Verluste werden über einen ganzen
-Zyklus normalisiert, die Rendite der stabilen Phase liegt mindestens bei den Kapitalkosten, und ein
-Eigenkapitalwert ≤ 0 bricht ab. Die Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht
-geprüft. Ein abschließender Abgleich der gesamten Rechenlogik mit Damodaran ergab zwei Lücken, die sich mit den
-vorhandenen Daten schließen ließen: Version 2.5.5 rechnet den Zinsanteil des Leasings zurück ins EBIT und zieht
-Minderheitsanteile und Vorzugsaktien vom Eigenkapitalwert ab. Version 2.6.0 folgt aus einem Abgleich mit dem Buch
-„The Little Book of Valuation“ (15.12.2026): Das Startwachstum von höchstens 15 % zieht jetzt die Reinvestitionsquote mit,
-und Zahlungsnetzwerke, Börsen, Datenanbieter und Versicherungsmakler werden wie Industrieunternehmen bewertet (FCFF).
-Version 2.7.0 (15.12.2026) setzt zwei weitere Punkte aus dem Buch um: REITs und regulierte Versorger werden über ihre
-Ausschüttungen bewertet (Dividendenmodell), und nachhaltig stark wachsende Unternehmen über eine Umsatzprojektion mit
-Zielmarge und Kapitalbedarf der Branche. Version 2.7.1 ersetzt im Eigenkapitalpfad ein Verlustjahr durch den Durchschnitt der Vorjahre. Maßgeblich ist 2.7.1.
+[3.2](#32-stichtagsprinzip) beschrieben (Modellversion 1.1.0). Die Auswertung des Verlaufs zeigte danach, dass ein einzelnes
+Basisjahr den fairen Wert stark springen lässt; damit wurden die im WI-Projekt geplanten Verfeinerungen vordringlich
+(Version 2.0.0 bis 2.2.0, [3.8](#38-verfeinerungen-des-modells)). Es folgten Bottom-up-Beta (2.3.0), Kapitalrendite bei
+negativem Kapital (2.4.0), Normalisierung zyklischer Unternehmen (2.5), Leasing und Minderheitsanteile (2.5.5) sowie nach einem
+Abgleich mit dem Buch „The Little Book of Valuation“ (15.12.2026) Wachstumsdeckel und Nicht-Banken (2.6.0), Dividendenmodell
+und Umsatzmethode (2.7.0) und normalisierter Gewinn bei Verlust im Eigenkapitalpfad (2.7.1). Alle Versionen stehen in
+[docs/methodik.md](docs/methodik.md), Abschnitt 11. Maßgeblich ist 2.7.1.
 
 ### 3.2 Stichtagsprinzip
 
@@ -424,9 +408,10 @@ flowchart TD
 
 *Abb. 1: Ablauf einer Bewertung. Quelle: eigene Darstellung.*
 
-Der Unternehmenstyp wird nach Abb. 4.1 des WI-Projekts bestimmt. Finanzunternehmen werden im FCFE-Pfad
-bewertet, alle anderen im FCFF-Pfad. Für die Typen Growth, Young Growth, Declining und Unclassified verwendet
-die Anwendung die Standardparameter und weist darauf hin (siehe [Grenzen](#6-grenzen-des-modells)).
+Der Unternehmenstyp wird nach Abb. 4.1 des WI-Projekts bestimmt. Banken, Versicherer, Versorger und REITs werden im
+FCFE-Pfad bewertet, alle anderen im FCFF-Pfad. Growth und Young Growth rechnen seit 2.7.0 über die Umsatzmethode (bei
+nachhaltigem Umsatzwachstum über 20 %); für Declining und Unclassified verwendet die Anwendung die Standardparameter und weist
+darauf hin (siehe [Grenzen](#6-grenzen-des-modells)).
 
 Die Rechenschritte des FCFF-Pfads (Formelnummern aus dem WI-Projekt; *kursiv*: Verfeinerungen nach
 [3.8](#38-verfeinerungen-des-modells)):
@@ -1225,14 +1210,11 @@ alle Mitglieder bewertet (Fortschrittsbalken), danach ist die Seite sofort da.
 ![Seite Bewertungsübersicht](docs/img/bewertungsuebersicht.png)
 *Abb. 8: Seite Bewertungsübersicht. Quelle: eigene Anwendung.*
 
-**Bewusst entfernt** wurden nach Rücksprache mit dem Betreuer Diagramme, die die Investitionsfrage nicht
-direkt beantworten: Abzinsung je Jahr, Sankey der Wertquellen, Sensitivitäts-Heatmap sowie die Seiten
-Cashflow Statement, Datenbestand und eine eigene Verlaufsseite (deren Inhalte stehen jetzt im
-Investment-Check). Nach der letzten Rücksprache entfiel auch die Seite **Herleitung** (Wasserfall zum Free
-Cashflow, Projektion, Brücke zum Wert je Aktie, Sensitivität, Rückblick je Unternehmen): Der Rechenweg des
-Modells ist im WI-Projekt ausführlich erklärt, und jede Zahl steht weiterhin auf der Seite Rechenweg. Ebenso entfielen die ausklappbaren Lesehilfen „So liest du das
-Diagramm“ (die Ampelgrenzen daraus stehen jetzt in der Unterzeile des jeweiligen Diagramms) und die
-Eingabe eigener Annahmen (Beta, FK-Quote) in der Seitenleiste; sie ist nur noch über die Kommandozeile möglich.
+**Bewusst entfernt** wurden nach Rücksprache mit dem Betreuer Diagramme, die die Investitionsfrage nicht direkt beantworten
+(Abzinsung je Jahr, Sankey der Wertquellen, Sensitivitäts-Heatmap), die Seiten Cashflow Statement, Datenbestand, Verlauf und
+Herleitung, die ausklappbaren Lesehilfen (die Ampelgrenzen stehen jetzt in der Unterzeile des Diagramms) und die Eingabe eigener
+Annahmen in der Seitenleiste (nur noch über die Kommandozeile). Der Rechenweg des Modells ist im WI-Projekt ausführlich erklärt,
+und jede Zahl steht weiterhin auf der Seite Rechenweg.
 
 ### 5.4 Performance
 
@@ -1506,8 +1488,8 @@ Mögliche Erweiterungen:
 - **Rückblick gegen einen gleich gewichteten Index und gegen eine einfache Vergleichsregel.** Längere Haltedauern
   und Dividenden sind umgesetzt ([5.5](#55-systematischer-rückblick)). Offen ist der Vergleich gegen SPXEW (liegt vor)
   und gegen eine einfache Vergleichsregel mit Multiplikatoren (z. B. Kurs-Gewinn-Verhältnis).
-- **Typabhängige Parameter** für Growth-, Young-Growth- und Declining-Unternehmen (längerer Prognosezeitraum,
-  Margenpfade, Ausfallwahrscheinlichkeit), wie im WI-Projekt in Kap. 9.5 skizziert.
+- **Typabhängige Parameter** für Declining-Unternehmen und eine Ausfallwahrscheinlichkeit, wie im WI-Projekt in Kap. 9.5
+  skizziert. Growth und Young Growth sind seit 2.7.0 über die Umsatzmethode umgesetzt.
 - **Evaluation der Zyklusbereinigung** (Bachelorarbeit): Verbessert die Normalisierung über den Zyklus die
   Bewertung zyklischer Unternehmen? Dazu Rohstoffpreise (WTI-Ölpreis bei FRED) und eine Zyklusbereinigung im
   FCFE-Pfad für Versicherer.

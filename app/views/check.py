@@ -11,7 +11,7 @@ import streamlit as st
 from app.domain.scorecard import (GREEN, GREY, RED, YELLOW, Check, cagr, rate_growth, rate_payout, rate_peers,
                                   rate_profitability, rate_stability, rate_valuation, verdict)
 from app.domain.explain import cash_story, payout_story, return_story, solidity_story
-from app.domain.valuation import ValuationError
+from app.domain.valuation import ValuationError, peer_group
 from app.pipeline.check import cost_by_year, peer_rows, peer_score
 from app.pipeline.history import history_dates, load_history, missing_dates, price_series, run_history
 from app.pipeline.inputs import sensitivity
@@ -89,7 +89,8 @@ plotly_config = {"displaylogo": False}
 
 with st.spinner("Lade Geschäftsjahre und Branche …"):
     years = years_of(v.ticker, request["day"], financial)
-    peers = peers_of(company.get("sector"), request["day"]) if company.get("sector") else []
+    group = peer_group(company.get("sector"), v.ticker, company.get("industry"))
+    peers = peers_of(group, request["day"]) if group else []
 full = [y for y in years if not y["label"].startswith("TTM")]          # vollständige Geschäftsjahre
 # Verlauf: fehlende Quartalsbewertungen automatisch nachrechnen (seit Modell 2.3 rund 0,1 s je Stichtag, vorher
 # per Knopf). Stichtage, die schon einmal nicht bewertbar waren, werden in dieser Sitzung nicht erneut versucht.
@@ -127,7 +128,8 @@ checks = [
           f"{'Eigenkapitalrendite' if financial else 'Kapitalrendite'} "
           f"{'–' if return_rate is None else de(return_rate * 100) + ' %'}",
           f"{cost_name} {de(cost * 100, 1)} %"),
-    Check("Finanzielle Stabilität", GREY, "bei Banken nicht aussagekräftig",
+    Check("Finanzielle Stabilität", GREY,
+          "bei REITs und Versorgern nicht aussagekräftig" if v.company_type == "Dividend" else "bei Banken nicht aussagekräftig",
           "Schulden gehören hier zum Geschäft") if financial else
     Check("Finanzielle Stabilität", rate_stability(c.get("rating")), f"Rating {c.get('rating')}",
           f"Kasse {mrd(last.get('cash_assets'))} · Schulden {mrd(last.get('debt'))}"),
@@ -136,7 +138,7 @@ checks = [
           f"{len(recent)} J.: {mrd(payout_sum)} gegen {mrd(cash_sum)}"),
     Check("Branche", rate_peers(better, total),
           f"{better} von {total} Kennzahlen über dem Median" if total else "zu wenige Vergleichsdaten",
-          f"{company.get('sector') or ''}-Werte im S&P 500"),
+          f"{group or ''}-Werte im S&P 500"),
 ]
 
 # --------------------------------------------------------------------------- Kopf: Urteil und Ampeln
@@ -255,7 +257,7 @@ with st.container(border=True):
 
 with st.container(border=True):
     st.subheader(f"{'5' if financial else '6'} · Wie steht es im Vergleich zur Konkurrenz?")
-    st.caption(f"Jede Kennzahl als Platz unter allen {company.get('sector') or ''}-Werten im S&P 500 am Stichtag: "
+    st.caption(f"Jede Kennzahl als Platz unter allen {group or ''}-Werten im S&P 500 am Stichtag: "
                "rechts = besser als die meisten.")
     if total:
         st.plotly_chart(charts.peer_position(peers, [v.ticker], rows), width="stretch", config=plotly_config)

@@ -1,7 +1,8 @@
 """Tests der Weiterentwicklung nach Damodaran (Modell 2.x): normalisiertes Basisjahr, kapitalisierte Forschung
 und Entwicklung (Nutzungsdauer je Branche), gesetzlicher Steuersatz, stabile Phase, Bottom-up-Beta,
 marktbereinigter Rückblick, Kapitalrendite bei negativem Kapital (2.4), zyklische Unternehmen (2.5),
-Leasing und Minderheitsanteile (2.5.5)."""
+Leasing und Minderheitsanteile (2.5.5), Wachstumsdeckel und Nicht-Banken (2.6.0),
+Versorger/REITs im Dividendenmodell und Wachstumsunternehmen über den Umsatz (2.7.0)."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -12,8 +13,10 @@ from app.domain.beta import beta_from_returns, peer_median, relever, unlever
 from app.domain.check_valuation import APPLE, ICR_2024, JPM
 from app.domain.cycle import Sensitivity, assess_cycle, margin_path, revenue_sensitivity, temporary_loss
 from app.domain.rd_life import DAMODARAN_RD_GROUPS, DAMODARAN_RD_LIFE, FMP_TO_DAMODARAN, RD_LIFE_MAX, rd_life
-from app.domain.valuation import (PastYear, ValuationError, free_cash_flow_to_firm, interest_coverage, marginal_tax_rate,
-                                  normalized_base, research_asset, synthetic_rating, value_fcfe, value_fcff)
+from app.domain.valuation import (GROWTH_START_CAP, NON_BANK_GROUP, REIT_GROUP, UTILITY_GROUP, PastYear, dividend_group,
+                                  uses_equity_path, ValuationError, classify, free_cash_flow_to_firm,
+                                  interest_coverage, is_non_bank_financial, marginal_tax_rate, normalized_base,
+                                  peer_group, research_asset, synthetic_rating, value_fcfe, value_fcff)
 from app.pipeline.history import backtest
 
 UTC = timezone.utc
@@ -378,3 +381,132 @@ def test_lease_rate_comes_from_the_normal_ebit_in_a_loss_year():
     assert v.computed["lease_rate"] < APPLE.risk_free_rate + v.computed["default_spread"]
     normal_icr = interest_coverage(0.25 * APPLE.revenue, 3_000, APPLE.interest_income)[0]
     assert v.computed["lease_rate"] == pytest.approx(APPLE.risk_free_rate + synthetic_rating(normal_icr, ICR_2024)[1])
+
+
+# --------------------------------------------------------------------------- Modell 2.6.0
+
+
+def test_growth_cap_lowers_reinvestment_with_the_flag_only():
+    """Wird das Startwachstum auf 15 % gedeckelt, sinkt mit dem Schalter die Reinvestitionsquote auf Wachstum ÷ Rendite;
+    ohne Schalter bleibt sie wie im WI-Rechenweg."""
+    x = replace(APPLE, capex=60_000, equity_prev=20_000, debt_prev=0, cash_prev=0)
+    old, new = value_fcff(x, ICR_2024), value_fcff(replace(x, cap_reinvestment=True), ICR_2024)
+    assert old.computed["g_start"] == new.computed["g_start"] == 0.15
+    assert new.computed["reinvestment_rate"] == pytest.approx(0.15 / new.computed["roc"])
+    assert old.computed["reinvestment_rate"] == pytest.approx(old.computed["g_fundamental"] / old.computed["roc"])
+    assert new.intrinsic_value > old.intrinsic_value
+    assert any("Reinvestitionsquote" in n for n in new.notes) and not any("Reinvestitionsquote" in n for n in old.notes)
+
+
+def test_growth_cap_reinvestment_is_not_touched_without_cap_or_with_historical_growth():
+    """Greift der Deckel nicht, ändert der Schalter nichts."""
+    assert (value_fcff(replace(APPLE, cap_reinvestment=True), ICR_2024).intrinsic_value
+            == value_fcff(APPLE, ICR_2024).intrinsic_value)
+
+
+def test_growth_cap_reinvestment_in_the_fcfe_path():
+    x = replace(JPM, equity_prev=JPM.equity_prev * 0.25)
+    old, new = value_fcfe(x), value_fcfe(replace(x, cap_reinvestment=True))
+    assert new.computed["equity_reinvestment_rate"] == pytest.approx(0.15 / new.computed["roe"])
+    assert old.computed["equity_reinvestment_rate"] > new.computed["equity_reinvestment_rate"]
+
+
+def test_non_bank_financials_are_valued_like_industrials():
+    """Zahlungsnetzwerke, Börsen, Datenanbieter, Makler: FCFF; Kreditgeber und Banken bleiben im FCFE-Pfad."""
+    sector = "Financial Services"
+    assert classify(sector, 0.1, 1, 1, "V", "Financial - Credit Services") == "Mature"
+    assert classify(sector, 0.1, 1, 1, "SPGI", "Financial - Data & Stock Exchanges") == "Mature"
+    assert classify(sector, 0.1, 1, 1, "AON", "Insurance - Brokers") == "Mature"
+    assert classify(sector, 0.1, 1, 1, "COF", "Financial - Credit Services") == "Financial"
+    assert classify(sector, 0.1, 1, 1, "JPM", "Banks - Diversified") == "Financial"
+    assert classify(sector, 0.1, 1, 1) == "Financial"                      # wie im WI-Projekt: nur der Sektor zählt
+    assert is_non_bank_financial("MA", None) and not is_non_bank_financial("AXP", "Financial - Credit Services")
+
+
+def test_non_banks_form_their_own_peer_group():
+    """Beta und Kapitalstruktur der Nicht-Banken kommen von ihresgleichen, nicht von den Banken."""
+    assert peer_group("Financial Services", "V", "Financial - Credit Services") == NON_BANK_GROUP
+    assert peer_group("Financial Services", "JPM", "Banks - Diversified") == "Financial Services"
+    assert peer_group("Technology", "AAPL", "Consumer Electronics") == "Technology"
+    assert peer_group(None, "AAPL", None) is None
+
+
+# --------------------------------------------------------------------------- Modell 2.7.0
+
+
+def test_dividend_group_by_industry_not_by_failure():
+    assert dividend_group("Real Estate", "REIT - Retail") == REIT_GROUP
+    assert dividend_group("Utilities", "Regulated Electric") == UTILITY_GROUP
+    assert dividend_group("Utilities", "Diversified Utilities") == UTILITY_GROUP
+    assert dividend_group("Utilities", "Independent Power Producers") is None     # unregulierte Stromerzeuger: FCFF
+    assert dividend_group("Real Estate", "Real Estate - Services") is None
+    assert dividend_group("Technology", "Software") is None
+
+
+def test_dividend_companies_use_equity_path_with_own_peer_group():
+    assert uses_equity_path("Utilities", "DUK", "Regulated Electric")
+    assert uses_equity_path("Real Estate", "O", "REIT - Retail")
+    assert uses_equity_path("Financial Services", "JPM", "Banks - Diversified")
+    assert not uses_equity_path("Financial Services", "V", "Credit Services")
+    assert not uses_equity_path("Technology", "AAPL", "Consumer Electronics")
+    assert peer_group("Utilities", "DUK", "Regulated Electric") == UTILITY_GROUP
+    assert peer_group("Real Estate", "O", "REIT - Retail") == REIT_GROUP
+    assert peer_group("Utilities", "NRG", "Independent Power Producers") == "Utilities"
+    assert classify("Utilities", 0.03, 1.0, 1.0, "DUK", "Regulated Electric") == "Dividend"
+
+
+def test_dividend_type_is_reported_by_fcfe_valuation():
+    x = replace(JPM, company_type="Dividend") if hasattr(JPM, "company_type") else None
+    assert x is not None
+    assert value_fcfe(x).company_type == "Dividend"
+    assert value_fcfe(JPM).company_type == "Financial"
+
+
+GROWTH = replace(APPLE, growth_model=True, revenue_cagr=0.25, target_margin=0.45, growth_sales_to_capital=1.5)
+
+
+def test_growth_method_is_off_by_default_and_below_trigger():
+    base = value_fcff(APPLE, ICR_2024)
+    assert value_fcff(replace(GROWTH, growth_model=False), ICR_2024).intrinsic_value == base.intrinsic_value
+    assert value_fcff(replace(GROWTH, revenue_cagr=0.10), ICR_2024).intrinsic_value == base.intrinsic_value
+    assert value_fcff(replace(GROWTH, target_margin=None), ICR_2024).intrinsic_value == base.intrinsic_value
+    assert not base.computed["growth_model"]
+
+
+def test_growth_method_follows_the_revenue_path():
+    v = value_fcff(GROWTH, ICR_2024)
+    c = v.computed
+    assert c["growth_model"] and v.company_type == "Growth"
+    assert c["g_start"] == pytest.approx(0.25)
+    growth = [p.growth for p in v.projection]
+    assert growth[:5] == [pytest.approx(0.25)] * 5                       # volles Wachstum in den ersten Jahren
+    assert growth[-1] == pytest.approx(c["g_stable"])                    # dann linear auf das Dauerwachstum
+    assert all(a >= b for a, b in zip(growth, growth[1:]))
+    # Reinvestition = Umsatzzuwachs ÷ Umsatz je Kapital
+    first = v.projection[0]
+    assert first.base == pytest.approx(GROWTH.revenue * 1.25)
+    margin_1 = c["ebit_margin"] + (0.45 - c["ebit_margin"]) / 5
+    earnings = first.base * (margin_1 * (1 - first.tax_rate) + c["rd_margin"])
+    assert first.cash_flow == pytest.approx(earnings - GROWTH.revenue * 0.25 / 1.5)
+    assert c["target_margin"] == pytest.approx(0.45)
+    low = value_fcff(replace(GROWTH, target_margin=0.05), ICR_2024).computed   # nie unter der heutigen Marge
+    assert low["target_margin"] == pytest.approx(low["ebit_margin"])
+
+
+def test_growth_method_caps_start_growth():
+    v = value_fcff(replace(GROWTH, revenue_cagr=0.80), ICR_2024)
+    assert v.computed["g_start"] == pytest.approx(GROWTH_START_CAP)
+    assert "begrenzt" in v.computed["g_source"]
+
+
+def test_growth_method_values_a_loss_making_company():
+    """Young Growth: Verlust im Basisjahr, die Marge steigt zur Zielmarge der Branche (kein Abbruch wie in der alten Methode)."""
+    loss = replace(GROWTH, ebit=-0.05 * GROWTH.revenue, income_before_tax=-0.05 * GROWTH.revenue,
+                   income_tax_expense=0.0, past_years=None, cycle_margin=None)
+    with pytest.raises(ValuationError):
+        value_fcff(replace(loss, growth_model=False), ICR_2024)
+    v = value_fcff(loss, ICR_2024)
+    assert v.company_type == "Young Growth"
+    assert v.computed["growth_model"] and v.computed["ebit_margin"] < 0
+    assert v.projection[-1].cash_flow > 0
+    assert v.intrinsic_value > 0

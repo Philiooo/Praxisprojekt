@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.5.5**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.7.0**.
 
 ## Inhalt
 
@@ -423,6 +423,44 @@ Wirkung am 16.10.2024 (Bewertungsübersicht, 2.5.4 → 2.5.5): 452 statt 451 bew
 bewertbar (davon 33 „Schulden übersteigen den Unternehmenswert“), Median der Abweichung −51,1 % statt −50,5 %;
 Apple unverändert 120,23 \$, JPMorgan (FCFE) unverändert.
 
+Wirkung von 2.6.0 am 16.10.2024 (Bewertungsübersicht, 2.5.5 → 2.6.0, gleicher Datenstand): 455 statt 453 bewertet,
+45 statt 47 nicht bewertbar; 29 Werte ändern sich um mehr als 1 %, 15 um mehr als 10 % (Visa 113 → 240 $, Mastercard
+218 → 311 $, Moody's 243 → 135 $, S&P Global 100 → 109 $); MSCI und Constellation Energy werden bewertbar; Apple
+(120,94 $) und JPMorgan (305,87 $) unverändert.
+
+**Version 2.7.0 (15.12.2026): Dividendenmodell und Umsatzmethode.** Beide Regeln folgen dem Buch (Damodaran,
+Little Book, Kap. 5 und 6); das Praxisprojekt darf hier vom WI-Konzept abweichen. Das Dashboard ist bis auf
+Erklärtexte unverändert (Rechenweg: Abschnitt 2 und 4, Investment-Check: „Finanzielle Stabilität“); beide Wege
+liefern dieselben Strukturen (`Valuation`, `ProjectionYear`).
+
+*Regel 1, Versorger und REITs (Eigenkapitalpfad).* Auswahl nach der FMP-Branche, nicht nach dem Scheitern der
+FCFF-Rechnung (sonst Auswahlverzerrung): Sektor Real Estate mit Branche „REIT - …“; Sektor Utilities mit „Regulated …“
+oder „Diversified Utilities“. Nicht dabei: Independent Power Producers, Immobiliendienstleister. Rechnung wie bei den
+Banken (`value_fcfe`: FCFE = Dividenden + Netto-Rückkäufe, Abzinsung mit den Eigenkapitalkosten), Typ „Dividend“. Eigene
+Vergleichsgruppen „REITs“ und „Regulierte Versorger“. Beta: Median der unverschuldeten Betas der Gruppe, mit der
+eigenen Verschuldung (Schulden ÷ Börsenwert) wieder aufgesetzt, anders als bei Banken. Wirkung am 16.10.2024: 465
+statt 455 bewertet (12 neu: ARE, BXP, CCI, D, DLR, DOC, DTE, EIX, IRM, NI, PCG, UDR; 2 verloren: Eversource,
+SBA Communications), 42 Werte ändern sich um mehr als 1 %. Grenze: Der Jahresüberschuss der REITs ist durch
+Abschreibungen gedrückt und bei manchen nicht höher als die Ausschüttung, dann ist das fundamentale Wachstum negativ
+(Realty Income: Ausschüttung 2,4 Mrd. $, Endwert-FCFE 0,7 Mrd. $); FFO wird nicht verwendet.
+
+*Regel 2, Wachstumsunternehmen (Umsatzmethode).* Auslöser: nachhaltiges Umsatzwachstum p. a. über 20 %, gemessen als
+das kleinere der Wachstumsraten über 3 und über 5 Jahre (Jahresblöcke aus vier Quartalen); mindestens 6 Jahre Daten;
+nicht zyklisch (keine Zielmarge aus Abschnitt 8.4). Der Test mit nur 3 Jahren erfasste Erholer nach Corona und
+Energiewerte (Werte bis +2.000 %) und wurde verworfen. Rechnung: Umsatzwachstum = nachhaltiges Wachstum, höchstens 30 %,
+fünf Jahre lang, dann linear auf das Dauerwachstum; EBIT-Marge linear in fünf Jahren auf die Zielmarge (Median der
+EBIT-Marge der S&P-500-Mitglieder derselben Branche am Stichtag, bei weniger als 5 Werten des Sektors, ohne das
+Unternehmen selbst; nie unter der heutigen Marge); Reinvestition = Umsatzzuwachs ÷ Umsatz je Kapital der Branche (mit
+Sektor-Ersatz, anders als in 2.4); Steuersatz läuft zum gesetzlichen, im Verlustjahr 0; Verlustjahre sind bewertbar
+(Typ „Young Growth“). Die Kapitalrendite in Jahr 10 (Gewinn ÷ fortgeschriebenes Kapital) bestimmt, begrenzt wie bisher,
+die stabile Phase. Wirkung am 16.10.2024: 14 Werte ändern sich um mehr als 1 % (u. a. Palo Alto −87 % → −34 %, Nvidia
+−62 % → −2 %, ServiceNow −80 % → −39 %, Tesla −68 % → +22 %). Netflix und Palantir werden nicht erfasst.
+Stabilität: Bei Grenzfällen wechselt die Methode; von 92 Sprüngen über 25 % in zwölf Wachstumsunternehmen
+(2017–2024) liegen 23 an einem Wechsel, und für einzelne Unternehmen nimmt die Zahl der Sprünge zu (Epam 2 → 7).
+Eine Schwelle von 15 % statt 20 % erzeugte mehr Wechsel. Es gibt keine Hysterese und keine Mischung; beides wäre
+ein möglicher nächster Schritt. Beide Regeln verbessern die Nähe zum Buch und die Abdeckung, nicht die Vorhersage
+(Rückblick: Rangkorrelation −0,01).
+
 ### 8.5 Wirkung (Apple zum 16.10.2024)
 
 | Rechenweg | Startwachstum | Fairer Wert |
@@ -625,7 +663,11 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Minderheitsanteile, Vorzugsaktien | abziehen, Minderheiten möglichst zum Marktwert | seit 2.5.5 zum Buchwert abgezogen | **Daten:** kein Marktwert der Minderheitsanteile. Bis 2.5.4 nicht abgezogen („meist von geringer Bedeutung“) – das traf nicht zu (8.4) |
 | Beteiligungen | gesondert bewerten | zum Buchwert (kurz- und langfristige Wertpapiere) addiert | **Daten:** keine Angaben zu den Beteiligungen |
 | Kapitalkosten in der Übergangsphase | gleiten in Jahr 6–10 auf die der stabilen Phase | bis Jahr 10 der heutige WACC, danach der stabile | **WI-Vorgabe**; mit den Daten möglich, im Mittel ohne Wirkung (Ausblick) |
-| Übernahmen | zählen als Reinvestition, über viele Jahre gemittelt | nur CapEx | **Daten:** fünf Jahre reichen nicht, um Großübernahmen zu glätten (Test: Amgen +270 %) |
+| Wertpapiere im Kapital | Kapital abzüglich Kasse **und** marktgängiger Wertpapiere (Little Book S. 34) | nur die Kasse wird abgezogen (WI-Projekt); die Wertpapiere stehen zusätzlich in der Brücke zum Eigenkapitalwert | **WI-Vorgabe:** Eine Umstellung wurde getestet (Apple 120 → 180 $) und am 15.12.2026 wieder zurückgenommen, weil die Rendite bei Firmen mit sehr viel Kasse rechnerisch explodiert (Apple 2017: 15.218 %) und der Rückblick keine bessere Vorhersage zeigt |
+| Finanzunternehmen | Banken, Versicherer, Investmentbanken, Vermögensverwalter über das Eigenkapital (FCFE); Zahlungsnetzwerke, Börsen, Makler wie normale Unternehmen | seit 2.6.0 feste Liste von Nicht-Banken im FCFF-Pfad; alle übrigen Finanzwerte FCFE | **WI-Vorgabe geändert:** WI Abb. 4.1 unterscheidet nur nach Sektor, dort würden Visa und Mastercard als Banken bewertet. Mit dem Betreuer abzustimmen |
+| Versorger und REITs | über die Ausschüttungen (Dividendenmodell) | seit 2.7.0 Eigenkapitalpfad nach der Branche; REITs ohne FFO | **Daten/Modell:** Der Jahresüberschuss der REITs ist durch Abschreibungen gedrückt; FFO wird nicht berechnet |
+| Wachstumsunternehmen | Umsatz, Zielmarge der Branche, Reinvestition über Umsatz ÷ Kapital | seit 2.7.0 Umsatzmethode bei nachhaltigem Umsatzwachstum über 20 % (nicht zyklisch) | **Abweichung bei der Schwelle:** Methodenwechsel an der Schwelle erzeugt Sprünge; keine Hysterese |
+| Übernahmen | zählen als Reinvestition, über viele Jahre gemittelt | nur CapEx | **Getestet, nicht übernommen:** Mit dem Mittel der Übernahmeausgaben über zehn Jahre ändern sich am 16.10.2024 310 Werte um mehr als 1 %, 127 um mehr als 25 % (Amgen 58 → 149 $, Sba Communications ×25), vier Unternehmen werden nicht mehr bewertbar; die höhere Reinvestition erhöht über Reinvestition × Rendite auch das Wachstum. Das Ergebnis streut zu stark für eine feste Regel |
 
 Diese Abweichungen sind keine Fehler, sondern bewusste Vereinfachungen eines automatisierten Modells, das ohne
 Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Das Bottom-up-Beta
@@ -653,10 +695,12 @@ Zyklus (seit 2.5) sowie Leasing, Minderheitsanteile und Vorzugsaktien (seit 2.5.
 | 2.5.3 | vorübergehender Verlust (Marge ≤ 0, Median > 0) wie zyklisch normalisiert |
 | 2.5.4 | vorübergehender Verlust auch bei Ergebnis vor Steuern ≤ 0: Steuersatz 0 im Verlustjahr |
 | 2.5.5 | Zinsanteil des Leasings zurück ins EBIT; Minderheitsanteile und Vorzugsaktien vom Eigenkapitalwert abgezogen (8.4) |
+| 2.6.0 | Reinvestitionsquote folgt dem 15-%-Wachstumsdeckel (Wachstum ÷ Rendite); Zahlungsnetzwerke, Börsen, Datenanbieter und Versicherungsmakler im FCFF-Pfad (feste Liste V, MA, PYPL, GPN sowie FMP-Branchen „Financial - Data & Stock Exchanges“ und „Insurance - Brokers“) mit eigener Vergleichsgruppe für Beta und Kapitalstruktur |
+| 2.7.0 | REITs und regulierte Versorger im Eigenkapitalpfad (Dividendenmodell); Umsatzmethode für nachhaltig wachsende, nicht zyklische Unternehmen (8.4) |
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`). Die
 Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht zum 16.10.2024 geprüft; der Rückblick
-ist mit 2.5.4 und 2.5.5 gerechnet.
+ist mit 2.7.0 gerechnet (frühere Läufe: 2.3.0 bis 2.6.0); die Zahlen in Abschnitt 12 und in der README (5.5) sind mit 2.7.0 gerechnet.
 
 ---
 
@@ -669,8 +713,8 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 |---|---|---|
 | Stichtage | 15.11.2015 bis 15.11.2024, einer je Jahr | Berichte zum dritten Quartal sind eingereicht (SEC-Frist 40 Tage); Zeiträume überlappen sich nicht |
 | Unternehmen | alle Mitglieder des S&P 500 am Stichtag (`members_at`) | kein Survivorship-Bias bei der Auswahl |
-| Modell | Version 2.5.5 (frühere Läufe mit 2.3.0, 2.4.0 und 2.5.4), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
-| Haltedauer | 365 Tage (`HOLDING_DAYS`) | WI Tab. 6.3 ist eine Indikation zum Stichtag |
+| Modell | Version 2.7.0 (frühere Läufe mit 2.3.0, 2.4.0, 2.5.4, 2.5.5 und 2.6.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
+| Haltedauer | 365 Tage (`HOLDING_DAYS`); mit `--jahre 3` oder `--jahre 5` auch 3 und 5 Jahre (überlappende Zeiträume, nur Stichtage mit Kursdaten bis zum Ende) | WI Tab. 6.3 ist eine Indikation zum Stichtag |
 | Rendite | Schlusskurs am oder vor dem Ende ÷ am oder vor dem Stichtag − 1, Kurs höchstens 10 Tage alt | wie der Kurs in der Bewertung; ohne Dividenden, Aktie und Index gleich |
 | Mehrrendite | Rendite der Aktie − Rendite des S&P 500 (^GSPC) im selben Zeitraum | in guten Jahren steigt fast jede Aktie |
 | Quintile | je Jahr nach Abweichung sortiert, fünf gleich große Gruppen nach Rang; Q1 = höchste Abweichung | Jahre mit unterschiedlichem Marktniveau bleiben vergleichbar |
@@ -678,11 +722,16 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 | Nicht bewertbar | Abbruch nach Abschnitt 7: Unternehmen fehlt in diesem Jahr | WI Kap. 6.2.3 |
 | Kein Kurs ein Jahr später | Unternehmen fällt heraus, Anzahl je Jahr wird ausgegeben | Übernahme, Insolvenz, Wechsel des Tickers |
 
-Ergebnis in Kürze (Modell 2.5.5): 5.001 Bewertungsversuche, 4.346 bewertbar (655 Abbrüche, 13,1 %), 38 ohne
-Kurs ein Jahr später, 4.308 ausgewertet. Mittlere Rangkorrelation −0,01 (FCFF −0,01, FCFE −0,07), positiv in 4
-von 10 Jahren; Q1 −2,9 %, Q5 −2,3 % Mehrrendite im Mittel. Mit 2.5.4 waren es 4.321 Fälle, Q1 −3,1 %, Q5
-−2,3 %, Rangkorrelation −0,01. Mit 2.4.0 waren es 4.441 Fälle, Rangkorrelation
-+0,01, Q1 −3,7 %, Q5 −4,9 % – derselbe Befund.
+Ergebnis in Kürze (Modell 2.7.0): 5.001 Bewertungsversuche, 4.496 bewertbar (505 Abbrüche, 10,1 %), 41 ohne
+Kurs ein Jahr später, 4.455 ausgewertet. Mittlere Rangkorrelation −0,01 (FCFF −0,03, FCFE inkl. REITs und Versorger
++0,10), positiv in 6 von 10 Jahren; Q1 −3,1 %, Q5 −2,8 % Mehrrendite im Mittel. Über drei und fünf Jahre, auch mit
+Dividenden, liegt die Rangkorrelation zwischen −0,01 und +0,02 (README 5.5).
+
+Frühere Läufe (Datenstand zum jeweiligen Lauf): Mit 2.6.0 waren es 4.374 bewertbar (627 Abbrüche), 4.333 ausgewertet,
+Rangkorrelation −0,01, Q1 −3,3 %, Q5 −2,2 %. Mit 2.5.5 waren es 5.001 Bewertungsversuche, 4.346 bewertbar
+(655 Abbrüche, 13,1 %), 38 ohne Kurs ein Jahr später, 4.308 ausgewertet, mittlere Rangkorrelation −0,01 (FCFF −0,01,
+FCFE −0,07), positiv in 4 von 10 Jahren; Q1 −2,9 %, Q5 −2,3 %. Mit 2.5.4 waren es 4.321 Fälle, Q1 −3,1 %, Q5 −2,3 %,
+Rangkorrelation −0,01. Mit 2.4.0 waren es 4.441 Fälle, Rangkorrelation +0,01, Q1 −3,7 %, Q5 −4,9 % – derselbe Befund.
 
 ---
 

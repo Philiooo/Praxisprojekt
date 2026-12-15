@@ -194,11 +194,17 @@ with st.container(border=True):
                  f"= {mrd(x.market_cap, 0)}. Je weniger Schulden, desto näher liegt der WACC an den "
                  "Eigenkapitalkosten.")
     else:
+        dividend = v.company_type == "Dividend"          # Modell 2.7.0: REITs und regulierte Versorger
         section(2, "Eigenkapitalkosten: Welche Rendite erwarten die Aktionäre?",
-                "Bei Banken und Versicherungen wird nur mit den Eigenkapitalkosten gerechnet: Zins plus Beta mal "
-                "Risikoprämie (CAPM).",
-                "Bei Finanzunternehmen sind Schulden Teil des Geschäfts (Einlagen, Kredite). Darum wird direkt der "
-                "Cashflow an die Aktionäre bewertet und mit deren Renditeerwartung abgezinst.")
+                ("Bei REITs und Versorgern wird nur mit den Eigenkapitalkosten gerechnet: Zins plus Beta mal "
+                 "Risikoprämie (CAPM)." if dividend else
+                 "Bei Banken und Versicherungen wird nur mit den Eigenkapitalkosten gerechnet: Zins plus Beta mal "
+                 "Risikoprämie (CAPM)."),
+                ("REITs und Versorger investieren dauerhaft mehr, als sie verdienen, und finanzieren das über Schulden. "
+                 "Darum wird direkt der Cashflow an die Aktionäre (Dividenden) bewertet und mit deren "
+                 "Renditeerwartung abgezinst." if dividend else
+                 "Bei Finanzunternehmen sind Schulden Teil des Geschäfts (Einlagen, Kredite). Darum wird direkt der "
+                 "Cashflow an die Aktionäre bewertet und mit deren Renditeerwartung abgezinst."))
         table([*beta_row, ["Eigenkapitalkosten", "Zins + Beta × Risikoprämie",
                 f"{pct(x.risk_free_rate)} + {de(x.beta, 3)} × {pct(x.equity_risk_premium)}",
                 pct(c["cost_of_equity"])]])
@@ -277,7 +283,10 @@ with st.container(border=True):
             ("Das Modell schätzt das Wachstum zuerst aus den Fundamentaldaten: Wer viel und rentabel reinvestiert, "
              "wächst. Ist dieser Wert nicht positiv, nimmt es das Wachstum des letzten Jahres."),
             "Das Wachstum bestimmt, wie sich der Cashflow in den nächsten 10 Jahren entwickelt. Langfristig darf es "
-            "nicht über dem risikolosen Zins liegen.")
+            "nicht über dem risikolosen Zins liegen."
+            + (" Bei diesem Unternehmen gilt die Umsatzmethode (Damodaran): Der Umsatz wächst mit der Rate der "
+               "letzten Jahre (kleineres Wachstum aus 3 und 5 Jahren, höchstens 30 %) fünf Jahre lang, die Marge nähert "
+               "sich der Branche, die Reinvestition folgt dem Umsatzzuwachs." if c.get("growth_model") else ""))
     used_fundamental = c["g_source"].startswith("fundamental")
     mark = lambda used: "✓ verwendet" if used else "nicht verwendet"
     earnings_name = "EBIT n. St. inkl. Forschung" if fcff else "Jahresüberschuss"
@@ -323,9 +332,14 @@ with st.container(border=True):
              f"{pct(c['roc'], 1)} × {pct(c['reinvestment_rate'], 1)}",
              f"{pct(c['g_fundamental'])} · {mark(used_fundamental)}"],
             ["Historisches Wachstum", "Umsatz ÷ Umsatz Vorjahr − 1", f"{mrd(x.revenue)} ÷ {mrd(x.revenue_prev)} − 1",
-             f"{pct(c['g_historical'])} · {mark(not used_fundamental)}"],
-            ["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Sicherheitsnetz)",
-             f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])],
+             f"{pct(c['g_historical'])} · {mark(not used_fundamental and not c.get('growth_model'))}"],
+            *([["Umsatzwachstum nachhaltig (Umsatzmethode)", "kleineres Wachstum p. a. über 3 und über 5 Jahre",
+                f"{pct(c['revenue_cagr'])}; Zielmarge der Branche {pct(c['target_margin'])}, "
+                f"Umsatz ÷ Kapital {de(c['growth_sales_to_capital'], 2)}", "✓ verwendet"],
+               ["Startwachstum (verwendet)", "höchstens 30 % (Umsatzmethode)",
+                f"min({pct(c['revenue_cagr'])}; 30 %)", pct(c["g_start"])]] if c.get("growth_model") else
+              [["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Sicherheitsnetz)",
+                f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])]]),
             ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
              f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
             ["Kapitalrendite stabil",

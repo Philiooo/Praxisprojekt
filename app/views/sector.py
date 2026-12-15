@@ -6,7 +6,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from app.domain.valuation import classify
+from app.domain.valuation import peer_group, uses_equity_path
 from app.pipeline.history import peer_metrics
 from app.views import charts
 from app.views.charts import de
@@ -40,15 +40,17 @@ sector = companies.get(focus, {}).get("sector")
 if not sector:
     st.warning(f"Für {focus} ist kein Sektor hinterlegt – kein Branchenvergleich möglich.")
     st.stop()
-financial = classify(sector, None, None, None) == "Financial"
+industry = companies.get(focus, {}).get("industry")
+financial = uses_equity_path(sector, focus, industry)
+group = peer_group(sector, focus, industry)      # Nicht-Banken (V, MA, Börsen …) vergleichen sich untereinander
 labels = (("Eigenkapitalrendite (ROE)", "Ausschüttungsquote") if financial else
           ("EBIT-Marge", "FCFF in % vom Umsatz"))
-st.subheader(f"{sector} · Stichtag {day:%d.%m.%Y}")
+st.subheader(f"{group} · Stichtag {day:%d.%m.%Y}")
 st.caption("Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren – Kennzahlen der letzten 12 Monate, "
            "gleiche Formeln wie in der Bewertung.")
 
 with st.spinner("Lade alle Unternehmen der Branche …"):
-    peers = peers_of(sector, day)
+    peers = peers_of(group, day)
 shown = [p for p in peers if p["x"] is not None and p["y"] is not None]
 if len(shown) < 5:
     st.warning("Zu wenige Vergleichsunternehmen mit vollständigen Daten.")
@@ -71,14 +73,14 @@ m4.metric("Median Wachstum", pct(medians["growth"]), border=True,
 # --------------------------------------------------------------------------- H: Punktwolke
 
 with st.container(border=True):
-    st.subheader(f"Wo steht {focus} unter den {sector}-Werten?")
+    st.subheader(f"Wo steht {focus} unter den {group}-Werten?")
     st.caption(f"Rechts = höhere {labels[0]}, oben = höhere {labels[1]}. Gestrichelt: das typische Unternehmen "
                "(Median). Klick auf einen Punkt zeigt, wie man dessen Bewertung öffnet.")
     others = sorted(p["ticker"] for p in shown if p["ticker"] != focus)
     highlight = st.multiselect("Zusätzlich hervorheben", others, max_selections=4, placeholder="z. B. MSFT, NVDA")
     event = st.plotly_chart(charts.peer_scatter(shown, focus, highlight, labels), width="stretch",
                             config={"displaylogo": False}, on_select="rerun", selection_mode="points",
-                            key=f"peers_{sector}_{day}")
+                            key=f"peers_{group}_{day}")
     me = next((p for p in shown if p["ticker"] == focus), None)
     if me:
         better = [labels[i] for i, key in enumerate(("x", "y")) if me[key] > medians[key]]

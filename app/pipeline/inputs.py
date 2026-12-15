@@ -20,10 +20,13 @@ Stichtagsregeln (bewusste Entscheidungen, in der Doku begründen):
   das Profil-Beta (aktueller Wert). Oder manuell vorgegeben.
 - FK-Quote der stabilen Phase: Median der FK-Quoten aller S&P-500-Mitglieder desselben Sektors am Stichtag;
   bei weniger als 5 Vergleichsunternehmen die eigene FK-Quote (WI Kap. 3.4).
-- Pfad: Finanzunternehmen (Sektor laut Profil) -> FCFE, alle anderen -> FCFF (WI Kap. 4).
+- Pfad: Finanzunternehmen (Sektor laut Profil) sowie REITs und regulierte Versorger (Modell 2.7.0, Dividendenmodell)
+  -> FCFE, alle anderen -> FCFF (WI Kap. 4).
 - Leasing (Modell 2.5.5): capitalLeaseObligations der Bilanz ein Jahr zuvor. FMP rechnet die Leasingschulden bereits
   in totalDebt ein (geprüft an McDonald's, Costco, Starbucks); hier wird nur der Betrag für den Zinsanteil gebraucht.
 - Minderheitsanteile und Vorzugsaktien (Modell 2.5.5): minorityInterest und preferredStock des letzten Quartals.
+- Nicht-Banken (Modell 2.6.0): Zahlungsnetzwerke, Börsen, Datenanbieter, Versicherungsmakler laufen im FCFF-Pfad; ihre
+  Vergleichsgruppe für Beta und Kapitalstruktur sind diese Unternehmen selbst, nicht die Banken (peer_group).
 """
 
 import statistics
@@ -42,10 +45,11 @@ from app.domain.cycle import (CYCLE_TRANSITION_YEARS, CYCLE_YEARS, Cycle, assess
 from app.domain.fiscal_year import FiscalYear, IncompleteYear, combine_quarters
 from app.domain.index_membership import members_at
 from app.domain.rd_life import RD_LIFE_MAX, rd_life
-from app.domain.valuation import (MIN_NORMALIZATION_YEARS, NORMALIZATION_YEARS, REPORT_DELAY_DAYS, FcfeInputs, FcffInputs,
-                                  PastYear, RatingClass, Valuation, ValuationError, classify,
-                                  free_cash_flow_to_firm, marginal_tax_rate, research_asset, shareholder_payout,
-                                  value_fcfe, value_fcff)
+from app.domain.valuation import (GROWTH_TRIGGER, MIN_NORMALIZATION_YEARS, NORMALIZATION_YEARS, REPORT_DELAY_DAYS, FcfeInputs, FcffInputs,
+                                  DIVIDEND_GROUPS, FINANCIAL_SERVICES_SECTOR, NON_BANK_GROUP, PastYear, RatingClass, Valuation,
+                                  ValuationError, classify, dividend_group, free_cash_flow_to_firm,
+                                  is_non_bank_financial, marginal_tax_rate, peer_group, uses_equity_path, research_asset, shareholder_payout, value_fcfe,
+                                  value_fcff)
 
 RISK_FREE = "risk_free_rate"
 ERP = "equity_risk_premium"
@@ -336,15 +340,26 @@ def market_debt_ratio(db: Database, ticker: str, day: datetime) -> float | None:
 _median_cache: dict[tuple[str, datetime], tuple[float | None, int]] = {}
 
 
+def group_tickers(db: Database, group: str) -> list[str]:
+    """Unternehmen einer Vergleichsgruppe: ein Sektor oder (Modell 2.6.0) die Finanzdienstleister ohne Banken."""
+    if group == NON_BANK_GROUP:
+        return [t for t in get_tickers_in_sector(db, FINANCIAL_SERVICES_SECTOR)
+                if is_non_bank_financial(t, industry_of(db, t))]
+    if group in DIVIDEND_GROUPS:                      # Modell 2.7.0: REITs bzw. regulierte Versorger
+        sector = "Real Estate" if group == DIVIDEND_GROUPS[0] else "Utilities"
+        return [t for t in get_tickers_in_sector(db, sector) if dividend_group(sector, industry_of(db, t)) == group]
+    return get_tickers_in_sector(db, group)
+
+
 def sector_median_debt_ratio(db: Database, sector: str | None, day: datetime) -> tuple[float | None, int]:
-    """Median der FK-Quoten aller S&P-500-Mitglieder des Sektors am Stichtag. Rückgabe: (Median, Anzahl).
+    """Median der FK-Quoten aller S&P-500-Mitglieder des Sektors (bzw. der Vergleichsgruppe) am Stichtag. Rückgabe: (Median, Anzahl).
     Je Sektor und Stichtag nur einmal gerechnet (rund 80 Unternehmen × 3 Abfragen); der Zwischenspeicher gilt,
     bis das Programm neu startet – nach einem neuen Datenimport also den Container neu starten."""
     if not sector:
         return None, 0
     if (sector, day) not in _median_cache:
         members = members_at(get_index_changes(db), day)
-        peers = [t for t in get_tickers_in_sector(db, sector) if t in members]
+        peers = [t for t in group_tickers(db, sector) if t in members]
         ratios = [r for t in peers if (r := cached_debt_ratio(db, t, day)) is not None]
         _median_cache[(sector, day)] = (statistics.median(ratios), len(ratios)) if ratios else (None, 0)
     return _median_cache[(sector, day)]
@@ -405,13 +420,14 @@ def bottom_up_beta(db: Database, company: dict, day: datetime, financial: bool) 
     """Median der (außer bei Banken unverschuldeten) Betas der S&P-500-Mitglieder am Stichtag: zuerst derselben
     Branche, bei weniger als 5 Werten desselben Sektors. Rückgabe: (Median, Anzahl, Gruppe) oder None.
     Je Gruppe und Stichtag nur einmal gerechnet; gilt bis zum Neustart des Programms."""
-    sector, industry = company.get("sector"), company.get("industry")
+    sector, industry = peer_group(company.get("sector"), company.get("ticker"), company.get("industry")), company.get("industry")
     if not sector:
         return None
     members = members_at(get_index_changes(db), day)
-    sector_peers = [t for t in get_tickers_in_sector(db, sector) if t in members]
-    groups = [(f"Sektor {sector}", sector_peers)]
-    if industry:
+    sector_peers = [t for t in group_tickers(db, sector) if t in members]
+    own_group = sector == NON_BANK_GROUP or sector in DIVIDEND_GROUPS
+    groups = [(sector if own_group else f"Sektor {sector}", sector_peers)]
+    if industry and sector != NON_BANK_GROUP:
         groups.insert(0, (f"Branche „{industry}“", [t for t in sector_peers if industry_of(db, t) == industry]))
     for label, tickers in groups:
         key = (label, day, financial)
@@ -481,6 +497,55 @@ def industry_sales_to_capital(db: Database, company: dict, day: datetime) -> tup
     return (median, count, f"Branche „{industry}“") if median is not None else None
 
 
+# --------------------------------------------------------------------------- Wachstumsunternehmen (Modell 2.7.0)
+
+_growth_peer_cache: dict[tuple[str, str, datetime], tuple[float | None, int]] = {}
+
+
+def own_ebit_margin(db: Database, ticker: str, day: datetime) -> float | None:
+    """EBIT-Marge der letzten vier Quartale (wie in der Bewertung); None, wenn nicht bestimmbar."""
+    try:
+        income = load_statements(db, ticker, day)["income"]
+        return value(income, "operatingIncome") / value(income, "revenue")
+    except (ValuationError, KeyError, ZeroDivisionError):
+        return None
+
+
+def growth_peer_median(db: Database, company: dict, day: datetime, kind: str) -> tuple[float, int, str] | None:
+    """Median von EBIT-Marge (kind="margin") bzw. Umsatz ÷ Kapital (kind="capital") der S&P-500-Mitglieder am Stichtag:
+    zuerst derselben Branche, bei weniger als 5 Werten desselben Sektors (anders als beim Kapital-Ersatz in Modell 2.4:
+    für Wachstumsunternehmen gibt es sonst in vielen Branchen keinen Wert). Das Unternehmen selbst zählt nicht mit.
+    Rückgabe: (Median, Anzahl, Gruppe) oder None."""
+    sector, industry = company.get("sector"), company.get("industry")
+    if not sector:
+        return None
+    members = members_at(get_index_changes(db), day)
+    sector_peers = [t for t in get_tickers_in_sector(db, sector) if t in members and t != company.get("ticker")]
+    groups = [(f"Sektor {sector}", sector_peers)]
+    if industry:
+        groups.insert(0, (f"Branche „{industry}“", [t for t in sector_peers if industry_of(db, t) == industry]))
+    measure = own_ebit_margin if kind == "margin" else own_sales_to_capital
+    for label, tickers in groups:
+        key = (kind, label + "|" + ",".join(sorted(tickers)), day)
+        if key not in _growth_peer_cache:
+            values = [v for v in (measure(db, t, day) for t in tickers) if v is not None]
+            _growth_peer_cache[key] = (statistics.median(values) if len(values) >= BOTTOM_UP_MIN_PEERS else None,
+                                       len(values))
+        median, count = _growth_peer_cache[key]
+        if median is not None:
+            return median, count, label
+    return None
+
+
+def sustained_revenue_growth(figures: list[tuple[float, float]]) -> float | None:
+    """Nachhaltiges Umsatzwachstum p. a.: das kleinere der Wachstumsraten über drei und über fünf Jahre (Jahresblöcke
+    aus vier Quartalen, neuestes zuerst). Das Minimum schließt Erholungen nach einem Einbruch (Corona) und Preisschübe
+    der letzten Jahre aus: Sie wachsen über drei Jahre stark, über fünf Jahre aber nicht. None bei weniger als 6 Jahren."""
+    if len(figures) < 6:
+        return None
+    return min((figures[0][0] / figures[n][0]) ** (1 / n) - 1 for n in (3, 5))
+
+
 # --------------------------------------------------------------------------- FCFF und FCFE
 
 
@@ -517,7 +582,7 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
     if debt_ratio_stable is not None:
         debt_ratio_source = "manuell vorgegeben"
     else:
-        sector = company.get("sector")
+        sector = peer_group(company.get("sector"), ticker, company.get("industry"))
         median, peers = sector_median_debt_ratio(db, sector, day)
         if median is not None and peers >= MIN_PEERS:
             debt_ratio_stable = median
@@ -550,6 +615,16 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
     if cycle is not None and (cycle.cyclical or temporary_loss(cycle, current_margin)):  # Modell 2.5: normales Jahr
         cycle_margin = cycle.median_margin
         notes.append(cycle_note(cycle, current_margin))
+    cagr = sustained_revenue_growth(figures)
+    target_margin = growth_capital = growth_source = None
+    if cagr is not None and cagr > GROWTH_TRIGGER and cycle_margin is None:   # zyklische Firmen: nicht nachhaltig    # Modell 2.7.0: Wachstumsunternehmen, Branchenwerte holen
+        margin_peers = growth_peer_median(db, company, day, "margin")
+        capital_peers = growth_peer_median(db, company, day, "capital")
+        if margin_peers and capital_peers:
+            target_margin, growth_capital = margin_peers[0], capital_peers[0]
+            growth_source = (f"Umsatzwachstum (Minimum aus 3 und 5 Jahren) {cagr:.1%}; Zielmarge {target_margin:.1%} "
+                             f"({margin_peers[2]}, n = {margin_peers[1]}); Umsatz ÷ Kapital {growth_capital:.2f} "
+                             f"({capital_peers[2]}, n = {capital_peers[1]})")
     inputs = FcffInputs(
         ticker=ticker,
         sector=company.get("sector"),
@@ -588,6 +663,9 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         return_floor=True,
         past_years=past_years,
         lease_liabilities=value(balance_prev, LEASE_FIELD, required=False),
+        cap_reinvestment=True,
+        industry=company.get("industry"),
+        growth_model=True, revenue_cagr=cagr, target_margin=target_margin, growth_sales_to_capital=growth_capital,
         minority_interest=value(balance, "minorityInterest", required=False),
         preferred_stock=value(balance, "preferredStock", required=False),
     )
@@ -603,6 +681,8 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
                                                      else NORMALIZATION_YEARS)}
     if sales_to_capital_source:
         sources["sales_to_capital"] = sales_to_capital_source
+    if growth_source:
+        sources["growth"] = growth_source
     if cycle is not None:
         sens = cycle.sensitivity
         sources["cycle"] = ((f"Umsatz-Beta {sens.beta:.2f}, Korrelation {sens.correlation:.2f} über {sens.years} Jahre"
@@ -622,8 +702,15 @@ def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
     notes = ([f"Nur {len(past_years)} Jahr(e) Daten – Basisjahr nicht normalisiert"]
              if len(past_years) < MIN_NORMALIZATION_YEARS else [])
     beta_detail = {}
+    dividend = dividend_group(company.get("sector"), company.get("industry")) is not None
+    shares = value(s["last_income_quarter"], "weightedAverageShsOutDil")
     if beta is None:                                  # nicht manuell vorgegeben: Bottom-up-Beta (Modell 2.3)
-        beta_detail, beta_notes = apply_bottom_up(db, company, day, m, financial=True)
+        # Banken: Schulden gehören zum Geschäft, keine Bereinigung. REITs und Versorger (Modell 2.7.0): die Betas der
+        # Vergleichsgruppe werden um die Verschuldung bereinigt und mit der eigenen wieder aufgesetzt.
+        market_cap = m["share_price"] * shares
+        debt_to_equity = value(s["balance"], "totalDebt") / market_cap if dividend and market_cap > 0 else 0.0
+        beta_detail, beta_notes = apply_bottom_up(db, company, day, m, financial=not dividend,
+                                                  debt_to_equity=debt_to_equity)
         notes += beta_notes
     inputs = FcfeInputs(
         ticker=ticker,
@@ -634,12 +721,14 @@ def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
         dividends_paid=-value(cash, "dividendsPaid", required=False),   # FMP negativ -> Abfluss positiv
         net_share_repurchases=net_share_repurchases(cash),
         share_price=m["share_price"],
-        diluted_shares=value(s["last_income_quarter"], "weightedAverageShsOutDil"),
+        diluted_shares=shares,
         beta=m["beta"],
         risk_free_rate=m["risk_free_rate"],
         equity_risk_premium=m["equity_risk_premium"],
         past_years=past_years,
         return_floor=True,
+        cap_reinvestment=True,
+        company_type="Dividend" if dividend else "Financial",
     )
     sources = {"base_period": f"{s['income'].period_start:%m/%Y}–{s['income'].period_end:%m/%Y}",
                **m["sources"], "known": known_source(s["last_income_quarter"]),
@@ -654,7 +743,7 @@ def collect_inputs(db: Database, ticker: str, day: datetime, beta: float | None 
                    debt_ratio_stable: float | None = None) -> CollectedInputs:
     """Wählt den Pfad nach dem Sektor (WI Kap. 4) und sammelt die passenden Rohdaten."""
     company = get_company(db, ticker) or {}
-    if classify(company.get("sector"), None, None, None) == "Financial":
+    if uses_equity_path(company.get("sector"), ticker, company.get("industry")):
         return collect_fcfe_inputs(db, ticker, day, company, beta)
     return collect_fcff_inputs(db, ticker, day, company, beta, debt_ratio_stable)
 

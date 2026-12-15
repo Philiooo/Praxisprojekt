@@ -19,6 +19,9 @@ Weiterentwicklung gegenüber dem WI-Projekt (Modell 2.0, nach Damodaran):
   Zinsanteil der Leasingraten zum EBIT addiert (lease_interest), sonst zählte das Leasing doppelt.
 - Minderheitsanteile und Vorzugsaktien gehören nicht den Stammaktionären und werden vom Eigenkapitalwert abgezogen
   (Modell 2.5.5, Damodaran).
+- Modell 2.6.0: (1) Wird das Startwachstum gedeckelt, sinkt die Reinvestitionsquote mit (cap_reinvestment): Quote =
+  Wachstum ÷ ROC. (Wertpapiere bleiben wie im WI-Projekt im investierten Kapital, siehe docs/methodik.md Abschnitt 10.)
+  (2) Zahlungsnetzwerke, Börsen, Datenanbieter und Versicherungsmakler zählen nicht als Banken (is_non_bank_financial).
 Fehlen diese Angaben in den Eingaben, rechnen value_fcff und value_fcfe exakt wie im WI-Projekt – so bleibt der
 Abgleich mit den WI-Tabellen (check_valuation.py) gültig.
 """
@@ -39,7 +42,16 @@ NORMALIZATION_YEARS = 5       # Basisjahr normalisieren: Durchschnitt über so v
 MIN_NORMALIZATION_YEARS = 3   # mit weniger Jahren wird nicht normalisiert (einzelnes Basisjahr wie im WI-Projekt)
 RD_LIFE_YEARS = 5             # Nutzungsdauer der F&E, wenn die Branche unbekannt ist (je Branche: rd_life.py)
 US_TAX_RATES = ((2018, 0.21), (1993, 0.35))   # gesetzlicher US-Körperschaftsteuersatz (Bund): (gültig ab Jahr, Satz)
-MODEL_VERSION = "2.5.5"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+# Modell 2.7.0, Wachstumsunternehmen (Damodaran, Little Book Kap. 5 und 6): Wer nachhaltig schnell wächst, wird über den
+# Umsatz bewertet: Umsatzwachstum (nachhaltig: Minimum aus 3 und 5 Jahren, höchstens GROWTH_START_CAP) hält GROWTH_HIGH_YEARS Jahre und
+# läuft dann linear auf das Dauerwachstum; die Marge nähert sich in GROWTH_MARGIN_YEARS Jahren der Zielmarge der Branche
+# (nie darunter, wenn sie heute höher liegt); Reinvestition = Umsatzzuwachs ÷ Umsatz je Kapital der Branche. Aus Kapital
+# und Gewinn ergibt sich die Kapitalrendite in Jahr 10; sie bestimmt (begrenzt wie bisher) die stabile Phase.
+GROWTH_TRIGGER = 0.20            # nachhaltiges Umsatzwachstum p. a., ab dem die Umsatzmethode gilt
+GROWTH_START_CAP = 0.30          # höchstes Startwachstum der Umsatzmethode
+GROWTH_HIGH_YEARS = 5            # Jahre mit dem vollen Startwachstum
+GROWTH_MARGIN_YEARS = 5          # Jahre bis zur Zielmarge
+MODEL_VERSION = "2.7.0"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 # Modell 2.5: Ist der Eigenkapitalwert <= 0, bricht die Bewertung ab. Aktionäre haften nur mit ihrer Einlage; Damodaran
 # bewertet solche Aktien als Option auf den Unternehmenswert – das setzt dieses Modell nicht um.
 NEGATIVE_EQUITY = "Schulden übersteigen den Unternehmenswert: fairer Wert <= 0"
@@ -86,11 +98,62 @@ def synthetic_rating(icr: float | None, table: list[RatingClass]) -> tuple[str, 
 
 FINANCIAL_SECTORS = {"financial services", "financial", "financials", "banking", "banks", "insurance"}
 
+# Modell 2.6.0: Damodaran (Little Book, Kap. 9) meint mit Finanzunternehmen Banken, Versicherer, Investmentbanken und
+# Vermögensverwalter, bei denen sich Schulden und Reinvestition nicht trennen lassen. Zahlungsnetzwerke, Börsen,
+# Datenanbieter und Versicherungsmakler haben normale Schulden und Investitionen und werden wie Industrieunternehmen
+# bewertet (FCFF). Abweichung von WI Abb. 4.1, die nur den Sektor betrachtet. Feste Liste statt der ganzen FMP-Branche
+# "Credit Services", denn dort stehen auch Kreditgeber (American Express, Capital One).
+NON_BANK_INDUSTRIES = {"financial - data & stock exchanges", "insurance - brokers"}
+NON_BANK_TICKERS = {"V", "MA", "PYPL", "GPN"}
+NON_BANK_GROUP = "Finanzdienstleister ohne Banken"     # eigene Vergleichsgruppe für Beta und Kapitalstruktur
+FINANCIAL_SERVICES_SECTOR = "Financial Services"
 
-def classify(sector: str | None, revenue_growth: float | None, ebit: float | None, fcff: float | None) -> str:
+
+# Modell 2.7.0: Damodaran bewertet Versorger und REITs über ihre Ausschüttungen (Dividendenmodell), weil Schulden,
+# Investitionen und Cashflow bei ihnen nicht als freier Cashflow des Unternehmens taugen (hohe Investitionen, die über
+# Schulden und neue Aktien bezahlt werden). Das vorhandene Eigenkapitalmodell (FCFE = Dividenden + Netto-Rückkäufe,
+# abgezinst mit den Eigenkapitalkosten) ist dieses Modell. Regel nach Branche, nicht danach, ob die FCFF-Rechnung
+# gelingt. Nicht dazu gehören Stromerzeuger ohne Regulierung (Independent Power Producers) und Immobiliendienstleister.
+REIT_GROUP = "REITs"
+UTILITY_GROUP = "Regulierte Versorger"
+DIVIDEND_GROUPS = (REIT_GROUP, UTILITY_GROUP)
+
+
+def dividend_group(sector: str | None, industry: str | None) -> str | None:
+    """REITs oder regulierte Versorger (Dividendenmodell, Modell 2.7.0); sonst None."""
+    sector, industry = (sector or "").strip().lower(), (industry or "").strip().lower()
+    if sector == "real estate" and industry.startswith("reit"):
+        return REIT_GROUP
+    if sector == "utilities" and (industry.startswith("regulated") or industry == "diversified utilities"):
+        return UTILITY_GROUP
+    return None
+
+
+def uses_equity_path(sector: str | None, ticker: str | None = None, industry: str | None = None) -> bool:
+    """Eigenkapitalpfad (FCFE): Banken, Versicherer, Vermögensverwalter, Kreditgeber sowie REITs und regulierte Versorger."""
+    bank = (sector or "").strip().lower() in FINANCIAL_SECTORS and not is_non_bank_financial(ticker, industry)
+    return bank or dividend_group(sector, industry) is not None
+
+
+def is_non_bank_financial(ticker: str | None, industry: str | None) -> bool:
+    """Gehört das Unternehmen zu den Finanzdienstleistern, die im FCFF-Pfad bewertet werden (Modell 2.6.0)?"""
+    return (ticker or "").upper() in NON_BANK_TICKERS or (industry or "").strip().lower() in NON_BANK_INDUSTRIES
+
+
+def peer_group(sector: str | None, ticker: str | None = None, industry: str | None = None) -> str | None:
+    """Vergleichsgruppe für Branchenmedian und Beta: der Sektor, bei Nicht-Banken ihre eigene Gruppe."""
+    if sector and sector.strip().lower() in FINANCIAL_SECTORS and is_non_bank_financial(ticker, industry):
+        return NON_BANK_GROUP
+    return dividend_group(sector, industry) or sector
+
+
+def classify(sector: str | None, revenue_growth: float | None, ebit: float | None, fcff: float | None,
+             ticker: str | None = None, industry: str | None = None) -> str:
     """Sequenzielle Prüfung nach Abb. 4.1: erst Branche, dann Lebenszyklus."""
-    if sector and sector.strip().lower() in FINANCIAL_SECTORS:
+    if sector and sector.strip().lower() in FINANCIAL_SECTORS and not is_non_bank_financial(ticker, industry):
         return "Financial"
+    if dividend_group(sector, industry):
+        return "Dividend"
     if revenue_growth is None or ebit is None:
         return "Unclassified"
     if revenue_growth > 0.20 and ebit < 0:
@@ -336,6 +399,12 @@ class FcffInputs:
     lease_liabilities: float = 0.0              # Modell 2.5.5: Leasingschulden ein Jahr zuvor (in `debt` enthalten)
     minority_interest: float = 0.0              # Modell 2.5.5: Minderheitsanteile (letztes Quartal)
     preferred_stock: float = 0.0                # Modell 2.5.5: Vorzugsaktien (letztes Quartal)
+    cap_reinvestment: bool = False              # Modell 2.6.0: Reinvestitionsquote folgt dem gedeckelten Wachstum
+    industry: str | None = None                 # Modell 2.6.0: nur für den Unternehmenstyp (Nicht-Banken)
+    growth_model: bool = False                  # Modell 2.7.0: Umsatzmethode für Wachstumsunternehmen zulassen
+    revenue_cagr: float | None = None           # Modell 2.7.0: nachhaltiges Umsatzwachstum p. a. (Minimum aus 3 und 5 Jahren)
+    target_margin: float | None = None          # Modell 2.7.0: EBIT-Marge der Branche (Median der Vergleichsunternehmen)
+    growth_sales_to_capital: float | None = None   # Modell 2.7.0: Umsatz ÷ Kapital der Branche (Sektor als Ersatz)
 
 
 def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float = 0.0,
@@ -348,6 +417,9 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     # Wie bei Damodaran zahlt das Unternehmen im Verlustjahr keine Steuern; der Satz steigt in der Projektion auf den
     # gesetzlichen (Annäherung an den Verlustvortrag).
     normalized_margin = x.cycle_margin is not None
+    growth_mode = (x.growth_model and x.revenue_cagr is not None and x.revenue_cagr > GROWTH_TRIGGER
+                   and x.target_margin is not None and bool(x.growth_sales_to_capital) and x.revenue > 0)
+    normalized_margin = normalized_margin or growth_mode   # Verlustjahre zählen mit Steuersatz 0 (Wachstumsunternehmen)
     if x.income_before_tax <= 0 and not normalized_margin:
         raise ValuationError("Ergebnis vor Steuern <= 0: Steuersatz nicht bestimmbar")
     if x.diluted_shares <= 0 or x.share_price <= 0:
@@ -383,13 +455,14 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     # Dann Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (Damodaran: Sales to Capital).
     capital_from_industry = invested_capital <= 0
     if capital_from_industry:
-        if not x.sales_to_capital:
+        sales_to_capital = x.sales_to_capital or (x.growth_sales_to_capital if growth_mode else None)
+        if not sales_to_capital:
             raise ValuationError("Investiertes Kapital <= 0 und keine Branche mit mindestens 5 Vergleichs"
                                  "unternehmen für Umsatz ÷ Kapital: FCFF-Modell nicht anwendbar")
-        roc_base = after_tax_ebit_adjusted / x.revenue * x.sales_to_capital
+        roc_base = after_tax_ebit_adjusted / x.revenue * sales_to_capital
         notes.append(f"Kapital in der Bilanz <= 0 – Kapitalrendite aus eigener Marge "
                      f"({after_tax_ebit_adjusted / x.revenue:.1%}) × Umsatz ÷ Kapital der Branche "
-                     f"({x.sales_to_capital:.2f}) = {roc_base:.1%}")
+                     f"({sales_to_capital:.2f}) = {roc_base:.1%}")
     else:
         roc_base = after_tax_ebit_adjusted / invested_capital                       # (3.1)
     reinvestment = base["reinvestment"]                                             # Tab. 5.2
@@ -413,9 +486,15 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         earnings = sum(y.earnings for y in years)
         normalized = ((sum(y.reinvestment for y in years) / earnings, roc_base)
                       if len(years) >= MIN_NORMALIZATION_YEARS and earnings > 0 and roc_base > 0 else None)
-    if not normalized and after_tax_ebit_adjusted <= 0:   # Verlustjahr ohne brauchbare Vorjahre: nicht bewertbar
+    if not normalized and after_tax_ebit_adjusted <= 0 and not growth_mode:   # Verlustjahr ohne Vorjahre: nicht bewertbar
         raise ValuationError("EBIT nach Steuern <= 0 und keine normalisierbaren Vorjahre: FCFF-Modell nicht anwendbar")
-    if normalized:
+    if growth_mode:                                   # Modell 2.7.0: Wachstum aus dem Umsatz, nicht aus Reinvestition × Rendite
+        reinvestment_rate, roc, years_used = (reinvestment_rate_base or 0.0), roc_base, 0
+        g_fundamental = reinvestment_rate * roc
+        g_start = min(x.revenue_cagr, GROWTH_START_CAP)
+        g_source = (f"Nachhaltiges Umsatzwachstum (Minimum aus 3 und 5 Jahren, {x.revenue_cagr:.1%})"
+                    + (", begrenzt" if x.revenue_cagr > GROWTH_START_CAP else ""))
+    elif normalized:
         reinvestment_rate, roc = normalized
         years_used = min(len(past_years), span)
         g_fundamental = reinvestment_rate * roc                                     # (3.2)
@@ -429,7 +508,15 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
             g_start, g_source = g_historical, "historisches Umsatzwachstum"
         else:
             raise ValuationError("Weder fundamentales noch historisches Wachstum bestimmbar")
-    g_start, g_source = cap_start_growth(g_start, g_source, notes)
+    if not growth_mode:
+        g_before_cap = g_start
+        g_start, g_source = cap_start_growth(g_start, g_source, notes)
+        if x.cap_reinvestment and g_start < g_before_cap and g_source.startswith("fundamental") and roc > 0:
+            # Modell 2.6.0: Wachstum, Reinvestition und Rendite müssen zusammenpassen (Damodaran): Wer nur 15 % wächst,
+            # investiert nur so viel, wie diese 15 % bei der gegebenen Rendite brauchen.
+            reinvestment_rate = g_start / roc
+            notes.append(f"Reinvestitionsquote auf {reinvestment_rate:.1%} gesenkt "
+                         f"(Wachstum {g_start:.0%} ÷ Rendite {roc:.1%})")
 
     # --- 3. Kapitalkosten (Kap. 3.3)
     cost_of_equity = x.risk_free_rate + x.beta * x.equity_risk_premium              # (3.12) CAPM
@@ -455,12 +542,14 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         notes.append(f"Stabile Kapitalrendite von {roc_stable:.1%} auf die Kapitalkosten der stabilen Phase "
                      f"({wacc_stable:.1%}) angehoben")
         roc_stable = wacc_stable
-    reinvestment_rate_stable = g_stable / roc_stable                                # (3.19)
+    reinvestment_rate_stable = g_stable / roc_stable if roc_stable else 0.0         # (3.19)
     if wacc_stable <= g_stable:
         raise ValuationError("WACC der stabilen Phase <= stabiles Wachstum: Terminal Value nicht definiert")
 
-    company_type = classify(x.sector, g_historical, ebit, fcff)
-    if company_type not in ("Mature", "Financial"):
+    company_type = classify(x.sector, g_historical, ebit, fcff, x.ticker, x.industry)
+    if growth_mode:
+        company_type = "Growth" if ebit > 0 else "Young Growth"
+    elif company_type not in ("Mature", "Financial"):
         notes.append(f"Typ {company_type}: Standardparametrisierung verwendet (WI Kap. 4)")
 
     # --- 5. Projektion über 10 Jahre (Tab. 5.3)
@@ -472,7 +561,37 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     rd_margin = rd_net / x.revenue                       # Netto-Forschungsinvestition je Dollar Umsatz
     revenue = x.revenue
     projection = []
-    for year in range(1, FORECAST_YEARS + 1):
+    target_margin = roc_imputed = None
+    if growth_mode:
+        # Modell 2.7.0: Umsatzmethode. Das Kapital wächst mit der Reinvestition; die Kapitalrendite in Jahr 10 ergibt sich daraus.
+        target_margin = max(x.target_margin, margin)                # nie unter die heutige Marge
+        capital = invested_capital if invested_capital > 0 else x.revenue / x.growth_sales_to_capital
+        margin_stable = target_margin
+        for year in range(1, FORECAST_YEARS + 1):
+            growth = (g_start if year <= GROWTH_HIGH_YEARS
+                      else g_start + (g_stable - g_start) * (year - GROWTH_HIGH_YEARS) / (FORECAST_YEARS - GROWTH_HIGH_YEARS))
+            margin_year = margin + (target_margin - margin) * min(year, GROWTH_MARGIN_YEARS) / GROWTH_MARGIN_YEARS
+            tax_year = interpolate(tax_rate, tax_rate_stable, year)
+            if margin_year <= 0:
+                tax_year = 0.0                                       # kein Gewinn, keine Steuer (kein Verlustvortrag)
+            previous, revenue = revenue, revenue * (1 + growth)
+            earnings = revenue * (margin_year * (1 - tax_year) + rd_margin)
+            reinvestment_year = (revenue - previous) / x.growth_sales_to_capital
+            fcff_year = earnings - reinvestment_year
+            if year == FORECAST_YEARS:
+                roc_imputed = earnings / capital if capital > 0 else None
+            capital += reinvestment_year
+            rr = reinvestment_year / earnings if earnings > 0 else 0.0
+            factor = (1 + wacc) ** year
+            projection.append(ProjectionYear(year, growth, rr, revenue, fcff_year, factor, fcff_year / factor, tax_year))
+        roc_stable = max(min(roc_imputed if roc_imputed is not None else wacc_stable, wacc_stable + EXCESS_RETURN_CAP),
+                         wacc_stable)
+        reinvestment_rate_stable = g_stable / roc_stable
+        notes.append(f"Wachstumsunternehmen (Modell 2.7.0): Umsatzwachstum {g_start:.1%} für {GROWTH_HIGH_YEARS} Jahre, "
+                     f"Marge {margin:.1%} → {target_margin:.1%} in {GROWTH_MARGIN_YEARS} Jahren, Umsatz ÷ Kapital "
+                     f"{x.growth_sales_to_capital:.2f}, Kapitalrendite in Jahr 10 {roc_imputed:.1%}"
+                     if roc_imputed is not None else "Wachstumsunternehmen (Modell 2.7.0)")
+    for year in range(1, 1 if growth_mode else FORECAST_YEARS + 1):
         growth = interpolate(g_start, g_stable, year)
         rr = interpolate(reinvestment_rate, reinvestment_rate_stable, year)
         tax_year = interpolate(tax_rate, tax_rate_stable, year)                    # effektiv -> gesetzlich
@@ -514,6 +633,9 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         "roc_base": roc_base, "reinvestment_rate_base": reinvestment_rate_base, "normalized_years": years_used,
         "rd_net": rd_net, "rd_margin": rd_margin, "after_tax_ebit_adjusted": after_tax_ebit_adjusted,
         "reinvestment_adjusted": base["reinvestment_adjusted"], "tax_rate_stable": tax_rate_stable,
+        # Modell 2.7.0: Umsatzmethode für Wachstumsunternehmen
+        "growth_model": growth_mode, "revenue_cagr": x.revenue_cagr, "target_margin": target_margin,
+        "growth_sales_to_capital": x.growth_sales_to_capital if growth_mode else None, "roc_imputed": roc_imputed,
     }
     terminal = {"cash_flow_next": fcff_11, "discount_rate": wacc_stable, "growth": g_stable,
                 "terminal_value": terminal_value, "present_value": pv_terminal,
@@ -547,6 +669,8 @@ class FcfeInputs:
     equity_risk_premium: float
     past_years: list[PastYear] | None = None    # Modell 2.0: Basisjahr und Vorjahre für die Normalisierung
     return_floor: bool = False                  # Modell 2.5: stabile Rendite mindestens die Eigenkapitalkosten
+    cap_reinvestment: bool = False              # Modell 2.6.0: Reinvestitionsquote folgt dem gedeckelten Wachstum
+    company_type: str = "Financial"             # Modell 2.7.0: "Dividend" für REITs und regulierte Versorger
 
 
 def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float | None = None) -> Valuation:
@@ -584,7 +708,12 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
             g_start, g_source = g_historical, "historisches Gewinnwachstum"
         else:
             raise ValuationError("Weder fundamentales noch historisches Wachstum bestimmbar")
+    g_before_cap = g_start
     g_start, g_source = cap_start_growth(g_start, g_source, notes)
+    if x.cap_reinvestment and g_start < g_before_cap and g_source.startswith("fundamental") and roe > 0:
+        equity_reinvestment_rate = g_start / roe                                    # Modell 2.6.0, wie im FCFF-Pfad
+        notes.append(f"Reinvestitionsquote auf {equity_reinvestment_rate:.1%} gesenkt "
+                     f"(Wachstum {g_start:.0%} ÷ Rendite {roe:.1%})")
 
     # --- 3. Eigenkapitalkosten und stabile Phase
     cost_of_equity = x.risk_free_rate + x.beta * x.equity_risk_premium + wacc_shift # (3.12)
@@ -637,5 +766,5 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
                 "share_of_value": pv_terminal / equity_value}
     bridge = {"pv_cash_flows": pv_cash_flows, "pv_terminal": pv_terminal, "equity_value": equity_value,
               "diluted_shares": x.diluted_shares, "value_per_share": value_per_share}
-    return Valuation(x.ticker, "FCFE", "Financial", computed, projection, terminal, bridge,
+    return Valuation(x.ticker, "FCFE", x.company_type, computed, projection, terminal, bridge,
                      value_per_share, x.share_price, notes)

@@ -5,6 +5,7 @@ fertige Bewertungen werden nicht noch einmal gerechnet):
     python -m app.pipeline.backtest                 # bewerten und auswerten
     python -m app.pipeline.backtest --nur-auswertung   # nur auswerten, was schon gespeichert ist
     python -m app.pipeline.backtest --limit 20      # Probelauf mit 20 Unternehmen je Jahr (Zeit abschätzen)
+    python -m app.pipeline.backtest --nur-auswertung --jahre 3 --mit-dividenden   # 3 Jahre Haltedauer, Aktien mit Dividenden
 
 Vorgehen:
 - Ein Stichtag je Jahr (Standard 15.11.2015 bis 15.11.2024). Mitte November sind die Berichte zum dritten
@@ -14,6 +15,12 @@ Vorgehen:
 - Danach je Unternehmen die Kursrendite der 365 Tage nach dem Stichtag minus die des S&P 500 (Mehrrendite).
   Unternehmen ohne Kurs ein Jahr später (Übernahme, Insolvenz) fallen heraus und werden gezählt.
 - Auswertung in app/domain/evaluation.py: Quintile, Indikation, Rangkorrelation je Jahr.
+- Haltedauer 1, 3 oder 5 Jahre (--jahre). Bei mehr als einem Jahr überlappen sich die Zeiträume der Stichtage, die
+  Jahre sind also nicht unabhängig. Es zählen nur Stichtage, deren Zeitraum in den Kursdaten (bis 06/2026) endet.
+- --mit-dividenden: Die Aktie wird mit dem bereinigten Schlusskurs (adj_close, Dividenden wiedereingerechnet)
+  gerechnet. Der Vergleichsindex ^GSPC enthält keine Dividenden; die Mehrrendite ist dann um die Dividendenrendite des
+  Marktes zu hoch, in jedem Jahr für alle Aktien gleich. Quintile untereinander und Rangkorrelation je Jahr bleiben
+  vergleichbar, der absolute Wert der Mehrrendite nicht.
 """
 
 import argparse
@@ -61,20 +68,23 @@ def run_year(db: Database, day: datetime, limit: int | None = None) -> tuple[int
     return len(missing) - len(errors), len(members), errors
 
 
-def price_return(db: Database, ticker: str, start: datetime, end: datetime) -> float | None:
-    """Kursrendite zwischen zwei Tagen (letzter Kurs am oder vor dem Tag, höchstens 10 Tage alt)."""
+def price_return(db: Database, ticker: str, start: datetime, end: datetime, field: str = "close") -> float | None:
+    """Kursrendite zwischen zwei Tagen (letzter Kurs am oder vor dem Tag, höchstens 10 Tage alt).
+    field = "adj_close": um Dividenden und Splits bereinigter Kurs (Gesamtrendite)."""
     a, b = get_price_on_or_before(db, ticker, start), get_price_on_or_before(db, ticker, end)
     if not a or not b or (start - a["date"]).days > MAX_PRICE_AGE_DAYS or (end - b["date"]).days > MAX_PRICE_AGE_DAYS:
         return None
-    return b["close"] / a["close"] - 1 if a["close"] else None
+    a_price, b_price = a.get(field) or a["close"], b.get(field) or b["close"]
+    return b_price / a_price - 1 if a_price else None
 
 
-def collect_points(db: Database, days: list[datetime]) -> tuple[list[dict], dict[int, int]]:
-    """Je gespeicherter Bewertung: Abweichung am Stichtag und Mehrrendite im Jahr danach.
+def collect_points(db: Database, days: list[datetime], holding_days: int = HOLDING_DAYS,
+                   total_return: bool = False) -> tuple[list[dict], dict[int, int]]:
+    """Je gespeicherter Bewertung: Abweichung am Stichtag und Mehrrendite in der Haltedauer danach.
     Rückgabe: (Punkte, je Jahr die Zahl der Bewertungen ohne Kurs ein Jahr später)."""
     points, dropped = [], {}
     for day in days:
-        end = day + timedelta(days=HOLDING_DAYS)
+        end = day + timedelta(days=holding_days)
         market = price_return(db, MARKET_INDEX, day, end)
         if market is None:
             continue                                   # Jahr noch nicht abgeschlossen
@@ -84,7 +94,7 @@ def collect_points(db: Database, days: list[datetime]) -> tuple[list[dict], dict
                                       ).sort("created_at", 1):
             latest[r["ticker"]] = r                     # spätere Läufe ersetzen frühere
         for ticker, r in latest.items():
-            stock = price_return(db, ticker, day, end)
+            stock = price_return(db, ticker, day, end, "adj_close" if total_return else "close")
             if stock is None:
                 dropped[day.year] = dropped.get(day.year, 0) + 1
                 continue
@@ -125,6 +135,8 @@ def main() -> int:
     parser.add_argument("--bis", type=int, default=2024, help="letztes Jahr (Stichtag 15.11.)")
     parser.add_argument("--limit", type=int, help="nur die ersten N Unternehmen je Jahr (Probelauf)")
     parser.add_argument("--nur-auswertung", action="store_true", help="nichts bewerten, nur auswerten")
+    parser.add_argument("--jahre", type=int, default=1, choices=(1, 3, 5), help="Haltedauer in Jahren (1, 3 oder 5)")
+    parser.add_argument("--mit-dividenden", action="store_true", help="Aktien mit Dividenden (bereinigter Kurs)")
     args = parser.parse_args()
 
     db = get_database(load_settings())
@@ -136,14 +148,17 @@ def main() -> int:
             print(f"{day:%d.%m.%Y}: {members} Mitglieder, {valued} neu bewertet, {len(errors)} nicht bewertbar "
                   f"({time.time() - started:.0f} s)", flush=True)
 
-    points, dropped = collect_points(db, days)
+    holding = args.jahre * HOLDING_DAYS
+    points, dropped = collect_points(db, days, holding, args.mit_dividenden)
     print(f"\nModell {MODEL_VERSION} · Stichtage {days[0]:%d.%m.%Y} bis {days[-1]:%d.%m.%Y} · Haltedauer "
-          f"{HOLDING_DAYS} Tage · Mehrrendite = Kursrendite − S&P 500 (ohne Dividenden)")
+          f"{args.jahre} Jahr(e) · Mehrrendite = "
+          + ("Rendite der Aktie mit Dividenden − S&P 500 (Kursindex ohne Dividenden)" if args.mit_dividenden
+             else "Kursrendite − S&P 500 (ohne Dividenden)"))
     print("Ohne Kurs ein Jahr später (herausgefallen): "
           + (", ".join(f"{y}: {n}" for y, n in sorted(dropped.items())) or "keine"))
     report("Alle Unternehmen", points)
     report("FCFF-Pfad (ohne Finanzwerte)", [p for p in points if p["path"] == "FCFF"])
-    report("FCFE-Pfad (Finanzwerte)", [p for p in points if p["path"] == "FCFE"])
+    report("FCFE-Pfad (Finanzwerte, REITs, regulierte Versorger)", [p for p in points if p["path"] == "FCFE"])
     return 0
 
 

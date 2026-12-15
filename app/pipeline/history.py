@@ -11,12 +11,13 @@ from datetime import datetime, timedelta
 
 from pymongo.database import Database
 
-from app.db.repository import get_all_quarters, get_company, get_index_changes, get_prices, get_tickers_in_sector
+from app.db.repository import get_all_quarters, get_company, get_index_changes, get_prices
 from app.db.schema import COMPUTED_INPUTS, DCF_RESULTS, RAW_DATA
 from app.domain.index_membership import members_at
-from app.domain.valuation import MODEL_VERSION, ValuationError, classify, shareholder_payout
-from app.pipeline.inputs import (fcff_from_statements, fcff_past_years, known_at, load_statements, market_debt_ratio,
-                                 net_share_repurchases, value)
+from app.domain.valuation import (DIVIDEND_GROUPS, FINANCIAL_SECTORS, MODEL_VERSION, ValuationError,
+                                  shareholder_payout)
+from app.pipeline.inputs import (fcff_from_statements, fcff_past_years, group_tickers, known_at, load_statements,
+                                 market_debt_ratio, net_share_repurchases, value)
 from app.pipeline.run import run_valuation
 
 SERIES = "verlauf"
@@ -120,10 +121,10 @@ def peer_metrics(db: Database, sector: str | None, day: datetime) -> list[dict]:
     Nicht-Finanzwerte: x = EBIT-Marge, y = FCFF in % vom Umsatz. Finanzwerte: x = ROE, y = Ausschüttungsquote."""
     if not sector:
         return []
-    financial = classify(sector, None, None, None) == "Financial"
+    financial = sector.strip().lower() in FINANCIAL_SECTORS or sector in DIVIDEND_GROUPS     # Gruppen mit Eigenkapitalpfad
     members = members_at(get_index_changes(db), day)
     rows = []
-    for ticker in get_tickers_in_sector(db, sector):
+    for ticker in group_tickers(db, sector):         # Sektor bzw. Gruppe der Nicht-Banken (Modell 2.6.0)
         if ticker not in members:
             continue
         try:

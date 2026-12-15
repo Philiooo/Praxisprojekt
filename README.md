@@ -85,6 +85,7 @@ erzeugt keine KI: Sie entstehen nach festen Regeln aus den Geschäftsjahreszahle
    3. [Dashboard](#53-dashboard)
    4. [Performance](#54-performance)
    5. [Systematischer Rückblick](#55-systematischer-rückblick)
+   6. [Vergleich mit externen Bewertungen und getestete Alternativen](#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen)
 6. [Grenzen des Modells](#6-grenzen-des-modells)
 7. [Fazit und Ausblick](#7-fazit-und-ausblick)
 8. [Installation und Bedienung](#8-installation-und-bedienung)
@@ -1322,6 +1323,79 @@ Wahl der Parameter ist damit eine Frage der Plausibilität (Corona-Erholer und E
 
 ---
 
+### 5.6 Vergleich mit externen Bewertungen und getestete Alternativen
+
+Die Validierung gegen das WI-Projekt (5.1) prüft die Rechnung, nicht die Höhe der Werte. Dafür wurden die Werte mit zwei
+externen Quellen verglichen. Beide sind Einzelfälle und kein Test; es gibt keinen „wahren“ Wert, mit dem sich die Modelle
+messen ließen.
+
+**Damodaran, gleicher Stichtag (08.02.2024).** In seinem Beitrag [The Seven Samurai](https://aswathdamodaran.blogspot.com/2024/02/the-seven-samurai-how-big-tech-rescued.html)
+(08.02.2024) nennt er Wert und Kurs je Aktie der sieben größten Techkonzerne. Die Tabelle zeigt Wert geteilt durch Kurs; der
+Kurs von Nvidia (680 \$) liegt vor dem Split von 10:1 (Juni 2024); deshalb wird das Verhältnis verglichen und nicht der
+Wert je Aktie.
+
+| | Apple | Microsoft | Alphabet | Amazon | Meta | Nvidia | Tesla |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Damodaran | 0,94 | 0,88 | 0,95 | 0,92 | 0,98 | 0,64 | 0,99 |
+| dieses Modell (2.7.1) | 0,62 | 0,52 | 1,11 | 0,69 | 1,22 | 0,66 | 1,19 |
+
+Das Modell liegt bei Apple, Microsoft und Amazon 25 bis 35 Prozentpunkte unter Damodaran, bei Alphabet, Meta und Tesla 15 bis 25
+darüber; Nvidia trifft die Umsatzmethode fast genau. Seine Eingaben stehen in den Excel-Dateien
+[Apple](https://pages.stern.nyu.edu/~adamodar/pc/blog/Apple2024.xlsx) und [Microsoft](https://pages.stern.nyu.edu/~adamodar/pc/blog/MSFT2024.xlsx)
+(Blatt „Input sheet“): Umsatzwachstum 7,5 % (Apple) bzw. 15 % (Microsoft) für fünf Jahre mit anschließendem Auslaufen, Zielmarge
+36 % bzw. 45 %, Umsatz ÷ Kapital 5 bzw. 3, Dauerwachstum gleich dem risikolosen Zins (4,08 %, kein Override), Kapitalkosten
+der stabilen Phase 8,0 % bzw. 8,4 % mit gleitendem Übergang in Jahr 6 bis 10 und eine Kapitalrendite der stabilen Phase von 15 %
+(Override, Standard wäre der Kapitalkostensatz). Wachstum und Marge setzt er je Unternehmen als Annahme; dieses Modell leitet
+beides aus den Berichten der Vergangenheit ab.
+
+**Morningstar.** Laut den Analystenberichten von Morningstar lag der faire Wert von
+[Apple](https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000000GY_20241031_RT.pdf) am 31.10.2024 bei 200 \$ (Kurs 225,91 \$;
+dieses Modell: 116 \$) und der von [Coca-Cola](https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000001BW_20241023_RT.pdf)
+am 23.10.2024 bei 64 \$ (Kurs 68,01 \$; dieses Modell: 27 \$). Für Coca-Cola nennt Morningstar mittleres einstelliges Umsatzwachstum
+und eine operative Marge „in den niedrigen Dreißigern“; das Modell rechnet mit einer Marge von 22,2 % und, aus der Reinvestition
+abgeleitet, mit knapp 1 % Wachstum.
+
+**Befund.** Der Median der 470 bewerteten Unternehmen liegt am 16.10.2024 bei 57 % des Kurses (18 % der Werte auf oder über dem
+Kurs). Damodaran sah die sieben Techkonzerne im Februar 2024 im Schnitt etwa 9 % unter dem Kurs, Morningstar den US-Markt im August
+2024 bei einem Verhältnis von Kurs zu fairem Wert von [1,02](https://www.morningstar.com/markets/september-2024-us-market-outlook-tailwinds-offsetting-headwinds).
+Das Modell liegt also systematisch unter den externen Werten. Eine wesentliche Ursache ist die Datenlage: Der Datenbestand enthält Berichte und Kurse, aber keine
+Erwartungen zu Wachstum, Marge und Geschäftsbereichen. Wo Damodaran sie als Annahme setzt, leitet das Modell sie mechanisch aus der
+Vergangenheit ab. Bei 152 von 470 Unternehmen ist das so abgeleitete Startwachstum null oder negativ (Aktienrückkäufe, geringe
+Nettoinvestitionen); dann gilt auch ein Dauerwachstum von 0 %, weil es höchstens so groß sein darf wie das Startwachstum.
+
+**Getestete Alternativen** (16.10.2024, 500 Mitglieder; Gegenproben ohne Änderung am Modell, die Rechenskripte gehören nicht zum
+Repository):
+
+| Variante | Beleg bei Damodaran | Median Wert ÷ Kurs | Werte unter 0,2 | Werte über 2 | bewertbar | Rangkorrelation |
+|---|---|---:|---:|---:|---:|---:|
+| Modell 2.7.1 | – | 0,57 | 49 | 13 | 470 | −0,004 |
+| Dauerwachstum = risikoloser Zins | Standard in den Excel-Dateien | 0,62 | 35 | 15 | 471 | −0,006 |
+| Zins + gleitende Kapitalkosten (Jahr 6–10) | beides Standard | 0,63 | 36 | 18 | 472 | nicht gerechnet |
+| Kapitalrendite stabil = Kapitalkosten | Standard | 0,49 | 53 | 4 | 470 | nicht gerechnet |
+| Kapitalrendite stabil: Kapitalkosten + 7 Punkte | Override bei Apple, Microsoft | 0,57 | 48 | 16 | 470 | nicht gerechnet |
+| Zins + Gleiten + Kapitalkosten + 7 Punkte | Mischung | 0,65 | 36 | 19 | 472 | −0,002 |
+| Umsatzmethode für alle Unternehmen | Annahmen je Unternehmen | 0,70 | 29 | 33 | 479 | nicht gerechnet |
+| Normalisierung über 3 statt 5 Jahre | erlaubt: 5 bis 10 Jahre | 0,58 | 44 | 14 | 470 | nicht gerechnet |
+| A: Umsatzwachstum, wenn das Fundamentalwachstum ≤ 0 ist | nahe an seiner Umsatzmethode | 0,61 | 39 | 14 | 468 | nicht gerechnet |
+| B: gesetzlicher Steuersatz bei Verlust vor Steuern | nicht belegt | 0,57 | 49 | 13 | 475 | nicht gerechnet |
+| A + B + Dauerwachstum = Zins | – | 0,66 | 33 | 16 | 474 | nicht gerechnet |
+
+Die Rangkorrelationen stammen aus dem Rückblick über zehn Stichtage (4.485 bis 4.494 Fälle) und unterscheiden sich nicht von null;
+Unterschiede von ±0,01 sind Rauschen. Einzelheiten zu den Varianten A und B: Bei A steigen etwa Netflix (0,09 → 0,61), Cencora
+(0,13 → 1,15) und Amgen (0,18 → 0,46), andere sinken (EQT 0,91 → 0,26, DuPont 0,40 → 0,19), 104 Werte ändern sich um mehr als 1 %,
+Gen Digital und Wynn werden unbewertbar. B macht Bristol-Myers, Caesars, 3M, Newmont und Stanley Black & Decker bewertbar. Der
+WI-Abgleich und alle 98 Tests bestehen mit A und B; bei „Dauerwachstum = Zins“ ändert sich der WI-Wert von Apple, sodass dort ein
+Schalter nötig wäre.
+
+**Entscheidung.** Das Modell bleibt bei Version 2.7.1. Die einzige durch Damodarans Excel-Dateien belegte Änderung („Dauerwachstum =
+Zins“) hebt den Median nur von 0,57 auf 0,62; keine Variante schließt den Abstand zu den externen Bewertungen (etwa 0,9 bis 1,0), weil
+dafür Erwartungen zu Wachstum und Marge fehlen, und keine verändert die fehlende Vorhersagekraft. Der Aufwand (neue Version, neuer
+Rückblick, Anpassung der Dokumentation) stünde in keinem Verhältnis zum Nutzen. Die Regel `min(Zins, Startwachstum)` ist
+strenger als Damodarans Standard; sie stammt aus dem WI-Projekt (3.18) und bleibt als dokumentierte Grenze bestehen
+([6](#6-grenzen-des-modells)). Die offenen Fragen sind Gegenstand der Weiterführung in der Bachelorarbeit ([7](#7-fazit-und-ausblick)).
+
+---
+
 ## 6 Grenzen des Modells
 
 **Daten und Stichtag**
@@ -1453,6 +1527,9 @@ Mögliche Erweiterungen:
   und gegen eine einfache Vergleichsregel mit Multiplikatoren (z. B. Kurs-Gewinn-Verhältnis).
 - **Typabhängige Parameter** für Declining-Unternehmen und eine Ausfallwahrscheinlichkeit, wie im WI-Projekt in Kap. 9.5
   skizziert. Growth und Young Growth sind seit 2.7.0 über die Umsatzmethode umgesetzt.
+- **Niveau der Werte und Annahmen nach Jahr 10** (Bachelorarbeit): Wie stark hängt der faire Wert von Dauerwachstum und stabiler
+  Kapitalrendite ab, und welche Einstellung passt am besten zu externen Referenzbewertungen? Erste Gegenproben stehen in
+  [5.6](#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen).
 - **Evaluation der Zyklusbereinigung** (Bachelorarbeit): Verbessert die Normalisierung über den Zyklus die
   Bewertung zyklischer Unternehmen? Dazu Rohstoffpreise (WTI-Ölpreis bei FRED) und eine Zyklusbereinigung im
   FCFE-Pfad für Versicherer.

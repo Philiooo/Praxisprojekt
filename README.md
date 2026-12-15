@@ -387,35 +387,25 @@ bewertet jedes Unternehmen genau an den Tagen, an denen ein neuer Bericht einger
 
 ### 3.3 Bewertungsablauf
 
-```mermaid
-%%{init: {"flowchart": {"htmlLabels": false}, "themeVariables": {"fontFamily": "Arial"}}}%%
-flowchart TD
-    A["Unternehmen und Stichtag"] --> B["Daten zum Stichtag laden"]
-    B --> C{"Bank, Versicherer,<br/>Vermögensverwalter?"}
-    C -- ja --> E["FCFE-Pfad"]
-    C -- nein --> R{"REIT oder<br/>regulierter Versorger?"}
-    R -- ja --> V["Dividendenmodell<br/>(Eigenkapitalpfad)"]
-    R -- nein --> W{"Umsatzwachstum > 20 %<br/>und nicht zyklisch?"}
-    W -- ja --> U["Umsatzmethode<br/>(FCFF)"]
-    W -- nein --> D["FCFF-Pfad"]
-    D --> F["Basisjahr normalisieren"]
-    U --> F
-    E --> F
-    V --> F
-    F --> K["Kapitalkosten:<br/>Bottom-up-Beta, CAPM"]
-    K --> G["10 Jahre Projektion"]
-    G --> H["Terminal Value"]
-    H --> I["Abzinsen,<br/>Wert je Aktie"]
-    I --> J["Abweichung vom Kurs,<br/>Indikation"]
-    J --> S[("Speichern in<br/>3 Phasen")]
-```
+Eine Bewertung läuft in folgenden Schritten ab:
 
-*Abb. 1: Ablauf einer Bewertung. Quelle: eigene Darstellung.*
-
-Der Unternehmenstyp wird nach Abb. 4.1 des WI-Projekts bestimmt. Banken, Versicherer, Versorger und REITs werden im
-FCFE-Pfad bewertet, alle anderen im FCFF-Pfad. Growth und Young Growth rechnen seit 2.7.0 über die Umsatzmethode (bei
-nachhaltigem Umsatzwachstum über 20 %); für Declining und Unclassified verwendet die Anwendung die Standardparameter und weist
-darauf hin (siehe [Grenzen](#6-grenzen-des-modells)).
+1. **Eingabe:** Unternehmen und Stichtag.
+2. **Daten zum Stichtag laden:** Quartale (bis zu 15 Jahre), Bilanz, Kurs, Zins, Marktrisikoprämie und die Kurse der
+   Vergleichsunternehmen, jeweils nur mit dem Stand, der am Stichtag bekannt war.
+3. **Pfad wählen:**
+   - Bank, Versicherer oder Vermögensverwalter: **FCFE-Pfad** (Jahresüberschuss, Ausschüttung, Eigenkapitalrendite).
+   - REIT oder regulierter Versorger: **Dividendenmodell** (ebenfalls Eigenkapitalpfad, bewertet über die Ausschüttungen).
+   - Umsatzwachstum nachhaltig über 20 % und nicht zyklisch: **Umsatzmethode** (FCFF mit Umsatzprojektion).
+   - alle übrigen: **FCFF-Pfad** (EBIT nach Steuern, Reinvestition, Kapitalrendite, mit kapitalisierter F&E).
+4. **Basisjahr normalisieren:** über 5 Jahre, bei zyklischen Unternehmen über 10 Jahre; daraus Startwachstum und stabile Phase
+   (Dauerwachstum mindestens 0 %).
+5. **Kapitalkosten:** Bottom-up-Beta und CAPM; im FCFF-Pfad zusätzlich synthetisches Rating und WACC, im Eigenkapitalpfad
+   nur die Eigenkapitalkosten.
+6. **Projektion:** 10 Jahre mit linearer Konvergenz zur stabilen Phase.
+7. **Terminal Value** nach dem Gordon-Wachstumsmodell.
+8. **Abzinsen:** Barwert, Brücke zum Eigenkapital, Wert je Aktie.
+9. **Abweichung vom Kurs und Indikation** („Kaufen“ bis „Nicht kaufen“).
+10. **Speichern** in drei Phasen: `raw_data`, `computed_inputs`, `dcf_results`.
 
 Die Rechenschritte des FCFF-Pfads (Formelnummern aus dem WI-Projekt; *kursiv*: Verfeinerungen nach
 [3.8](#38-verfeinerungen-des-modells)):
@@ -819,7 +809,7 @@ flowchart TB
     R --> M[("MongoDB")]
 ```
 
-*Abb. 2: Schichten und Abhängigkeiten. Gestrichelt: einfache Leseabfrage der Unternehmensliste (`views/state.py`). Quelle: eigene Darstellung.*
+*Abb. 1: Schichten und Abhängigkeiten. Gestrichelt: einfache Leseabfrage der Unternehmensliste (`views/state.py`). Quelle: eigene Darstellung.*
 
 | Schicht | Aufgabe | darf nicht |
 |---|---|---|
@@ -898,7 +888,7 @@ flowchart LR
     P --> UI
 ```
 
-*Abb. 3: Datenfluss vom Import bis zur Anzeige. Quelle: eigene Darstellung.*
+*Abb. 2: Datenfluss vom Import bis zur Anzeige. Quelle: eigene Darstellung.*
 
 **Import.** Die Rohdateien werden einmalig in MongoDB übernommen. Quartalsberichte werden dabei vereinheitlicht
 (Ticker, Berichtsart, Quartalsende als Datum, Geschäftsjahr, Werte). Der Import ist wiederholbar: Bestehende
@@ -960,7 +950,7 @@ erDiagram
     }
 ```
 
-*Abb. 4: Datenmodell (Auszug). Quelle: eigene Darstellung.*
+*Abb. 3: Datenmodell (Auszug). Quelle: eigene Darstellung.*
 
 **Append-only.** Bewertungen werden nie überschrieben. Jede trägt Zeitstempel und Modellversion
 (`MODEL_VERSION`). Ändert sich eine Formel, wird die Version erhöht; alte Ergebnisse bleiben mit ihren
@@ -1188,7 +1178,7 @@ darunter je Kriterium ein Diagramm:
 6. *Wie steht es im Vergleich zur Konkurrenz?* Platz in der Branche je Kennzahl
 
 ![Seite Investment-Check](docs/img/investment-check.png)
-*Abb. 5: Seite Investment-Check. Quelle: eigene Anwendung.*
+*Abb. 4: Seite Investment-Check. Quelle: eigene Anwendung.*
 
 **Rechenweg.** Jede Zahl der aktuellen Bewertung als Tabelle mit Spalten *Größe · Quelle bzw. Formel · Rechnung ·
 Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl bis zur Rohdatei zurückverfolgen,
@@ -1196,7 +1186,7 @@ einschließlich der Jahre der Normalisierung (bei zyklischen Unternehmen zehn, m
 der Kapitalisierung der Forschung und des Steuersatzes je Projektionsjahr.
 
 ![Seite Rechenweg](docs/img/rechenweg.png)
-*Abb. 6: Seite Rechenweg. Quelle: eigene Anwendung.*
+*Abb. 5: Seite Rechenweg. Quelle: eigene Anwendung.*
 
 **Branche.** Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren, als Punktwolke (EBIT-Marge gegen
 FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien. Ein Klick auf einen
@@ -1204,7 +1194,7 @@ Punkt öffnet dessen Investment-Check. Darunter zeigt „Platz in der Branche“
 gemeinsamen Skala (besser als … % der Branche), ergänzt um die genauen Werte.
 
 ![Seite Branche](docs/img/branche.png)
-*Abb. 7: Seite Branche. Quelle: eigene Anwendung.*
+*Abb. 6: Seite Branche. Quelle: eigene Anwendung.*
 
 **Bewertungsübersicht.** Stichtag wählen und **Alle bewerten** klicken. Kacheln zählen die Unternehmen je
 Gruppe, Reiter zeigen sie als Tabelle (Kurs, fairer Wert, Abweichung, Pfad), filterbar nach Sektor und Name.
@@ -1212,7 +1202,7 @@ Ein Klick auf eine Zeile öffnet das Unternehmen im Investment-Check. Beim erste
 alle Mitglieder bewertet (Fortschrittsbalken), danach ist die Seite sofort da.
 
 ![Seite Bewertungsübersicht](docs/img/bewertungsuebersicht.png)
-*Abb. 8: Seite Bewertungsübersicht. Quelle: eigene Anwendung.*
+*Abb. 7: Seite Bewertungsübersicht. Quelle: eigene Anwendung.*
 
 **Bewusst entfernt** wurden nach Rücksprache mit dem Betreuer Diagramme, die die Investitionsfrage nicht direkt beantworten
 (Abzinsung je Jahr, Sankey der Wertquellen, Sensitivitäts-Heatmap), die Seiten Cashflow Statement, Datenbestand, Verlauf und

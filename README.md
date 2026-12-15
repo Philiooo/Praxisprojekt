@@ -1534,6 +1534,14 @@ Wahl der Parameter ist damit eine Frage der Plausibilität (Corona-Erholer und E
   unterschritten wird; bei Grenzfällen entstehen dabei Sprünge. Im Verlauf von zwölf Wachstumsunternehmen
   (2017–2024) liegen 23 von 92 Sprüngen über 25 % an einem solchen Wechsel; über die ganze Gruppe nimmt die Zahl
   der Sprünge gegenüber dem alten Verfahren zu (z. B. Epam 2 → 7, Fortinet 3 → 6).
+- **Liste der Nicht-Banken (offen, mit dem Betreuer abzustimmen).** Visa, Mastercard, PayPal, Global Payments,
+  Börsen, Datenanbieter und Versicherungsmakler (17 Unternehmen) werden wie Industrieunternehmen bewertet (FCFF),
+  nicht wie Banken (FCFE). Das weicht vom WI-Projekt ab, das nur nach dem Sektor unterscheidet, und folgt Damodaran
+  (Kap. 9), der mit Finanzunternehmen Banken, Versicherer und Vermögensverwalter meint. Die Abgrenzung ist eine
+  Einzelfallentscheidung dieses Projekts. Sie verändert Werte deutlich (Visa 113 → 240 \$, Mastercard 218 → 311 \$,
+  Moody's 243 → 135 \$ am 16.10.2024); Grenzfälle wie Ratingagenturen und Finanzdatenanbieter sind diskutierbar. Die
+  Liste ist klein (`NON_BANK_TICKERS`, `NON_BANK_INDUSTRIES` in `app/domain/valuation.py`) und lässt sich ohne
+  weitere Änderung anpassen.
 - **Hohe Werte bei zyklischen und schnell wachsenden Firmen.** Am 16.10.2024 liegen 13 von 470 Werten mehr als
   100 % über dem Kurs (Everest +217 %, Aptiv +214 %, Arch Capital +182 %, United +167 %, Delta +157 %, Lululemon
   +137 %). Gründe: Die Zykluserkennung (Umsatz-Beta) erfasst Airlines, aber nicht Aptiv, PulteGroup oder

@@ -610,8 +610,8 @@ Das WI-Projekt bezeichnet seine Vereinfachungen ausdrücklich als vorläufig und
 Verfeinerungen, die für das Praxisprojekt vorgesehen sind. Dringlich wurden sie, als der Verlauf über zehn
 Jahre zeigte, dass der faire Wert mit einem einzigen Basisjahr von Quartal zu Quartal stark springt (Apple:
 elfmal um mehr als 25 %). Seit Modellversion 2.0.0 sind die Verfeinerungen umgesetzt, die diese Sprünge
-betreffen, seit 2.2.0 auch die Begrenzung der Überrendite; die übrigen beiden sind für ein S&P-500-Modell
-nicht nötig:
+betreffen, seit 2.2.0 auch die Begrenzung der Überrendite. Die größenabhängige ICR-Tabelle ist für ein
+S&P-500-Modell nicht nötig, eine Länderrisikoprämie ist mit den vorhandenen Daten nicht umsetzbar:
 
 | Geplante Verfeinerung (WI 9.5.6) | Stand | Umsetzung bzw. Begründung |
 |---|---|---|
@@ -619,7 +619,7 @@ nicht nötig:
 | Glättung von ROC, Reinvestitionsrate und Wachstum über mehrere Jahre | umgesetzt | Summen über fünf Jahre ([3.5](#35-wachstum-konvergenz-und-terminal-value)) |
 | Normalisierung der Aktienrückkäufe im FCFE-Pfad | umgesetzt | über die Normalisierung: die Reinvestitionsquote im FCFE-Pfad ist Jahresüberschuss minus Dividenden und Rückkäufe, summiert über fünf Jahre |
 | ROC-Deckelung auf Basis des WACC der stabilen Phase | umgesetzt (2.2.0) | stabile Kapitalrendite höchstens WACC der stabilen Phase + 5 %-Punkte, wie im FCFE-Pfad ([3.5](#35-wachstum-konvergenz-und-terminal-value)) |
-| Länderspezifische Marktrisikoprämie und risikofreier Zins | nicht nötig | das Modell bewertet S&P-500-Unternehmen; alle berichten in US-Dollar |
+| Länderspezifische Marktrisikoprämie und risikofreier Zins | Zins: nicht nötig; Länderrisiko: nicht umgesetzt (Daten) | Der risikofreie Zins richtet sich nach der Währung der Cashflows (Damodaran); alle Berichte sind in US-Dollar, der US-Zins ist also richtig. Die Länderrisikoprämie richtet sich dagegen danach, wo ein Unternehmen tätig ist, nicht nach Sitz oder Berichtswährung (Little Book S. 247). Dafür wären Umsätze je Region nötig, die nicht im Datenbestand liegen; das Profil nennt nur den Firmensitz (der auch außerhalb der USA liegen kann, z. B. Accenture und Medtronic in Irland, Chubb in der Schweiz). Alle Unternehmen erhalten deshalb die Marktrisikoprämie der USA |
 | Größenabhängige ICR-Tabelle | nicht nötig | S&P-500-Unternehmen sind Large Caps; die Large-Cap-Tabelle ist sachgerecht (so auch WI 9.5.4) |
 
 Darüber hinaus wurden folgende Punkte geändert, die das WI-Projekt nicht als Verfeinerung vorsieht (ausführliche
@@ -1424,6 +1424,13 @@ strenger als Damodarans Standard; sie stammt aus dem WI-Projekt (3.18) und bleib
   bei 39 von 43 normalisierten Unternehmen nicht und sonst um weniger als 1 %; vorhandene Vorträge stehen nicht in den Daten.
 - **Eigenkapitalwert ≤ 0 bricht ab.** Damodaran bewertet solche Aktien als Option auf den Unternehmenswert; dafür fehlt die
   Laufzeit der Schulden.
+- **Kein Ausfallrisiko.** Damodaran gewichtet den Fortführungswert mit der Überlebenswahrscheinlichkeit aus dem Rating und
+  den Notverkaufswert mit der Ausfallwahrscheinlichkeit. Das Rating liegt vor, der Notverkaufswert nicht; das Modell
+  unterstellt die Fortführung.
+- **Keine sonstigen Ansprüche.** Pensionslücken und Klagerisiken werden nicht abgezogen; die Bilanzdaten enthalten sie nur in
+  Sammelposten.
+- **Kein Länderrisiko.** Damodaran bemisst es nach dem Ort der Geschäftstätigkeit; Umsätze je Region liegen nicht vor, alle
+  Unternehmen erhalten die Marktrisikoprämie der USA.
 - **Rohstoffpreise** werden nicht normalisiert, Damodaran rechnet Öl und Gas zusätzlich mit einem durchschnittlichen Ölpreis.
 - **Lineare Konvergenz** ohne Konjunkturzyklen, Produktwechsel oder Krisen. Bricht der Gewinn eines nicht zyklischen
   Unternehmens ein, ohne dass die Marge negativ wird, sinkt der Wert weiter; Verluste unterhalb des EBIT führen zum Abbruch.

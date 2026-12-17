@@ -6,23 +6,15 @@ Eine Webanwendung, die Unternehmen des S&P 500 zu einem frei wählbaren historis
 Discounted-Cashflow-Modell nach Aswath Damodaran bewertet und daraus die Frage beantwortet: **Lohnt es sich,
 in dieses Unternehmen zu investieren?** Dazu stellt sie dem fairen Wert fünf Qualitätskriterien (Wachstum,
 Profitabilität, finanzielle Stabilität, Ausschüttung, Branche) gegenüber, zeigt den Rechenweg vollständig,
-rechnet dieselbe Bewertung für jedes Quartal der letzten zehn Jahre nach und vergleicht das Unternehmen mit
-seiner Branche. Eine Bewertungsübersicht zeigt, wie das Modell alle Unternehmen des S&P 500 an einem Stichtag
-einordnet (unterbewertet, fair bewertet, überbewertet). Das Bewertungsmodell selbst wurde im vorangegangenen WI-Projekt konzipiert. Diese Arbeit setzt es
-um, legt dabei besonderes Gewicht auf **stichtagsgenaue Daten** (eine Bewertung zum 16.10.2024 verwendet nur
-Informationen, die an diesem Tag öffentlich bekannt waren) und ergänzt die im WI-Projekt für das Praxisprojekt
-**geplanten Verfeinerungen** nach Damodaran: normalisiertes Basisjahr, gesetzlicher Steuersatz und eine am
-WACC der stabilen Phase gemessene Überrendite, ergänzt um die Kapitalisierung von Forschung und Entwicklung,
-ein Bottom-up-Beta und die Normalisierung zyklischer Unternehmen über einen ganzen Zyklus
-([3.8](#38-verfeinerungen-des-modells)).
+rechnet dieselbe Bewertung für jedes Quartal der letzten zehn Jahre nach, vergleicht das Unternehmen mit
+seiner Branche und ordnet in einer Bewertungsübersicht alle Unternehmen des S&P 500 an einem Stichtag ein.
+Das Bewertungsmodell wurde im vorangegangenen WI-Projekt konzipiert; diese Arbeit setzt es um, mit besonderem
+Gewicht auf **stichtagsgenauen Daten** (eine Bewertung zum 16.10.2024 verwendet nur Informationen, die an diesem
+Tag öffentlich bekannt waren), und ergänzt es um Verfeinerungen nach Damodaran ([3.8](#38-verfeinerungen-des-modells)).
 
 ---
 
 ## Kurzfassung
-
-**Aufgabe.** Eine Webanwendung bewertet Unternehmen des S&P 500 zu einem frei wählbaren historischen Stichtag mit
-einem Discounted-Cashflow-Modell nach Damodaran und beantwortet, ob eine Investition lohnt. Es verwendet nur
-Informationen, die am Stichtag öffentlich bekannt waren.
 
 **Umsetzung.** Das Modell des WI-Projekts ist vollständig umgesetzt und mit dessen Rechenweg abgeglichen (Apple
 92,71 $, JPMorgan 323,08 $; der Abgleich besteht in jeder Modellversion). Darüber hinaus folgt es Damodaran in elf
@@ -44,7 +36,7 @@ Umsatzmethode nicht und bleiben um etwa −90 % unterbewertet, SBA Communication
 bewertbar. An der Wachstumsschwelle wechselt die Methode, bei Grenzfällen entstehen Sprünge. Schwellen und Obergrenzen
 der Umsatzmethode sind Entscheidungen dieses Projekts, keine Vorgaben von Damodaran ([6](#6-grenzen-des-modells)).
 
-**Das Dashboard** zeigt den Rechenweg Schritt für Schritt, einen Investment-Check mit fünf Kriterien, den Verlauf über
+**Das Dashboard** zeigt den Rechenweg Schritt für Schritt, einen Investment-Check mit sechs Kriterien (Bewertung und fünf Qualitätskriterien), den Verlauf über
 zehn Jahre, den Branchenvergleich und eine Bewertungsübersicht aller Mitglieder. Die Erklärungstexte unter den Grafiken
 erzeugt keine KI: Sie entstehen nach festen Regeln aus den Geschäftsjahreszahlen ([3.10](#310-herkunft-der-erklärungen)).
 
@@ -53,39 +45,10 @@ erzeugt keine KI: Sie entstehen nach festen Regeln aus den Geschäftsjahreszahle
 ## Inhaltsverzeichnis
 
 1. [Einleitung](#1-einleitung)
-   1. [Problemstellung](#11-problemstellung)
-   2. [Zielsetzung und Abgrenzung](#12-zielsetzung-und-abgrenzung)
 2. [Grundlagen](#2-grundlagen)
-   1. [Finanzwirtschaftliche Grundlagen](#21-finanzwirtschaftliche-grundlagen)
-   2. [Statistische Grundlagen](#22-statistische-grundlagen)
-   3. [Technologische Grundlagen](#23-technologische-grundlagen)
-   4. [Datengrundlage](#24-datengrundlage)
 3. [Konzeption](#3-konzeption)
-   1. [Vorgehen](#31-vorgehen)
-   2. [Stichtagsprinzip](#32-stichtagsprinzip)
-   3. [Bewertungsablauf](#33-bewertungsablauf)
-   4. [Kapitalkosten und Beta](#34-kapitalkosten-und-beta)
-   5. [Wachstum, Konvergenz und Terminal Value](#35-wachstum-konvergenz-und-terminal-value)
-   6. [Modellindikation](#36-modellindikation)
-   7. [Investment-Check](#37-investment-check)
-   8. [Verfeinerungen des Modells](#38-verfeinerungen-des-modells)
-   9. [Nicht bewertbare Unternehmen](#39-nicht-bewertbare-unternehmen)
-   10. [Herkunft der Erklärungen](#310-herkunft-der-erklärungen)
 4. [Entwurf und Implementierung](#4-entwurf-und-implementierung)
-   1. [Architektur](#41-architektur)
-   2. [Verzeichnisstruktur](#42-verzeichnisstruktur)
-   3. [Datenfluss](#43-datenfluss)
-   4. [Datenmodell](#44-datenmodell)
-   5. [Module im Einzelnen](#45-module-im-einzelnen)
-   6. [Containerisierung und Sicherheit](#46-containerisierung-und-sicherheit)
-   7. [Tests](#47-tests)
 5. [Resultate](#5-resultate)
-   1. [Validierung gegen das WI-Projekt](#51-validierung-gegen-das-wi-projekt)
-   2. [Fallbeispiel Apple zum 16.10.2024](#52-fallbeispiel-apple-zum-16102024)
-   3. [Dashboard](#53-dashboard)
-   4. [Performance](#54-performance)
-   5. [Systematischer Rückblick](#55-systematischer-rückblick)
-   6. [Vergleich mit externen Bewertungen und getestete Alternativen](#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen)
 6. [Grenzen des Modells](#6-grenzen-des-modells)
 7. [Fazit und Ausblick](#7-fazit-und-ausblick)
 8. [Installation und Bedienung](#8-installation-und-bedienung)
@@ -150,43 +113,12 @@ lokalen Betrieb.
 
 ### 2.1 Finanzwirtschaftliche Grundlagen
 
-**Discounted-Cashflow-Verfahren (DCF).** Der Wert eines Vermögensgegenstands entspricht dem Barwert der
-Zahlungen, die er künftig erwirtschaftet, abgezinst mit einem Satz, der ihr Risiko widerspiegelt
-(vgl. Damodaran 2025). Das Modell schreibt die Zahlungen über einen expliziten Zeitraum von zehn Jahren
-fort und fasst alle späteren Jahre in einem Restwert (Terminal Value) zusammen.
-
-**Free Cashflow to the Firm (FCFF).** Zahlungsüberschuss, der allen Kapitalgebern zusteht, also nach Steuern
-und nach den Investitionen, die für das Wachstum nötig sind:
-
-$$
-\text{FCFF} = \text{EBIT}\,(1-t) - (\text{CapEx} - \text{Abschreibungen} + \Delta\text{Working Capital})
-$$
-
-Der FCFF wird mit dem gewichteten Kapitalkostensatz (WACC) abgezinst. Das Ergebnis ist der Unternehmenswert;
-nach Abzug der Schulden und Zuzug der liquiden Mittel ergibt sich der Wert des Eigenkapitals.
-
-**Free Cashflow to Equity (FCFE).** Bei Banken und Versicherungen sind Fremdkapital und Reinvestition nicht
-sinnvoll vom operativen Geschäft zu trennen. Hier wird direkt der Zahlungsstrom an die Eigentümer bewertet,
-näherungsweise als Dividenden plus Netto-Aktienrückkäufe, abgezinst mit den Eigenkapitalkosten
-(vgl. Damodaran 2025).
+Die Grundlagen der DCF-Bewertung sind im WI-Projekt erklärt und werden hier vorausgesetzt: das DCF-Prinzip und die Werttreiber (Kap. 2.1 und 2.4), FCFF und FCFE (2.5 und 2.8), CAPM und WACC (2.6), der Terminal Value (2.7), das synthetische Rating (3.3) und die Unternehmenstypen (Kap. 4). Hier stehen nur die Begriffe, die in dieser Arbeit hinzukommen.
 
 **Trailing Twelve Months (TTM).** Summe der letzten vier veröffentlichten Quartale. Da Unternehmen ihr
 Geschäftsjahr unterschiedlich legen (Apple endet Ende September, JPMorgan Ende Dezember), macht erst die
 TTM-Summe Werte verschiedener Unternehmen zum selben Stichtag vergleichbar. Bestandsgrößen der Bilanz werden
 nicht summiert, sondern zum letzten Quartalsende gelesen.
-
-**Capital Asset Pricing Model (CAPM).** Die Eigenkapitalkosten setzen sich aus dem risikolosen Zins und einer
-Risikoprämie zusammen, die mit dem Beta der Aktie skaliert wird:
-
-$$
-k_E = r_f + \beta \cdot \text{ERP}
-$$
-
-- **Risikoloser Zins $r_f$:** Rendite zehnjähriger US-Staatsanleihen (FRED-Reihe DGS10).
-- **Marktrisikoprämie (ERP):** Mehrrendite, die Anleger für Aktien gegenüber Staatsanleihen verlangen; hier
-  die implizite Prämie nach Damodaran (o. J. a), jährlich zum Jahresende veröffentlicht.
-- **Beta $\beta$:** Maß dafür, wie stark eine Aktie mit dem Gesamtmarkt schwankt. Ein Beta von 1,24 bedeutet,
-  dass die Aktie im Mittel um 1,24 % steigt oder fällt, wenn der Markt um 1 % steigt oder fällt.
 
 **Bottom-up-Beta.** Das Beta einer einzelnen Aktie ist aus wenigen Jahren Kursdaten nur ungenau zu schätzen.
 Damodaran verwendet deshalb den Durchschnitt vergleichbarer Unternehmen, denn deren Schätzfehler gleichen sich
@@ -202,15 +134,6 @@ $$
 
 $\tilde\beta_u$ ist der Median der bereinigten Betas der Vergleichsunternehmen. Bei Banken entfällt die
 Bereinigung, weil Schulden dort Teil des Geschäfts sind.
-
-**Synthetisches Rating.** Für die Fremdkapitalkosten wird das Verhältnis von EBIT zu Zinsaufwand
-(Zinsdeckungsgrad, ICR) einer Ratingklasse zugeordnet. Zu jeder Klasse veröffentlicht Damodaran (o. J. b) einen
-Risikoaufschlag (Default Spread) auf den risikolosen Zins.
-
-**Terminal Value.** Restwert aller Cashflows nach dem Prognosezeitraum als ewige Rente mit konstantem
-Wachstum (Gordon-Growth-Modell). Er macht bei reifen Unternehmen typischerweise den größten Teil des
-Gesamtwerts aus, weshalb seine Annahmen (Dauerwachstum, Kapitalkosten der stabilen Phase) besonders kritisch
-sind.
 
 **Normalisierung.** Weicht das letzte Jahr von einem normalen Jahr ab (Krise, Sondereffekt, ungewöhnlich hohe
 Investitionen), bewertet Damodaran nicht dieses Ausnahmejahr, sondern Durchschnitte über mehrere Jahre,
@@ -239,11 +162,6 @@ Vorteile nicht halten; Damodaran lässt den Satz deshalb bis zur stabilen Phase 
 Satz steigen (vgl. Damodaran 2025). In den USA beträgt der Körperschaftsteuersatz des Bundes seit 2018 21 %,
 davor 35 %.
 
-**Wertschaffung.** Wachstum erhöht den Wert eines Unternehmens nur, wenn die Rendite auf das investierte
-Kapital (ROC) über den Kapitalkosten (WACC) liegt; liegt sie darunter, vernichtet jeder reinvestierte Dollar
-Wert (vgl. Koller et al. 2020; Damodaran 2024). Bei Banken tritt an diese Stelle der Vergleich von
-Eigenkapitalrendite (ROE) und Eigenkapitalkosten.
-
 **Durchschnittliche Wachstumsrate (CAGR).** Gleichmäßiges jährliches Wachstum, das von einem Anfangs- zu einem
 Endwert führt:
 
@@ -256,10 +174,6 @@ Sie ist nur für positive Anfangs- und Endwerte definiert.
 **Ausschüttung an die Aktionäre.** Dividenden plus Netto-Aktienrückkäufe. Rückkäufe geben ebenfalls Geld an
 die Aktionäre zurück, weil jede verbleibende Aktie danach einen größeren Anteil am Unternehmen hat. Dauerhaft
 tragfähig ist eine Ausschüttung, die aus dem Free Cashflow bezahlt wird.
-
-**Unternehmenstypen.** Damodaran unterscheidet Unternehmen nach ihrer Lebenszyklusphase. Das WI-Projekt
-ordnet jedes Unternehmen anhand von Branche, Umsatzwachstum, EBIT und FCFF einem Typ zu (Financial, Young
-Growth, Growth, Mature, Declining, Unclassified; Abb. 4.1). Der Typ bestimmt den Bewertungspfad.
 
 **Look-ahead-Bias.** Verzerrung, die entsteht, wenn in eine historische Analyse Informationen einfließen, die
 zum betrachteten Zeitpunkt noch nicht verfügbar waren. Börsennotierte US-Unternehmen müssen ihren
@@ -329,20 +243,6 @@ reproduzierbar.
 | FRED (Federal Reserve Bank of St. Louis) | `RiskFreeRate (1960-2026).xlsx` | DGS10, täglich | risikoloser Zins |
 | Damodaran Online | `ERP-Excel (1960-2025).xlsx` | implizite Marktrisikoprämie, jährlich | Eigenkapitalkosten |
 | | `ICR_Tabellen (1999-2026).xlsx` | Zinsdeckung → Rating → Aufschlag, jährlich | Fremdkapitalkosten |
-
-Auszug aus einem Quartalsdokument der GuV (Apple, Quartal bis 29.06.2024, gekürzt; nur die verwendeten Felder):
-
-```json
-{
-  "date": "2024-06-29", "symbol": "AAPL", "period": "Q3", "calendarYear": "2024",
-  "fillingDate": "2024-08-02",
-  "revenue": 85777000000, "operatingIncome": 25352000000,
-  "incomeBeforeTax": 25494000000, "incomeTaxExpense": 4046000000,
-  "interestExpense": 0, "depreciationAndAmortization": 2850000000,
-  "researchAndDevelopmentExpenses": 8006000000,
-  "weightedAverageShsOutDil": 15348175000
-}
-```
 
 FMP liefert Kapitalflüsse mit Vorzeichen aus Sicht des Unternehmens (Investitionen negativ, Zunahme des
 Working Capital als negativer Zahlungseffekt). Die Anwendung dreht diese Vorzeichen in `pipeline/inputs.py` um
@@ -536,14 +436,7 @@ $$
 \text{Abweichung} = \frac{\text{fairer Wert} - \text{Kurs}}{\text{Kurs}}
 $$
 
-| Abweichung | Indikation (Tab. 6.3) |
-|---|---|
-| ≥ +20 % | Kaufen – Sicherheitsmarge > 20 % |
-| 0 bis +20 % | Beobachten/Halten – leicht unterbewertet |
-| −20 bis 0 % | Beobachten/Halten – leicht überbewertet |
-| < −20 % | Nicht kaufen – deutlich überbewertet |
-
-Wertband und Verlauf auf dem Investment-Check, der Rechenweg, die Bewertungsübersicht und das gespeicherte Ergebnis
+Die Indikation folgt Tab. 6.3 des WI-Projekts: ab +20 % *Kaufen*, von −20 % bis +20 % *Beobachten/Halten* (leicht unter- bzw. überbewertet), unter −20 % *Nicht kaufen*. Wertband und Verlauf auf dem Investment-Check, der Rechenweg, die Bewertungsübersicht und das gespeicherte Ergebnis
 verwenden dieselbe Formel und dieselbe Grenze (`SIGNAL_THRESHOLD = 0.20`).
 
 ### 3.7 Investment-Check
@@ -558,7 +451,7 @@ Verbindung sichtbar: Sie prüft sechs Kriterien und vergibt je Kriterium eine Am
 |---|---|---|---|---|
 | Bewertung | Ist die Aktie günstig? | Abweichung ≥ +20 % | Abweichung < −20 % | Tab. 6.3 des WI-Projekts |
 | Wachstum | Wächst das Unternehmen? | Umsatz-CAGR (5 J.) ≥ Dauerwachstum + 2 %-Punkte und Cashflow-CAGR ≥ Dauerwachstum | Umsatz schrumpft | Wachstum über der Gesamtwirtschaft |
-| Profitabilität | Verdient es gut? | ROC ≥ WACC + 2 %-Punkte (Banken: ROE gegen Eigenkapitalkosten) | ROC < WACC | Wertschaffung, [2.1](#21-finanzwirtschaftliche-grundlagen) |
+| Profitabilität | Verdient es gut? | ROC ≥ WACC + 2 %-Punkte (Banken: ROE gegen Eigenkapitalkosten) | ROC < WACC | Wertschaffung (WI-Projekt, Kap. 2.4) |
 | Finanzielle Stabilität | Ist es solide finanziert? | synthetisches Rating A− oder besser | schlechter als BBB | Damodaran (o. J. b); bei Banken nicht bewertet |
 | Ausschüttung | Was kommt bei den Aktionären an? | Ausschüttung der letzten 5 Jahre ≤ Free Cashflow | > 125 % des Free Cashflows oder Free Cashflow negativ | Tragfähigkeit der Ausschüttung |
 | Branche | Wie steht es im Vergleich? | in ≥ 60 % der Kennzahlen besser als der Branchenmedian | < 40 % | S&P-500-Mitglieder des Sektors am Stichtag |
@@ -579,23 +472,7 @@ bewerteten Qualitätskriterien grün und keines rot ist. Daraus ergeben sich sec
 Auch die Kennzahlen des Investment-Checks folgen dem Stichtagsprinzip: Es zählen nur Geschäftsjahre und
 Quartale, die am Stichtag veröffentlicht waren.
 
-**Warum hat sich ein Wert verändert?** Fährt man mit der Maus über eine Säule oder einen Punkt der Grafiken 2
-bis 5, erklärt ein Tooltip die Veränderung zum Vorjahr mit Zahlen, in zwei Stufen: Erstens, welcher Baustein den
-Wert bewegt hat – beim Free Cashflow EBIT, Steuern, Investitionen, Abschreibungen und Working Capital, nach Größe
-sortiert; bei der Kapitalrendite Gewinn und Kapital; bei Kasse und Schulden Cashflow, Ausschüttung und Übriges;
-bei der Ausschüttung, ob der Cashflow sie deckt und ob eine Lücke aus der Kasse oder mit neuen Schulden bezahlt
-wurde. Zweitens eine Ebene tiefer: das EBIT als Umsatz × Marge. Beispiel Apple 2018: Der Free Cashflow stieg um
-51,5 Mrd. \$, davon 39,7 Mrd. \$ aus dem Working Capital (34,6 Mrd. \$ freigesetzt statt 5,0 Mrd. \$ gebunden)
-und 9,5 Mrd. \$ aus dem EBIT – fast nur durch mehr Umsatz (+16 %) bei gleicher Marge. Die Beiträge ergeben
-zusammen genau die Veränderung. Die Ursachen dahinter (z. B. ein neues Produkt oder eine Steuerreform) stehen
-nicht in den Zahlen, sondern im Text der Geschäftsberichte ([methodik.md, 9.3](docs/methodik.md#93-erklärungen-im-tooltip)).
-Dieselbe Erklärung steht unter jeder dieser Grafiken in einem aufklappbaren Bereich „Warum hat sich … verändert?
-(2015–2023)“: je Geschäftsjahr ein Satz mit dem wichtigsten Grund, z. B. „2018: 90,1 Mrd. \$ (+133 %) – stieg um
-51,5 Mrd. \$, vor allem durch das Working Capital (+39,7 Mrd. \$; 34,6 Mrd. \$ freigesetzt, Vorjahr 5,0 Mrd. \$
-gebunden).“ So sind alle Jahre auf einen Blick lesbar, auch ohne Maus, in Screenshots und im Ausdruck. Beträge
-stehen in Tooltip, Satz und über den Säulen immer mit Einheit, ab 1 Mrd. \$ in Mrd. \$ mit einer
-Nachkommastelle, darunter in Mio. \$; sie werden abgeschnitten, nicht gerundet (1,99 → 1,9; Vorgabe des
-Betreuers). Wie die Zahlen entstehen, zeigt [3.10](#310-herkunft-der-erklärungen).
+**Warum hat sich ein Wert verändert?** Ein Tooltip an den Grafiken 2 bis 5 und ein aufklappbarer Bereich je Grafik („Warum hat sich … verändert?“) erklären die Veränderung zum Vorjahr mit Zahlen: erst, welcher Baustein den Wert bewegt hat (beim Free Cashflow etwa EBIT, Steuern, Investitionen oder Working Capital), dann eine Ebene tiefer (das EBIT als Umsatz × Marge). Die Beiträge ergeben zusammen genau die Veränderung. Die Ursachen dahinter (z. B. ein neues Produkt oder eine Steuerreform) stehen nicht in den Zahlen, sondern im Text der Geschäftsberichte. Beträge werden abgeschnitten, nicht gerundet (Vorgabe des Betreuers). Wie die Sätze entstehen, zeigt [3.10](#310-herkunft-der-erklärungen); Einzelheiten stehen in [methodik.md, 9.3](docs/methodik.md#93-erklärungen-im-tooltip).
 
 **Bewertungsübersicht.** Eine eigene Seite bewertet alle Mitglieder des S&P 500 an einem frei wählbaren
 Stichtag mit demselben Modell und teilt sie nach der Abweichung zwischen fairem Wert und Kurs ein, mit
@@ -659,7 +536,7 @@ Airlines ergaben die Summen 2019–2024 eine Rendite von 1 % und eine Reinvestit
 
 **Annahmen der Verfeinerungen.** Nutzungsdauer der Forschung je Branche nach Damodaran (o. J. d); seine
 Branchennamen stammen aus Value Line, die Zuordnung der 141 FMP-Branchen ist eine eigene Entscheidung
-(vollständig in [docs/methodik.md](docs/methodik.md), Abschnitt 12), ohne Branche im Profil gelten fünf Jahre.
+(vollständig in [docs/methodik.md](docs/methodik.md), Abschnitt 13), ohne Branche im Profil gelten fünf Jahre.
 Normalisierung über fünf Jahre (Damodaran: fünf bis zehn); Körperschaftsteuersatz des Bundes ohne Steuern der
 Bundesstaaten; Vergleichsgruppe des Betas nach FMP-Branche bzw. Sektor, mindestens fünf Unternehmen.
 
@@ -668,13 +545,17 @@ sie, rechnet das Modell exakt wie im WI-Projekt. Der Abgleich mit den WI-Tabelle
 läuft deshalb unverändert und belegt weiterhin, dass die Grundformeln stimmen. Die Wirkung der Änderungen ist
 in [5.2](#52-fallbeispiel-apple-zum-16102024) gemessen.
 
-**Übernahmen als Reinvestition (getestet, nicht übernommen).** Damodaran zählt Übernahmen zur Reinvestition und mittelt sie
-über viele Jahre. Eine Testrechnung (Mittel der Übernahmeausgaben aus `acquisitionsNet` der letzten zehn Jahre als zusätzliche
-Reinvestition, 16.10.2024, 500 Unternehmen) ändert 310 Werte um mehr als 1 %, 198 um mehr als 10 % und 127 um mehr als 25 %;
-Amgen steigt von 58 \$ auf 149 \$, Sba Communications um das 25-Fache, vier Unternehmen werden nicht mehr bewertbar. Der Grund:
-Die höhere Reinvestitionsquote erhöht über Reinvestition × Rendite auch das Startwachstum, und der Effekt überwiegt den
-niedrigeren Cashflow. Weil das Ergebnis stark streut und kein Maß dafür vorliegt, welche Werte besser sind, ist die Regel
-nicht im Modell.
+**Getestet, nicht übernommen.** Zwei Änderungen, die Damodaran beschreibt, sind gerechnet und wieder verworfen worden
+(Zahlen und weitere Tests: [docs/methodik.md](docs/methodik.md), Abschnitt 10):
+
+- **Wertpapiere aus dem investierten Kapital nehmen** (Little Book S. 34: Kapital = Schulden + Eigenkapital − Kasse *und*
+  marktgängige Wertpapiere). Das Modell zieht, wie das WI-Projekt, nur die Kasse ab; die Wertpapiere stehen zusätzlich in der
+  Brücke zum Eigenkapitalwert. Die Umstellung hob etwa den Wert von Apple von 120 \$ auf 180 \$, weil die Rendite bei Firmen mit
+  sehr viel Kasse rechnerisch explodiert (Apple 2017: 15.218 %), und der Rückblick zeigte keine bessere Vorhersage. Sie wurde am
+  15.12.2026 zurückgenommen. Zudem sind marktgängige Wertpapiere und Beteiligungen in `longTermInvestments` nicht trennbar.
+- **Übernahmen als Reinvestition** (Damodaran mittelt sie über viele Jahre). Mit dem Mittel der Übernahmeausgaben über zehn
+  Jahre ändern sich am 16.10.2024 310 von 500 Werten um mehr als 1 %, 127 um mehr als 25 %, weil die höhere Reinvestitionsquote
+  auch das Startwachstum erhöht. Das Ergebnis streut zu stark für eine feste Regel.
 
 ### 3.9 Nicht bewertbare Unternehmen
 
@@ -723,10 +604,7 @@ Die Tooltips und die aufklappbaren Sätze „Warum hat sich … verändert?“ u
 3. **Formulieren:** Die Wörter stammen aus festen Satzbausteinen im Code; nur die Zahlen und die Namen der
    Bausteine wechseln. Dieselben Zahlen ergeben deshalb immer denselben Satz.
 
-Die Zahlen sind abgeschnitten, nicht gerundet. Werden die angezeigten Bausteine addiert, kann die Summe deshalb um
-0,1 Mrd. \$ von der angezeigten Veränderung abweichen; gerechnet wird mit den ungekürzten Werten. Die folgenden
-Beispiele (Apple, Stichtag 16.10.2024, Beträge in Mrd. \$, aus den Rohdaten nachgerechnet) zeigen für jede
-Grafik den Satz und seine Rechnung.
+Die Zahlen sind abgeschnitten, nicht gerundet; die Summe der angezeigten Bausteine kann deshalb um 0,1 Mrd. \$ von der Veränderung abweichen. Das Beispiel zeigt für die Grafik 2 den Satz und seine Rechnung (Apple, Stichtag 16.10.2024, Beträge in Mrd. \$, aus den Rohdaten nachgerechnet); die Beispiele für die Grafiken 3 bis 5 stehen in [methodik.md, 9.3](docs/methodik.md#93-erklärungen-im-tooltip).
 
 **Grafik 2 · Free Cashflow 2018.** Satz: „2018: 90,1 Mrd. \$ (+133 %) – stieg um 51,5 Mrd. \$, vor allem durch
 das Working Capital (+39,7 Mrd. \$; 34,6 Mrd. \$ freigesetzt, Vorjahr 5,0 Mrd. \$ gebunden).“
@@ -743,26 +621,6 @@ das Working Capital (+39,7 Mrd. \$; 34,6 Mrd. \$ freigesetzt, Vorjahr 5,0 Mrd. \
 FCFF = EBIT − Steuern − Investitionen + Abschreibungen − Zunahme Working Capital. Die fünf Wirkungen ergeben
 zusammen genau +51,552; die größte ist das Working Capital, der zweitgrößte Baustein (EBIT) liegt unter
 einem Viertel der Veränderung (+9,554 von +51,552) und wird deshalb nicht genannt.
-
-**Grafik 3 · Kapitalrendite 2020.** Satz: „2020: 33,4 % (Vorjahr 26,1 %) … – vor allem durch das kleinere Kapital
-(−17 %), unter anderem nach Aktienrückkäufen von 66,1 Mrd. \$.“ Kapitalrendite = Gewinn (EBIT nach Steuern
-inkl. Forschung) ÷ Kapital zu Jahresbeginn: 59,960 ÷ 229,680 = 26,1 % (2019) und 63,447 ÷ 189,877 = 33,4 %
-(2020). Der Gewinn stieg um 5,8 %, das Kapital sank um 17,3 %. Verglichen werden die Wirkungen auf die Rendite
-als logarithmische Änderungen: Gewinn ln(63,447 ÷ 59,960) = +0,057, Kapital −ln(189,877 ÷ 229,680) = +0,190.
-Das Kapital wirkte gut dreimal so stark; „etwa gleich stark“ hieße, dass die kleinere Wirkung mindestens 75 % der
-größeren erreicht. Weil das Eigenkapital sank, nennt der Satz die Aktienrückkäufe des Vorjahres (66,116).
-
-**Grafik 4 · Kasse minus Schulden 2019.** Satz: „2019: Kasse − Schulden 97,8 Mrd. \$ – sank um 24,7 Mrd. \$:
-Free Cashflow +52,3 Mrd. \$, Ausschüttung −80,2 Mrd. \$, Übriges +3,1 Mrd. \$ (Kasse −31,2 Mrd. \$, Schulden
-−6,4 Mrd. \$).“ Kasse und Wertpapiere 237,100 → 205,898, Schulden 114,483 → 108,047; Nettokasse 122,617 →
-97,851, also −24,766. Davon Free Cashflow +52,301 und Ausschüttung −80,235; „Übriges“ ist der Rest
-(−24,766 − 52,301 + 80,235 = +3,168), also alles, was die Daten nicht weiter aufschlüsseln.
-
-**Grafik 5 · Ausschüttung 2019.** Satz: „2019: 80,2 Mrd. \$ ausgeschüttet (… Dividenden 14,1 Mrd. \$, Rückkäufe
-66,1 Mrd. \$) – 27,9 Mrd. \$ mehr als der Free Cashflow, bezahlt vor allem aus der Kasse (−31,2 Mrd. \$).“
-Ausschüttung = Dividenden 14,119 + Rückkäufe 66,116 = 80,235; Lücke = 80,235 − 52,301 = 27,934. Die Kasse sank
-um 31,202, die Schulden ebenfalls (−6,436); weil die Kasse stärker sank, als neue Schulden hinzukamen, lautet der
-Satz „aus der Kasse“.
 
 Der KI-Assistent hat beim Programmieren dieser Regeln geholfen ([9](#9-hinweis-zur-nutzung-von-ki)); die Regeln,
 die Satzbausteine und die Schwellen (ein Viertel, 75 %) sind im Code festgelegt und hier offengelegt.
@@ -890,8 +748,7 @@ Stichtagsregeln aus [3.2](#32-stichtagsprinzip). Zu jeder Eingabe wird ihre Herk
 „Schlusskurs vom 16.10.2024“, „Damodaran 2023“, „Quartal bis 29.06.2024, eingereicht 02.08.2024“, „Summen über
 5 Jahre (09/2019–06/2024)“, „Regression 60 Monatsrenditen gegen S&P 500 (Standardfehler 0,14, R² …)“). Diese Quellenangaben erscheinen auf der Seite Rechenweg.
 
-**Speicherung in drei Phasen** (Kap. 6.2 des WI-Projekts): Rohdaten mit Quellen, berechnete Kennzahlen und
-Ergebnis werden getrennt gespeichert und über eine gemeinsame `run_id` verknüpft.
+**Speicherung** in drei Phasen wie im WI-Projekt (Kap. 6.2.3): Rohdaten mit Quellen, berechnete Kennzahlen und Ergebnis, verknüpft über eine gemeinsame `run_id`.
 
 ### 4.4 Datenmodell
 
@@ -906,82 +763,29 @@ Ergebnis werden getrennt gespeichert und über eine gemeinsame `run_id` verknüp
 | `computed_inputs` | Phase 2: Zwischenergebnisse und Unternehmenstyp | `run_id` | nur anfügen |
 | `dcf_results` | Phase 3: Projektion, Terminal Value, fairer Wert, Indikation | `run_id` | nur anfügen |
 
-```mermaid
-erDiagram
-    companies ||--o{ statements : "ticker"
-    companies ||--o{ prices : "ticker"
-    raw_data ||--|| computed_inputs : "run_id"
-    raw_data ||--|| dcf_results : "run_id"
-    companies ||--o{ dcf_results : "ticker"
-
-    dcf_results {
-        string run_id
-        string ticker
-        date valuation_date
-        date created_at
-        string model_version
-        string series
-        string path
-        string company_type
-        float intrinsic_value
-        float market_price
-        float difference_percent
-        string investment_signal
-        array projection
-        object terminal
-        object bridge
-        array notes
-    }
-    statements {
-        string ticker
-        string statement_type
-        date period_end
-        int fiscal_year
-        object data
-    }
-```
-
-*Abb. 3: Datenmodell (Auszug). Quelle: eigene Darstellung.*
-
-**Append-only.** Bewertungen werden nie überschrieben. Jede trägt Zeitstempel und Modellversion
-(`MODEL_VERSION`). Ändert sich eine Formel, wird die Version erhöht; alte Ergebnisse bleiben mit ihren
-damaligen Eingaben erhalten und nachvollziehbar. Bewertungen des Verlaufs (Investment-Check, Abschnitt 1)
-tragen zusätzlich `series = "verlauf"`, damit sie sich von Einzelbewertungen unterscheiden lassen.
+**Nur anfügen.** Bewertungen werden wie im WI-Projekt (Kap. 6.2.3) nie überschrieben; jede trägt Zeitstempel und Modellversion (`MODEL_VERSION`). Bewertungen des Verlaufs und des Rückblicks tragen zusätzlich `series` (`verlauf`, `rueckblick`), damit sie sich von Einzelbewertungen unterscheiden lassen.
 
 ### 4.5 Module im Einzelnen
 
 **`domain/valuation.py`** enthält beide Bewertungspfade als reine Funktionen (`value_fcff`, `value_fcfe`), jeder
-Rechenschritt mit der Formelnummer des WI-Projekts kommentiert. Die FCFF-Formel steht an genau einer Stelle
-(`free_cash_flow_to_firm`) und wird von Bewertung, Verlauf und Branchenvergleich gemeinsam genutzt, ebenso die
-Ausschüttung im FCFE-Pfad (`shareholder_payout`). Die Verfeinerungen bestehen aus kleinen Bausteinen
-(`normalized_base`, `cycle_base`, `research_asset`, `marginal_tax_rate`) und Schaltern in den Eingaben. Unplausible
-Eingaben (negatives Ergebnis vor Steuern, negatives Kapital, Kapitalkosten ≤ Dauerwachstum, Eigenkapitalwert ≤ 0)
-führen zu einem `ValuationError` mit verständlicher Meldung, nicht zu einer falschen Zahl.
+Rechenschritt mit der Formelnummer des WI-Projekts kommentiert. Die FCFF-Formel (`free_cash_flow_to_firm`) und die
+Ausschüttung im FCFE-Pfad (`shareholder_payout`) stehen je an genau einer Stelle und werden von Bewertung, Verlauf und
+Branchenvergleich gemeinsam genutzt. Die Verfeinerungen bestehen aus kleinen Bausteinen (`normalized_base`, `cycle_base`,
+`research_asset`, `marginal_tax_rate`) und Schaltern in den Eingaben. Unplausible Eingaben führen zu einem `ValuationError`
+mit verständlicher Meldung, nicht zu einer falschen Zahl.
 
-**`domain/cycle.py`** (2.5) erkennt zyklische Unternehmen (`revenue_sensitivity`, `assess_cycle`), bildet den Weg der
-Marge zum Median (`margin_path`) und erkennt vorübergehende Verluste (`temporary_loss`); die Konjunkturreihe bildet
-`pipeline/inputs.py` aus allen S&P-500-Mitgliedern am Stichtag.
+**`domain/cycle.py`** (2.5) erkennt zyklische Unternehmen und vorübergehende Verluste, **`domain/beta.py`** bildet
+Monatsrenditen, Regression und Bottom-up-Beta ([3.4](#34-kapitalkosten-und-beta)), **`domain/scorecard.py`** und
+**`domain/explain.py`** enthalten die sechs Kriterien, das Gesamturteil und die Tooltips ([3.7](#37-investment-check),
+[3.10](#310-herkunft-der-erklärungen)), **`domain/fiscal_year.py`** und **`domain/index_membership.py`** fassen Quartale zu
+Geschäftsjahren zusammen bzw. rekonstruieren die S&P-500-Mitglieder eines Tages.
 
-**`domain/scorecard.py`** und **`domain/explain.py`** enthalten die sechs Kriterien, das Gesamturteil und die Tooltips des
-Investment-Checks als reine Funktionen; alle Grenzen stehen als Konstanten am Dateianfang ([3.7](#37-investment-check),
-[3.10](#310-herkunft-der-erklärungen)).
-
-**`domain/beta.py`** bildet Monatsrenditen, Regression und die Bausteine des Bottom-up-Betas (`unlever`, `relever`,
-`peer_median`; [3.4](#34-kapitalkosten-und-beta)); die Monatsrenditen jedes Unternehmens werden nur einmal geladen,
-und nur Monate vor dem Stichtag gehen in die Regression ein. **`domain/fiscal_year.py`** fasst Quartale zu
-Geschäftsjahren zusammen (Stromgrößen summiert, Bestandsgrößen zum letzten Quartal),
-**`domain/index_membership.py`** rekonstruiert die S&P-500-Mitglieder eines Tages aus dem Änderungsprotokoll.
-
-**`pipeline/inputs.py`** ist die einzige Stelle mit Stichtagslogik (`known_at`: Einreichungsdatum bzw. Ersatzregel).
-Hier werden die FMP-Vorzeichen umgedreht, die bekannten Quartale in Jahresblöcke zerlegt und die Branchenmediane
-je Gruppe und Stichtag nur einmal berechnet. **`pipeline/history.py`** bewertet für jedes Quartal der letzten zehn Jahre
-nur die noch fehlenden Stichtage, **`pipeline/check.py`** stellt die Kennzahlen je Geschäftsjahr mit derselben
-Stichtagsregel und denselben Formeln wie die Bewertung zusammen (Verlustjahre mit Steuersatz 0).
-
-**`pipeline/backtest.py`** bewertet für den Rückblick ([5.5](#55-systematischer-rückblick)) alle Mitglieder an je einem
-Stichtag pro Jahr und setzt nach einem Abbruch fort; **`pipeline/screener.py`** bewertet für die Bewertungsübersicht
-alle Mitglieder an einem Stichtag. **`views/`** enthält je Seite eine Datei, alle Diagramme liegen in `charts.py`;
-aufwendige Abfragen werden mit `st.cache_data` zwischengespeichert.
+**`pipeline/inputs.py`** ist die einzige Stelle mit Stichtagslogik (`known_at`: Einreichungsdatum bzw. Ersatzregel); hier
+werden auch die FMP-Vorzeichen umgedreht und die Branchenmediane je Gruppe und Stichtag nur einmal berechnet.
+**`pipeline/history.py`**, **`check.py`**, **`backtest.py`** und **`screener.py`** bewerten Verlauf, Kennzahlen je
+Geschäftsjahr, Rückblick ([5.5](#55-systematischer-rückblick)) und Bewertungsübersicht mit denselben Formeln. **`views/`**
+enthält je Seite eine Datei, alle Diagramme liegen in `charts.py`; aufwendige Abfragen werden mit `st.cache_data`
+zwischengespeichert.
 
 ### 4.6 Containerisierung und Sicherheit
 
@@ -1047,7 +851,6 @@ Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endw
 verbleibenden Abweichungen entstehen, weil das WI-Projekt mit gerundeten Zwischenwerten weiterrechnet. Der
 Abgleich gilt für den WI-Rechenweg (ohne die Eingaben der Verfeinerungen) und läuft auch in Version 2.7.1
 unverändert durch.
-
 
 ### 5.2 Fallbeispiel Apple zum 16.10.2024
 
@@ -1148,7 +951,7 @@ darunter je Kriterium ein Diagramm:
 6. *Wie steht es im Vergleich zur Konkurrenz?* Platz in der Branche je Kennzahl
 
 ![Seite Investment-Check](docs/img/investment-check.png)
-*Abb. 4: Seite Investment-Check. Quelle: eigene Anwendung.*
+*Abb. 3: Seite Investment-Check. Quelle: eigene Anwendung.*
 
 **Rechenweg.** Jede Zahl der aktuellen Bewertung als Tabelle mit Spalten *Größe · Quelle bzw. Formel · Rechnung ·
 Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl bis zur Rohdatei zurückverfolgen,
@@ -1156,7 +959,7 @@ einschließlich der Jahre der Normalisierung (bei zyklischen Unternehmen zehn, m
 der Kapitalisierung der Forschung und des Steuersatzes je Projektionsjahr.
 
 ![Seite Rechenweg](docs/img/rechenweg.png)
-*Abb. 5: Seite Rechenweg. Quelle: eigene Anwendung.*
+*Abb. 4: Seite Rechenweg. Quelle: eigene Anwendung.*
 
 **Branche.** Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren, als Punktwolke (EBIT-Marge gegen
 FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien. Ein Klick auf einen
@@ -1164,7 +967,7 @@ Punkt öffnet dessen Investment-Check. Darunter zeigt „Platz in der Branche“
 gemeinsamen Skala (besser als … % der Branche), ergänzt um die genauen Werte.
 
 ![Seite Branche](docs/img/branche.png)
-*Abb. 6: Seite Branche. Quelle: eigene Anwendung.*
+*Abb. 5: Seite Branche. Quelle: eigene Anwendung.*
 
 **Bewertungsübersicht.** Stichtag wählen und **Alle bewerten** klicken. Kacheln zählen die Unternehmen je
 Gruppe, Reiter zeigen sie als Tabelle (Kurs, fairer Wert, Abweichung, Pfad), filterbar nach Sektor und Name.
@@ -1172,13 +975,7 @@ Ein Klick auf eine Zeile öffnet das Unternehmen im Investment-Check. Beim erste
 alle Mitglieder bewertet (Fortschrittsbalken), danach ist die Seite sofort da.
 
 ![Seite Bewertungsübersicht](docs/img/bewertungsuebersicht.png)
-*Abb. 7: Seite Bewertungsübersicht. Quelle: eigene Anwendung.*
-
-**Bewusst entfernt** wurden nach Rücksprache mit dem Betreuer Diagramme, die die Investitionsfrage nicht direkt beantworten
-(Abzinsung je Jahr, Sankey der Wertquellen, Sensitivitäts-Heatmap), die Seiten Cashflow Statement, Datenbestand, Verlauf und
-Herleitung, die ausklappbaren Lesehilfen (die Ampelgrenzen stehen jetzt in der Unterzeile des Diagramms) und die Eingabe eigener
-Annahmen in der Seitenleiste (nur noch über die Kommandozeile). Der Rechenweg des Modells ist im WI-Projekt ausführlich erklärt,
-und jede Zahl steht weiterhin auf der Seite Rechenweg.
+*Abb. 6: Seite Bewertungsübersicht. Quelle: eigene Anwendung.*
 
 ### 5.4 Performance
 
@@ -1208,7 +1005,6 @@ Maßnahmen für kurze Antwortzeiten:
 - Der Verlauf rechnet nur Stichtage nach, für die mit der aktuellen Modellversion noch kein Ergebnis vorliegt.
 - Zusammengesetzte Indizes auf `statements (ticker, period_end)` und `prices (ticker, date)` sorgen dafür,
   dass die Stichtagsabfragen ohne vollständigen Durchlauf der Collection auskommen.
-
 
 ### 5.5 Systematischer Rückblick
 
@@ -1298,30 +1094,7 @@ dreht sich das Bild ohne erkennbare Reihenfolge, und „Kaufen“ liegt hinter �
 bleibt in allen sechs Auswertungen zwischen −0,01 und +0,02. Eine stabile Aussage für längere Haltedauern lässt sich
 damit nicht ableiten ([7](#7-fazit-und-ausblick)).
 
-**Sensitivität der eigenen Parameter der Umsatzmethode (2.7.0).** Schwelle (20 %), Obergrenze des Startwachstums
-(30 %) und Dauer des vollen Wachstums (5 Jahre) sind Entscheidungen dieses Projekts. Um zu zeigen, ob das Ergebnis von
-ihnen abhängt, wurde der Rückblick (10 Stichtage, 1 Jahr, Kurs) mit je einem geänderten Wert neu gerechnet. Die
-Messung läuft über die Datendateien ohne Datenbank und weicht daher in der dritten Stelle vom Hauptlauf ab (4.485
-statt 4.494 Fälle).
-
-| Variante | Firmen-Stichtage mit Umsatzmethode | Q1 (günstigste) | Q5 (teuerste) | Rangkorrelation (Mittel) |
-|---|---:|---:|---:|---:|
-| **Basis: Schwelle 20 %, Obergrenze 30 %, 5 Jahre volles Wachstum** | 178 | −2,9 % | −2,7 % | −0,004 |
-| Schwelle 15 % | 312 | −2,6 % | −2,9 % | −0,005 |
-| Schwelle 25 % | 105 | −2,9 % | −2,6 % | −0,005 |
-| Obergrenze 20 % | 178 | −3,1 % | −2,6 % | −0,005 |
-| Obergrenze 40 % | 178 | −2,9 % | −2,7 % | −0,004 |
-| 3 Jahre volles Wachstum | 178 | −2,9 % | −2,8 % | −0,004 |
-| 7 Jahre volles Wachstum | 178 | −2,9 % | −2,8 % | −0,004 |
-
-**Befund:** Die Rangkorrelation liegt in allen Varianten bei −0,004 bis −0,005, der Abstand zwischen günstigster und
-teuerster Gruppe bleibt innerhalb von etwa 0,5 Prozentpunkten. Das Ergebnis, dass die Abweichung nichts vorhersagt,
-hängt also nicht an diesen Parametern. Die Schwelle bestimmt, wie viele Unternehmen die Umsatzmethode bekommen (105 bei
-25 %, 178 bei 20 %, 312 bei 15 % von rund 4.500); Obergrenze und Dauer ändern nur die Werte dieser Unternehmen. Die
-Wahl der Parameter ist damit eine Frage der Plausibilität (Corona-Erholer und Energiewerte bei 15 % bis 20 %, siehe
-[3.8](#38-verfeinerungen-des-modells)), nicht der Vorhersagegüte.
-
----
+**Sensitivität der Parameter der Umsatzmethode (2.7.0).** Schwelle (20 %), Obergrenze des Startwachstums (30 %) und Dauer des vollen Wachstums (5 Jahre) sind Entscheidungen dieses Projekts. Der Rückblick wurde mit je einem geänderten Wert neu gerechnet (sieben Varianten, Tabelle in [methodik.md, 12.1](docs/methodik.md#121-sensitivität-der-umsatzmethode)). **Befund:** Die Rangkorrelation liegt in allen Varianten bei −0,004 bis −0,005, der Abstand zwischen günstigster und teuerster Gruppe bleibt innerhalb von etwa 0,5 Prozentpunkten. Das Ergebnis, dass die Abweichung nichts vorhersagt, hängt also nicht an diesen Parametern; die Schwelle bestimmt nur, wie viele Unternehmen die Umsatzmethode bekommen (105 bei 25 %, 178 bei 20 %, 312 bei 15 % von rund 4.500). Die Wahl der Parameter ist eine Frage der Plausibilität (Corona-Erholer und Energiewerte bei 15 % bis 20 %, siehe [3.8](#38-verfeinerungen-des-modells)), nicht der Vorhersagegüte.
 
 ### 5.6 Vergleich mit externen Bewertungen und getestete Alternativen
 
@@ -1329,7 +1102,7 @@ Die Validierung gegen das WI-Projekt (5.1) prüft die Rechnung, nicht die Höhe 
 externen Quellen verglichen. Beide sind Einzelfälle und kein Test; es gibt keinen „wahren“ Wert, mit dem sich die Modelle
 messen ließen.
 
-**Damodaran, gleicher Stichtag (08.02.2024).** In seinem Beitrag [The Seven Samurai](https://aswathdamodaran.blogspot.com/2024/02/the-seven-samurai-how-big-tech-rescued.html)
+**Damodaran, gleicher Stichtag (08.02.2024).** In seinem Beitrag (Damodaran 2024, 8. Februar; Tabellen: o. J. e) [The Seven Samurai](https://aswathdamodaran.blogspot.com/2024/02/the-seven-samurai-how-big-tech-rescued.html)
 (08.02.2024) nennt er Wert und Kurs je Aktie der sieben größten Techkonzerne. Die Tabelle zeigt Wert geteilt durch Kurs; der
 Kurs von Nvidia (680 \$) liegt vor dem Split von 10:1 (Juni 2024); deshalb wird das Verhältnis verglichen und nicht der
 Wert je Aktie.
@@ -1348,7 +1121,7 @@ der stabilen Phase 8,0 % bzw. 8,4 % mit gleitendem Übergang in Jahr 6 bis 10 un
 (Override, Standard wäre der Kapitalkostensatz). Wachstum und Marge setzt er je Unternehmen als Annahme; dieses Modell leitet
 beides aus den Berichten der Vergangenheit ab.
 
-**Morningstar.** Laut den Analystenberichten von Morningstar lag der faire Wert von
+**Morningstar.** Laut den Analystenberichten von Morningstar (2024a, 2024b) lag der faire Wert von
 [Apple](https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000000GY_20241031_RT.pdf) am 31.10.2024 bei 200 \$ (Kurs 225,91 \$;
 dieses Modell: 116 \$) und der von [Coca-Cola](https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000001BW_20241023_RT.pdf)
 am 23.10.2024 bei 64 \$ (Kurs 68,01 \$; dieses Modell: 27 \$). Für Coca-Cola nennt Morningstar mittleres einstelliges Umsatzwachstum
@@ -1363,29 +1136,7 @@ Erwartungen zu Wachstum, Marge und Geschäftsbereichen. Wo Damodaran sie als Ann
 Vergangenheit ab. Bei 152 von 470 Unternehmen ist das so abgeleitete Startwachstum null oder negativ (Aktienrückkäufe, geringe
 Nettoinvestitionen); dann gilt auch ein Dauerwachstum von 0 %, weil es höchstens so groß sein darf wie das Startwachstum.
 
-**Getestete Alternativen** (16.10.2024, 500 Mitglieder; Gegenproben ohne Änderung am Modell, die Rechenskripte gehören nicht zum
-Repository):
-
-| Variante | Beleg bei Damodaran | Median Wert ÷ Kurs | Werte unter 0,2 | Werte über 2 | bewertbar | Rangkorrelation |
-|---|---|---:|---:|---:|---:|---:|
-| Modell 2.7.1 | – | 0,57 | 49 | 13 | 470 | −0,004 |
-| Dauerwachstum = risikoloser Zins | Standard in den Excel-Dateien | 0,62 | 35 | 15 | 471 | −0,006 |
-| Zins + gleitende Kapitalkosten (Jahr 6–10) | beides Standard | 0,63 | 36 | 18 | 472 | nicht gerechnet |
-| Kapitalrendite stabil = Kapitalkosten | Standard | 0,49 | 53 | 4 | 470 | nicht gerechnet |
-| Kapitalrendite stabil: Kapitalkosten + 7 Punkte | Override bei Apple, Microsoft | 0,57 | 48 | 16 | 470 | nicht gerechnet |
-| Zins + Gleiten + Kapitalkosten + 7 Punkte | Mischung | 0,65 | 36 | 19 | 472 | −0,002 |
-| Umsatzmethode für alle Unternehmen | Annahmen je Unternehmen | 0,70 | 29 | 33 | 479 | nicht gerechnet |
-| Normalisierung über 3 statt 5 Jahre | erlaubt: 5 bis 10 Jahre | 0,58 | 44 | 14 | 470 | nicht gerechnet |
-| A: Umsatzwachstum, wenn das Fundamentalwachstum ≤ 0 ist | nahe an seiner Umsatzmethode | 0,61 | 39 | 14 | 468 | nicht gerechnet |
-| B: gesetzlicher Steuersatz bei Verlust vor Steuern | nicht belegt | 0,57 | 49 | 13 | 475 | nicht gerechnet |
-| A + B + Dauerwachstum = Zins | – | 0,66 | 33 | 16 | 474 | nicht gerechnet |
-
-Die Rangkorrelationen stammen aus dem Rückblick über zehn Stichtage (4.485 bis 4.494 Fälle) und unterscheiden sich nicht von null;
-Unterschiede von ±0,01 sind Rauschen. Einzelheiten zu den Varianten A und B: Bei A steigen etwa Netflix (0,09 → 0,61), Cencora
-(0,13 → 1,15) und Amgen (0,18 → 0,46), andere sinken (EQT 0,91 → 0,26, DuPont 0,40 → 0,19), 104 Werte ändern sich um mehr als 1 %,
-Gen Digital und Wynn werden unbewertbar. B macht Bristol-Myers, Caesars, 3M, Newmont und Stanley Black & Decker bewertbar. Der
-WI-Abgleich und alle 98 Tests bestehen mit A und B; bei „Dauerwachstum = Zins“ ändert sich der WI-Wert von Apple, sodass dort ein
-Schalter nötig wäre.
+**Getestete Alternativen.** Zehn Gegenproben am 16.10.2024 (500 Mitglieder) bringen das Modell näher an Damodarans Excel-Dateien oder an die Umsatzmethode: Dauerwachstum gleich dem risikolosen Zins, gleitende Kapitalkosten in Jahr 6 bis 10, stabile Kapitalrendite gleich den Kapitalkosten bzw. plus 7 Punkte, Umsatzmethode für alle, Normalisierung über 3 statt 5 Jahre, Umsatzwachstum bei Fundamentalwachstum ≤ 0 und gesetzlicher Steuersatz bei Verlust vor Steuern. Sie heben den Median von Wert ÷ Kurs von 0,57 auf höchstens 0,70 (nur die Umsatzmethode für alle erreicht ihn; eine Variante senkt ihn auf 0,49) und ändern die Rangkorrelation nicht (soweit gerechnet −0,002 bis −0,006). Die Tabelle mit allen Varianten steht in [methodik.md, 12.2](docs/methodik.md#122-gegenproben-zum-niveau-der-werte).
 
 **Entscheidung.** Das Modell bleibt bei Version 2.7.1. Die einzige durch Damodarans Excel-Dateien belegte Änderung („Dauerwachstum =
 Zins“) hebt den Median nur von 0,57 auf 0,62; keine Variante schließt den Abstand zu den externen Bewertungen (etwa 0,9 bis 1,0), weil
@@ -1418,6 +1169,12 @@ strenger als Damodarans Standard; sie stammt aus dem WI-Projekt (3.18) und bleib
   Zuordnung der FMP-Branchen ist eigen), nur der Bundessteuersatz, kein Marketing als Investition, Zinssatz der Leasingverträge
   aus dem Rating. Beta: grobe Vergleichsgruppe (FMP-Branche bzw. Sektor), keine Gewichtung nach Geschäftsbereichen, keine
   Kassenbereinigung, Kursreihen ohne Dividenden.
+- **Vorgaben des WI-Projekts, die strenger sind als Damodaran** (mit den Daten wären sie änderbar; sie sind kein Datenmangel).
+  Das Dauerwachstum ist höchstens der risikolose Zins *und* höchstens das Startwachstum (Damodaran: Standard ist der Zins), bei
+  152 von 470 Unternehmen ist es deshalb 0 %. Die Kapitalkosten gleiten nicht in Jahr 6 bis 10 auf die der stabilen Phase.
+  Von den Wertpapieren wird das Kapital nicht bereinigt ([3.8](#38-verfeinerungen-des-modells)). Gegenproben in
+  [5.6](#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen); sie heben den Median von Wert ÷ Kurs
+  nur von 0,57 auf etwa 0,62 bis 0,65.
 - **Median statt Durchschnitt, kein Verlustvortrag.** Damodaran bereinigt die Margen um einmalige Posten; die EBIT-Daten von FMP
   enthalten Sonderabschreibungen, die sich nicht herausrechnen lassen. Ein Durchschnitt würde von einzelnen Abschreibungsjahren
   bestimmt (APA: −5,5 % statt 21,7 % im Median); der Median verfolgt dasselbe Ziel. Ein Test mit Verlustvortrag änderte den Wert
@@ -1440,9 +1197,8 @@ strenger als Damodarans Standard; sie stammt aus dem WI-Projekt (3.18) und bleib
 - **Zykluserkennung über das Umsatz-Beta.** Die Konjunkturreihe ist das mittlere Umsatzwachstum der S&P-500-Mitglieder; die
   Grenzen 2,5 und 0,5 sind Annahmen. Corona-Jahre können ein Unternehmen zyklisch erscheinen lassen (Reise, Pfizer). Airlines
   werden erkannt, Aptiv, PulteGroup und D.R. Horton nicht; Versicherer haben im Eigenkapitalpfad keine Zyklusprüfung.
-  Getestet und nicht übernommen: lockerere Schwellen (erfassen auch Google, Abbott, Mastercard, senken die Zahl der Werte über
-  +100 % nur von 13 auf 11) und der gesetzliche Steuersatz bei Steuerertrag (Aptiv 221 \$ → 217 \$, unerklärter Ausreißer bei Wynn).
-  Eine bessere Regel wäre eine eigene Entwicklung und keine Damodaran-Vorgabe.
+  Lockerere Schwellen und der gesetzliche Steuersatz bei Steuerertrag wurden getestet und nicht übernommen (Zahlen in
+  [methodik.md](docs/methodik.md), Abschnitt 10). Eine bessere Regel wäre eine eigene Entwicklung und keine Damodaran-Vorgabe.
 - **Hohe Werte.** Am 16.10.2024 liegen 13 von 470 Werten mehr als 100 % über dem Kurs (Everest +217 %, Aptiv +214 %, Arch Capital
   +182 %, United +167 %, Delta +157 %, Lululemon +137 %); bei Lululemon und Paycom trägt ein langes Wachstum bei einem
   Endwertanteil über 80 %.
@@ -1499,36 +1255,33 @@ Ergebnis in Schritten, macht die Unsicherheit sichtbar und ordnet das Unternehme
 seiner Branche ein. Der Investment-Check verdichtet dies zu einer Antwort auf die Frage, ob sich eine
 Investition lohnt, und trennt dabei Preis und Qualität des Unternehmens.
 
-Zwei fachliche Ergebnisse stehen im Vordergrund. Erstens die Wirkung des Stichtagsprinzips: Allein die korrekte
-Abgrenzung der verfügbaren Informationen verschiebt den fairen Wert von Apple zum 16.10.2024 von 92,71 \$ auf
-117,30 \$. Zweitens die Wirkung des Basisjahres: Mit normalisiertem Basisjahr und kapitalisierter Forschung nach Damodaran
-ändert sich der faire Wert von Apple von einem Quartal zum nächsten im Median um 7,0 % und in neun Jahren nur zweimal
-um mehr als 25 %, beide Male durch geänderte Eingaben (Wachstum und Zins 2019, Marktrisikoprämie und Zins zum
-Jahreswechsel 2023/24).
-Das Beispiel zeigt auch, dass die Bausteine zusammengehören: Normalisierung ohne Kapitalisierung der Forschung
-hätte Apple ein Wachstum von null unterstellt.
+Zwei fachliche Ergebnisse stehen im Vordergrund (Einzelheiten in [5.2](#52-fallbeispiel-apple-zum-16102024)). Erstens die
+Wirkung des Stichtagsprinzips: Allein die korrekte Abgrenzung der verfügbaren Informationen verschiebt den fairen Wert von
+Apple zum 16.10.2024 von 92,71 \$ auf 117,30 \$. Zweitens die Wirkung des Basisjahres: Mit normalisiertem Basisjahr und
+kapitalisierter Forschung ändert sich der faire Wert von Apple von einem Quartal zum nächsten im Median um 7,0 % und in neun
+Jahren nur zweimal um mehr als 25 %, beide Male durch geänderte Eingaben. Die Bausteine gehören zusammen: Normalisierung
+ohne Kapitalisierung der Forschung hätte Apple ein Wachstum von null unterstellt.
 
-Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.494 Bewertungen
-aller S&P-500-Unternehmen von 2015 bis 2024 zeigt, dass ein nach Damodaran umgesetztes Modell nicht anzeigt,
-welche Aktie im folgenden Jahr besser abschneidet als der Markt: Die laut Modell günstigsten 20 % liefen nicht
-besser als die teuersten, die Rangkorrelation liegt im Mittel bei −0,01 ([5.5](#55-systematischer-rückblick)).
-Daran änderten auch die Verfeinerungen der Versionen 2.5, 2.6 und 2.7 nichts, auch nicht eine Haltedauer von drei oder fünf Jahren mit Dividenden.
-Das ist kein Widerspruch zur Methode: Eine DCF-Bewertung schätzt den Wert eines Unternehmens aus
-seinen Cashflows, sie sagt aber nicht, wann sich der Kurs diesem Wert annähert. Bei
-Apple stieg der faire Wert des Modells vom 16.10.2016 bis zum 16.10.2024 von 37,05 \$ auf 120,94 \$
-(× 3,3), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9; splitbereinigt). Das Modell stufte die Aktie 2016 als
-Kauf ein (+26 %) und lag damit über acht Jahre richtig; da der Kurs aber weit stärker stieg als der aus den
-Cashflows abgeleitete Wert, gilt sie seit einigen Jahren als überbewertet (2024: −48 %), und der Rückblick
-über jeweils ein Jahr zählt das als Fehler. Ob die Markteinschätzung oder das Modell langfristig recht
-behält, lässt sich mit einer Haltedauer von einem Jahr nicht entscheiden. Das Ergebnis ist deshalb als Befund
-zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal.
+Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.494 Bewertungen zeigt, dass das
+Modell nicht anzeigt, welche Aktie im folgenden Jahr besser abschneidet als der Markt, auch nicht über drei oder fünf Jahre
+und mit Dividenden (Rangkorrelation −0,01; [5.5](#55-systematischer-rückblick)). Das ist kein Widerspruch zur Methode: Eine
+DCF-Bewertung schätzt den Wert eines Unternehmens, sie sagt nicht, wann sich der Kurs diesem Wert annähert. Bei Apple stieg
+der faire Wert von 2016 bis 2024 von 37,05 \$ auf 120,94 \$ (× 3,3), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9); das Modell
+stufte die Aktie 2016 als Kauf ein (+26 %), seit einigen Jahren als überbewertet (2024: −48 %), und der Einjahresrückblick zählt
+das als Fehler. Das Ergebnis ist deshalb als Befund zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal.
+Dass das Modell im Median bei nur 57 % des Kurses liegt, hat vor allem zwei Gründe: Erwartungen zu Wachstum und Marge fehlen in
+den Daten, und einige Vorgaben des WI-Projekts sind strenger als Damodaran ([5.6](#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen),
+[6](#6-grenzen-des-modells)).
 
 Mögliche Erweiterungen:
 
 - **Weitere Anpassungen nach Damodaran:** Marketingaufwand als Investition, Kapitalkosten, die in Jahr 6 bis 10
-  auf die der stabilen Phase gleiten, und ein auch um die Kasse bereinigtes Beta. Alle drei gehen mit den
-  vorhandenen Daten; in einer Testrechnung mit 132 Unternehmen änderte der Übergang der Kapitalkosten die Werte
-  im Median kaum (−0,4 %), einzeln aber um bis zu 30 %.
+  auf die der stabilen Phase gleiten, ein auch um die Kasse bereinigtes Beta und das Dauerwachstum gleich dem
+  risikolosen Zins. Alle gehen mit den vorhandenen Daten; in einer Testrechnung mit 132 Unternehmen änderte der Übergang
+  der Kapitalkosten die Werte im Median kaum (−0,4 %), einzeln aber um bis zu 30 %.
+- **Nicht umsetzbar mit den vorhandenen Daten:** Länderrisikoprämie (keine Umsätze je Region), Abzug von Pensionslücken und
+  Klagerisiken (nicht einzeln ausgewiesen) und Bewertung der Mitarbeiteroptionen. Eine Ausfallwahrscheinlichkeit ist über das
+  Rating möglich, braucht aber eine Annahme für den Notverkaufswert ([methodik.md](docs/methodik.md), Abschnitt 10).
 - **Rückblick gegen einen gleich gewichteten Index und gegen eine einfache Vergleichsregel.** Längere Haltedauern
   und Dividenden sind umgesetzt ([5.5](#55-systematischer-rückblick)). Offen ist der Vergleich gegen SPXEW (liegt vor)
   und gegen eine einfache Vergleichsregel mit Multiplikatoren (z. B. Kurs-Gewinn-Verhältnis).
@@ -1560,21 +1313,23 @@ Mögliche Erweiterungen:
 ### 1. Repository klonen
 
 ```powershell
-git clone <repository-url>
-cd dcf
+git clone https://github.com/Philiooo/Praxisprojekt.git
+cd Praxisprojekt
 ```
 
 ### 2. Rohdaten ablegen
 
 ```text
 data/
-├── sp_data_09-2026/                    Inhalt des FMP-ZIP-Exports
-│   ├── AAPL_IncomeStatement.json
-│   ├── AAPL_CashflowStatement.json
-│   ├── AAPL_BalanceSheet.json
-│   ├── AAPL_eod_prices.json
-│   ├── AAPL_Profile.json
-│   └── …
+├── sp_data_09-2026/                    FMP-ZIP-Export
+│   ├── sp_500_constituents_historical_2026-09.json   Aufnahmen und Entfernungen im S&P 500
+│   └── total_sp_data/                  Berichte, Kurse und Profile je Unternehmen
+│       ├── AAPL_IncomeStatement.json
+│       ├── AAPL_CashflowStatement.json
+│       ├── AAPL_BalanceSheet.json
+│       ├── AAPL_eod_prices.json
+│       ├── AAPL_Profile.json
+│       └── …
 ├── ^GSPC.json                          S&P 500, für die Beta-Regression
 ├── ^VIX.json                           nicht verwendet
 ├── SPXEW.json                          nicht verwendet
@@ -1664,6 +1419,9 @@ Press.
 
 Damodaran, A. (2024): *The Little Book of Valuation.* Updated Edition. Hoboken: John Wiley & Sons.
 
+Damodaran, A. (2024, 8. Februar): *The Seven Samurai: How Big Tech Rescued the Market.* Musings on Markets.
+<https://aswathdamodaran.blogspot.com/2024/02/the-seven-samurai-how-big-tech-rescued.html>.
+
 Damodaran, A. (2025): *Investment Valuation.* 4. Aufl. Hoboken: John Wiley & Sons.
 
 Damodaran, A. (o. J. a): *Implied Equity Risk Premiums.* NYU Stern.
@@ -1678,6 +1436,9 @@ Damodaran, A. (o. J. c): *More on normalizing earnings.* NYU Stern.
 Damodaran, A. (o. J. d): *R&D Converter* (R&DConv.xls). NYU Stern.
 <https://pages.stern.nyu.edu/~adamodar/pc/R&DConv.xls>.
 
+Damodaran, A. (o. J. e): *Apple2024.xlsx* und *MSFT2024.xlsx* (Bewertungstabellen zum Beitrag „The Seven Samurai“). NYU Stern.
+<https://pages.stern.nyu.edu/~adamodar/pc/blog/Apple2024.xlsx>, <https://pages.stern.nyu.edu/~adamodar/pc/blog/MSFT2024.xlsx>.
+
 Docker Inc. (o. J.): *Docker Documentation.* <https://docs.docker.com/>.
 
 Federal Reserve Bank of St. Louis (o. J.): *10-Year Treasury Constant Maturity Rate (DGS10).* FRED.
@@ -1691,6 +1452,15 @@ Koller, T.; Goedhart, M.; Wessels, D. (2020): *Valuation. Measuring and Managing
 Martin, R. C. (2018): *Clean Architecture. Das Praxis-Handbuch für professionelles Softwaredesign.* Frechen: mitp.
 
 MongoDB, Inc. (o. J.): *MongoDB Documentation.* <https://www.mongodb.com/docs/>.
+
+Morningstar (2024a): *Apple Inc. Analystenbericht* (Equity Report, 31.10.2024).
+<https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000000GY_20241031_RT.pdf>.
+
+Morningstar (2024b): *Coca-Cola Co. Analystenbericht* (Equity Report, 23.10.2024).
+<https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000001BW_20241023_RT.pdf>.
+
+Morningstar (2024c): *September 2024 US Market Outlook: Tailwinds Offsetting Headwinds.*
+<https://www.morningstar.com/markets/september-2024-us-market-outlook-tailwinds-offsetting-headwinds>.
 
 Snowflake Inc. (o. J.): *Streamlit Documentation.* <https://docs.streamlit.io/>.
 

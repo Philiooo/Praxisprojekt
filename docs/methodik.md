@@ -633,8 +633,7 @@ Richtung, „wirkte dagegen“ bei Gegenrichtung). Veränderungen unter 0,5 Mio.
 **Beträge** (`amount`, `bar_label`): ab 1 Mrd. \$ in Mrd. \$ mit einer Nachkommastelle, darunter in Mio. \$ ohne
 Nachkommastelle; abgeschnitten statt gerundet (1,99 → 1,9; −0,87 → −870 Mio. \$), überall mit Einheit (Vorgabe des
 Betreuers). Prozentwerte bleiben gerundet. Gerechnet wird mit den ungekürzten Werten; die Summe angezeigter
-Bausteine kann deshalb um 0,1 von der angezeigten Veränderung abweichen. Durchgerechnete Beispiele für alle vier
-Grafiken: README 3.10.
+Bausteine kann deshalb um 0,1 von der angezeigten Veränderung abweichen. Durchgerechnet ist die Grafik 2 in README 3.10, die Grafiken 3 bis 5 stehen unten.
 
 Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt kein „Warum“. Die Ursachen hinter den
 Bausteinen (Produkte, Steuerreformen, Übernahmen) stehen nicht in den Daten.
@@ -642,6 +641,28 @@ Bausteinen (Produkte, Steuerreformen, Übernahmen) stehen nicht in den Daten.
 Beispiel Apple, FY2018 (abgeschnitten): FCFF 38,6 → 90,1 Mrd. \$ (+51,5 Mrd. \$): Working Capital +39,7 Mrd. \$
 (34,6 Mrd. \$ freigesetzt, Vorjahr 5,0 Mrd. \$ gebunden), EBIT +9,5 Mrd. \$ (Umsatz +16 %, Marge 26,8 → 26,7 %),
 Steuern +2,0 Mrd. \$, Abschreibungen +746 Mio. \$, Investitionen −518 Mio. \$.
+
+**Durchgerechnete Beispiele zu den Grafiken 3 bis 5** (Apple, Stichtag 16.10.2024, Beträge in Mrd. \$, aus den Rohdaten nachgerechnet; Grafik 2 steht in README 3.10):
+
+**Grafik 3 · Kapitalrendite 2020.** Satz: „2020: 33,4 % (Vorjahr 26,1 %) … – vor allem durch das kleinere Kapital
+(−17 %), unter anderem nach Aktienrückkäufen von 66,1 Mrd. \$.“ Kapitalrendite = Gewinn (EBIT nach Steuern
+inkl. Forschung) ÷ Kapital zu Jahresbeginn: 59,960 ÷ 229,680 = 26,1 % (2019) und 63,447 ÷ 189,877 = 33,4 %
+(2020). Der Gewinn stieg um 5,8 %, das Kapital sank um 17,3 %. Verglichen werden die Wirkungen auf die Rendite
+als logarithmische Änderungen: Gewinn ln(63,447 ÷ 59,960) = +0,057, Kapital −ln(189,877 ÷ 229,680) = +0,190.
+Das Kapital wirkte gut dreimal so stark; „etwa gleich stark“ hieße, dass die kleinere Wirkung mindestens 75 % der
+größeren erreicht. Weil das Eigenkapital sank, nennt der Satz die Aktienrückkäufe des Vorjahres (66,116).
+
+**Grafik 4 · Kasse minus Schulden 2019.** Satz: „2019: Kasse − Schulden 97,8 Mrd. \$ – sank um 24,7 Mrd. \$:
+Free Cashflow +52,3 Mrd. \$, Ausschüttung −80,2 Mrd. \$, Übriges +3,1 Mrd. \$ (Kasse −31,2 Mrd. \$, Schulden
+−6,4 Mrd. \$).“ Kasse und Wertpapiere 237,100 → 205,898, Schulden 114,483 → 108,047; Nettokasse 122,617 →
+97,851, also −24,766. Davon Free Cashflow +52,301 und Ausschüttung −80,235; „Übriges“ ist der Rest
+(−24,766 − 52,301 + 80,235 = +3,168), also alles, was die Daten nicht weiter aufschlüsseln.
+
+**Grafik 5 · Ausschüttung 2019.** Satz: „2019: 80,2 Mrd. \$ ausgeschüttet (… Dividenden 14,1 Mrd. \$, Rückkäufe
+66,1 Mrd. \$) – 27,9 Mrd. \$ mehr als der Free Cashflow, bezahlt vor allem aus der Kasse (−31,2 Mrd. \$).“
+Ausschüttung = Dividenden 14,119 + Rückkäufe 66,116 = 80,235; Lücke = 80,235 − 52,301 = 27,934. Die Kasse sank
+um 31,202, die Schulden ebenfalls (−6,436); weil die Kasse stärker sank, als neue Schulden hinzukamen, lautet der
+Satz „aus der Kasse“.
 
 ### 9.4 Bewertungsübersicht
 
@@ -762,6 +783,57 @@ Rangkorrelation −0,01, Q1 −3,3 %, Q5 −2,2 %. Mit 2.5.5 waren es 5.001 Bewe
 (655 Abbrüche, 13,1 %), 38 ohne Kurs ein Jahr später, 4.308 ausgewertet, mittlere Rangkorrelation −0,01 (FCFF −0,01,
 FCFE −0,07), positiv in 4 von 10 Jahren; Q1 −2,9 %, Q5 −2,3 %. Mit 2.5.4 waren es 4.321 Fälle, Q1 −3,1 %, Q5 −2,3 %,
 Rangkorrelation −0,01. Mit 2.4.0 waren es 4.441 Fälle, Rangkorrelation +0,01, Q1 −3,7 %, Q5 −4,9 % – derselbe Befund.
+
+### 12.1 Sensitivität der Umsatzmethode
+
+Schwelle (20 %), Obergrenze des Startwachstums
+(30 %) und Dauer des vollen Wachstums (5 Jahre) sind Entscheidungen dieses Projekts. Um zu zeigen, ob das Ergebnis von
+ihnen abhängt, wurde der Rückblick (10 Stichtage, 1 Jahr, Kurs) mit je einem geänderten Wert neu gerechnet. Die
+Messung läuft über die Datendateien ohne Datenbank und weicht daher in der dritten Stelle vom Hauptlauf ab (4.485
+statt 4.494 Fälle).
+
+| Variante | Firmen-Stichtage mit Umsatzmethode | Q1 (günstigste) | Q5 (teuerste) | Rangkorrelation (Mittel) |
+|---|---:|---:|---:|---:|
+| **Basis: Schwelle 20 %, Obergrenze 30 %, 5 Jahre volles Wachstum** | 178 | −2,9 % | −2,7 % | −0,004 |
+| Schwelle 15 % | 312 | −2,6 % | −2,9 % | −0,005 |
+| Schwelle 25 % | 105 | −2,9 % | −2,6 % | −0,005 |
+| Obergrenze 20 % | 178 | −3,1 % | −2,6 % | −0,005 |
+| Obergrenze 40 % | 178 | −2,9 % | −2,7 % | −0,004 |
+| 3 Jahre volles Wachstum | 178 | −2,9 % | −2,8 % | −0,004 |
+| 7 Jahre volles Wachstum | 178 | −2,9 % | −2,8 % | −0,004 |
+
+**Befund:** Die Rangkorrelation liegt in allen Varianten bei −0,004 bis −0,005, der Abstand zwischen günstigster und
+teuerster Gruppe bleibt innerhalb von etwa 0,5 Prozentpunkten. Das Ergebnis, dass die Abweichung nichts vorhersagt,
+hängt also nicht an diesen Parametern. Die Schwelle bestimmt, wie viele Unternehmen die Umsatzmethode bekommen (105 bei
+25 %, 178 bei 20 %, 312 bei 15 % von rund 4.500); Obergrenze und Dauer ändern nur die Werte dieser Unternehmen. Die
+Wahl der Parameter ist damit eine Frage der Plausibilität (Corona-Erholer und Energiewerte bei 15 % bis 20 %, siehe
+[3.8](../README.md#38-verfeinerungen-des-modells)), nicht der Vorhersagegüte.
+
+### 12.2 Gegenproben zum Niveau der Werte
+
+Getestete Alternativen (16.10.2024, 500 Mitglieder; Gegenproben ohne Änderung am Modell, die Rechenskripte gehören nicht zum
+Repository):
+
+| Variante | Beleg bei Damodaran | Median Wert ÷ Kurs | Werte unter 0,2 | Werte über 2 | bewertbar | Rangkorrelation |
+|---|---|---:|---:|---:|---:|---:|
+| Modell 2.7.1 | – | 0,57 | 49 | 13 | 470 | −0,004 |
+| Dauerwachstum = risikoloser Zins | Standard in den Excel-Dateien | 0,62 | 35 | 15 | 471 | −0,006 |
+| Zins + gleitende Kapitalkosten (Jahr 6–10) | beides Standard | 0,63 | 36 | 18 | 472 | nicht gerechnet |
+| Kapitalrendite stabil = Kapitalkosten | Standard | 0,49 | 53 | 4 | 470 | nicht gerechnet |
+| Kapitalrendite stabil: Kapitalkosten + 7 Punkte | Override bei Apple, Microsoft | 0,57 | 48 | 16 | 470 | nicht gerechnet |
+| Zins + Gleiten + Kapitalkosten + 7 Punkte | Mischung | 0,65 | 36 | 19 | 472 | −0,002 |
+| Umsatzmethode für alle Unternehmen | Annahmen je Unternehmen | 0,70 | 29 | 33 | 479 | nicht gerechnet |
+| Normalisierung über 3 statt 5 Jahre | erlaubt: 5 bis 10 Jahre | 0,58 | 44 | 14 | 470 | nicht gerechnet |
+| A: Umsatzwachstum, wenn das Fundamentalwachstum ≤ 0 ist | nahe an seiner Umsatzmethode | 0,61 | 39 | 14 | 468 | nicht gerechnet |
+| B: gesetzlicher Steuersatz bei Verlust vor Steuern | nicht belegt | 0,57 | 49 | 13 | 475 | nicht gerechnet |
+| A + B + Dauerwachstum = Zins | – | 0,66 | 33 | 16 | 474 | nicht gerechnet |
+
+Die Rangkorrelationen stammen aus dem Rückblick über zehn Stichtage (4.485 bis 4.494 Fälle) und unterscheiden sich nicht von null;
+Unterschiede von ±0,01 sind Rauschen. Einzelheiten zu den Varianten A und B: Bei A steigen etwa Netflix (0,09 → 0,61), Cencora
+(0,13 → 1,15) und Amgen (0,18 → 0,46), andere sinken (EQT 0,91 → 0,26, DuPont 0,40 → 0,19), 104 Werte ändern sich um mehr als 1 %,
+Gen Digital und Wynn werden unbewertbar. B macht Bristol-Myers, Caesars, 3M, Newmont und Stanley Black & Decker bewertbar. Der
+WI-Abgleich und alle 98 Tests bestehen mit A und B; bei „Dauerwachstum = Zins“ ändert sich der WI-Wert von Apple, sodass dort ein
+Schalter nötig wäre.
 
 ---
 

@@ -882,7 +882,7 @@ Stichtagsprinzip zurück:
 Die Begrenzung der Überrendite der stabilen Phase (Kapitalrendite höchstens WACC der stabilen Phase plus 5 Prozentpunkte)
 senkt den fairen Wert um 2,8 %. Das Bottom-up-Beta ersetzt Apples eigenes Beta (1,24) durch das des Sektors Technology
 (1,07 nach Anpassung an die Verschuldung); der WACC sinkt von 9,6 % auf 8,8 %, der Wert steigt um 5,5 %. Es wirkt nicht immer
-in dieselbe Richtung: Zum 16.10.2016 lag Apples eigenes Beta unter dem der Branche, der Wert sinkt dort (38,05 \$ → 37,05 \$).
+in dieselbe Richtung: Zum 16.10.2016 lag Apples eigenes Beta unter dem der Branche, der Wert sinkt dort (38,05 \$ → 37,05 <span>$</span>).
 Zyklische Unternehmen, Leasing, Minderheitsanteile, Wachstumsdeckel, Dividendenmodell und Umsatzmethode ändern bei Apple nichts:
 Apple ist nicht zyklisch (Umsatz-Beta rund 1), macht keinen Verlust, hat keine Minderheitsanteile und erreicht weder den
 Wachstumsdeckel noch die Schwelle der Umsatzmethode. Seine Leasingschulden (12,4 Mrd. \$) stehen nur im Jahresbericht, in den

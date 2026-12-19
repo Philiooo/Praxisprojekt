@@ -953,18 +953,20 @@ darunter je Kriterium ein Diagramm:
 ![Seite Investment-Check](docs/img/investment-check.png)
 *Abb. 3: Seite Investment-Check. Quelle: eigene Anwendung.*
 
-**Rechenweg.** Jede Zahl der aktuellen Bewertung als Tabelle mit Spalten *Größe · Quelle bzw. Formel · Rechnung ·
-Ergebnis*, gegliedert nach den Schritten des Modells. Hier lässt sich jede Zahl bis zur Rohdatei zurückverfolgen,
-einschließlich der Jahre der Normalisierung (bei zyklischen Unternehmen zehn, mit Umsatz-Beta und Zielmarge),
-der Kapitalisierung der Forschung und des Steuersatzes je Projektionsjahr.
+**Rechenweg.** Oben führen sieben Kacheln durch die Schritte des Modells, von den Rohdaten bis zum Wert je Aktie;
+ein Klick springt zum Abschnitt. Darunter steht jede Zahl der aktuellen Bewertung in Tabellen: bei den Rohdaten
+*Größe · Wert · Datei · Zeitraum / Hinweis*, bei den Rechnungen *Schritt · Formel · Rechnung · Ergebnis*. So lässt
+sich jede Zahl bis zur Rohdatei zurückverfolgen, einschließlich der Jahre der Normalisierung (bei zyklischen
+Unternehmen zehn, mit Umsatz-Beta und Zielmarge), der Kapitalisierung der Forschung und des Steuersatzes je
+Projektionsjahr.
 
 ![Seite Rechenweg](docs/img/rechenweg.png)
 *Abb. 4: Seite Rechenweg. Quelle: eigene Anwendung.*
 
 **Branche.** Alle Unternehmen des Sektors, die am Stichtag im S&P 500 waren, als Punktwolke (EBIT-Marge gegen
-FCFF-Marge; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien. Ein Klick auf einen
-Punkt öffnet dessen Investment-Check. Darunter zeigt „Platz in der Branche“ alle Kennzahlen auf einer
-gemeinsamen Skala (besser als … % der Branche), ergänzt um die genauen Werte.
+FCFF in % vom Umsatz; bei Finanzwerten Eigenkapitalrendite gegen Ausschüttungsquote) mit Medianlinien. Ein Klick
+auf einen Punkt blendet eine Schaltfläche ein, die den Rechenweg dieses Unternehmens öffnet. Darunter stellt die
+Vergleichstabelle die Kennzahlen des gewählten Unternehmens, auf Wunsch weiterer, dem Median gegenüber.
 
 ![Seite Branche](docs/img/branche.png)
 *Abb. 5: Seite Branche. Quelle: eigene Anwendung.*

@@ -890,7 +890,7 @@ Quartalsberichten laut FMP weder im Feld für Leasing noch in den Schulden; es w
 
 Die Tabelle zeigt, warum Normalisierung und F&E zusammengehören: Apple investiert kaum in Sachanlagen, über fünf
 Jahre summiert sich die klassische Netto-Reinvestition auf etwa null. Normalisierung allein ergäbe deshalb kein
-Wachstum und nur 76,40 \$. Apples eigentliche Investition ist die Forschung (30,9 Mrd. \$ im Basisjahr, davon
+Wachstum und nur 76,39 \$. Apples eigentliche Investition ist die Forschung (30,9 Mrd. \$ im Basisjahr, davon
 9,0 Mrd. \$ über der Abschreibung früherer Jahre). Erst wenn sie als Investition zählt, ergibt sich ein
 plausibles Wachstum von 3,98 %. Zugleich sinkt die Kapitalrendite von 72 % auf 47 %, weil 72,6 Mrd. \$
 Forschungsvermögen zum investierten Kapital zählen.
@@ -1406,9 +1406,10 @@ docker compose run --rm app python -m pytest app/tests -q -p no:cacheprovider   
 > Codevorschläge, Fehlersuche, den Entwurf der Diagramme, der Seite Investment-Check und der Verfeinerungen
 > nach Damodaran (teils als vollständige Dateien), für die Prüfung der Ausreißer und Testrechnungen sowie für
 > Entwürfe und die Durchsicht dieser Dokumentation. Die Erklärungstexte im Dashboard erzeugt keine KI; sie
-> entstehen nach festen, offengelegten Regeln aus den Daten ([3.10](#310-herkunft-der-erklärungen)). Alle Vorschläge wurden
-> von mir geprüft, angepasst, selbst eingefügt und getestet. Fachliche Entscheidungen (Bewertungsmodell,
-> Stichtagsregeln, Annahmen) habe ich selbst getroffen und in dieser Dokumentation begründet.
+> entstehen nach festen, offengelegten Regeln aus den Daten ([3.10](#310-herkunft-der-erklärungen)). Alle Vorschläge wurden 
+> von mir geprüft angepasst und getestet. Einen Teil habe ich selbst eingefügt, einen Teil hat der Assistent auf 
+> meine Anweisung direkt in den Dateien geändert und committet, insbesondere in der Dokumentation.
+> Fachliche Entscheidungen (Bewertungsmodell, Stichtagsregeln, Annahmen) habe ich selbst getroffen und in dieser Dokumentation begründet.
 
 ---
 

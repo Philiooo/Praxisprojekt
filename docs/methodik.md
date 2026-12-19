@@ -364,7 +364,7 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 
 | Änderung | WI-Projekt | Umsetzung | Grund |
 |---|---|---|---|
-| Kapitalisierung von Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4) | Nutzungsdauer je Branche 2–10 Jahre nach Damodaran (seit 2.1.0; in 2.0.0 einheitlich 5 Jahre) | Ohne sie ergäbe die Normalisierung bei Apple ein Wachstum von −0,25 % und einen fairen Wert von 76,40 \$ |
+| Kapitalisierung von Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4) | Nutzungsdauer je Branche 2–10 Jahre nach Damodaran (seit 2.1.0; in 2.0.0 einheitlich 5 Jahre) | Ohne sie ergäbe die Normalisierung bei Apple ein Wachstum von −0,25 % und einen fairen Wert von 76,39 \$ |
 | Beta | FMP-Profil; seit 1.1.0 Regression der eigenen Aktie | Bottom-up-Beta der Branche bzw. des Sektors (2.3.0) | Standardfehler des Einzelbetas 0,1–0,2; Damodarans bevorzugtes Vorgehen |
 | Kapital in der Bilanz ≤ 0 | Abbruch | Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (2.4.0) | siehe unten |
 | Zyklische Unternehmen | wie alle anderen, Marge des Basisjahres (WI 5.1.3, 9.5.1) | Umsatz-Beta; Marge, Rendite und Reinvestitionsquote als Median über 10 Jahre (2.5) | siehe unten |
@@ -490,7 +490,7 @@ werden nicht verwendet, weil sich nicht belegen ließ, dass Damodaran sie so ein
 |---|---|---|
 | WI-Rechenweg mit Stichtagsdaten | 4,63 % | 117,31 \$ |
 | nur gesetzlicher Steuersatz | 4,63 % | 111,78 \$ |
-| nur Normalisierung | −0,25 % | 76,40 \$ |
+| nur Normalisierung | −0,25 % | 76,39 \$ |
 | nur F&E | 7,27 % | 138,21 \$ |
 | Normalisierung + F&E | 3,98 % | 123,25 \$ |
 | **Modell 2.0.0** | **3,98 %** | **117,93 \$** |

@@ -197,7 +197,7 @@ Standardwert 5 Jahre. Die Tabelle hat kein Datum und gilt für alle Stichtage gl
 
 ### Datenkorrekturen am Datenstand 09/2026
 
-**Datenkorrektur Paramount (15.12.2026):** Im Datenstand 09/2026 trug das Kürzel PARA die Zahlen von Banzai International (das Kürzel wurde nach der Fusion mit Skydance neu vergeben). Paramount wurde dadurch mit falschen Kursen (670 \$ statt 10,52 \$ am 16.10.2024) und Verlusten bewertet oder brach ab. Die fünf betroffenen Dateien (Berichte, Profil, Kurse) stammen jetzt aus dem Datenstand 01/2026 (Sicherung der Originale in `datensicherung_2026-12-15`), ebenso das Profil von Staples (SPLS, vorher ein Fondsprofil). Paramount wird am 16.10.2024 bewertet (21 \$ bei 10,52 \$ Kurs; vorübergehender Verlust, Typ Declining). Die Kurse enden damit am 08.08.2025.
+**Datenkorrektur Paramount (15.12.2026):** Im Datenstand 09/2026 trug das Kürzel PARA die Zahlen von Banzai International (das Kürzel wurde nach der Fusion mit Skydance neu vergeben). Paramount wurde dadurch mit falschen Kursen (670 <span>$</span> statt 10,52 <span>$</span> am 16.10.2024) und Verlusten bewertet oder brach ab. Die fünf betroffenen Dateien (Berichte, Profil, Kurse) stammen jetzt aus dem Datenstand 01/2026 (Sicherung der Originale in `datensicherung_2026-12-15`), ebenso das Profil von Staples (SPLS, vorher ein Fondsprofil). Paramount wird am 16.10.2024 bewertet (21 <span>$</span> bei 10,52 <span>$</span> Kurs; vorübergehender Verlust, Typ Declining). Die Kurse enden damit am 08.08.2025.
 
 **Weitere Datenprüfung (15.12.2026).** Der Datenstand 09/2026 wurde mit dem von 01/2026 verglichen (Kurse, Aktienzahlen, Profile):
 
@@ -337,7 +337,7 @@ WI-Konzept entsprechen. Alle folgenden Abweichungen betreffen die Daten und die 
 | Beta | FMP-Profil | eigene Regression, 60 Monate vor dem Stichtag | Profilwert ist ein heutiger Wert |
 | FK-Quote stabile Phase | Branchenmedian | Median nur über die S&P-500-Mitglieder am Stichtag | Survivorship-Bias vermeiden |
 
-Wirkung bei Apple zum 16.10.2024: 92,71 \$ (WI-Projekt) → 117,31 \$ (WI-Rechenweg mit Stichtagsdaten).
+Wirkung bei Apple zum 16.10.2024: 92,71 <span>$</span> (WI-Projekt) → 117,31 <span>$</span> (WI-Rechenweg mit Stichtagsdaten).
 
 ### 8.2 Ergänzungen dieser Arbeit (Versionen 1.x)
 
@@ -364,7 +364,7 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 
 | Änderung | WI-Projekt | Umsetzung | Grund |
 |---|---|---|---|
-| Kapitalisierung von Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4) | Nutzungsdauer je Branche 2–10 Jahre nach Damodaran (seit 2.1.0; in 2.0.0 einheitlich 5 Jahre) | Ohne sie ergäbe die Normalisierung bei Apple ein Wachstum von −0,25 % und einen fairen Wert von 76,39 \$ |
+| Kapitalisierung von Forschung und Entwicklung | als Grenze genannt, bewusst nicht umgesetzt (WI 9.4) | Nutzungsdauer je Branche 2–10 Jahre nach Damodaran (seit 2.1.0; in 2.0.0 einheitlich 5 Jahre) | Ohne sie ergäbe die Normalisierung bei Apple ein Wachstum von −0,25 % und einen fairen Wert von 76,39 <span>$</span> |
 | Beta | FMP-Profil; seit 1.1.0 Regression der eigenen Aktie | Bottom-up-Beta der Branche bzw. des Sektors (2.3.0) | Standardfehler des Einzelbetas 0,1–0,2; Damodarans bevorzugtes Vorgehen |
 | Kapital in der Bilanz ≤ 0 | Abbruch | Kapitalrendite = eigene Marge × Umsatz ÷ Kapital der Branche (2.4.0) | siehe unten |
 | Zyklische Unternehmen | wie alle anderen, Marge des Basisjahres (WI 5.1.3, 9.5.1) | Umsatz-Beta; Marge, Rendite und Reinvestitionsquote als Median über 10 Jahre (2.5) | siehe unten |
@@ -416,8 +416,8 @@ nicht bewertbar (davon 34 „Schulden übersteigen den Unternehmenswert“, READ
 (Dezember 2026) ergab zwei Lücken, die sich mit den vorhandenen Daten schließen ließen:
 
 1. *Leasing.* Die bisherige Annahme „Operating Leases fehlen in den Daten“ (Abschnitt 10, bis 2.5.4) war falsch:
-   `totalDebt` von FMP enthält die Leasingschulden bereits (McDonald's 06/2024: 52,0 Mrd. \$ Schulden, davon
-   12,8 Mrd. \$ Leasing; ebenso Costco, Starbucks). Das Modell zog das Leasing also schon als Schuld ab, ließ die
+   `totalDebt` von FMP enthält die Leasingschulden bereits (McDonald's 06/2024: 52,0 Mrd. <span>$</span> Schulden, davon
+   12,8 Mrd. <span>$</span> Leasing; ebenso Costco, Starbucks). Das Modell zog das Leasing also schon als Schuld ab, ließ die
    Leasingraten aber vollständig im EBIT – das Leasing zählte doppelt. Damodaran rechnet in diesem Fall den
    Zinsanteil aus den operativen Kosten heraus. Umsetzung: Leasingschulden zu Beginn des Basisjahres ×
    Fremdkapitalzins vor Steuern; dasselbe für jedes Vorjahr der Normalisierung (nach Steuern) und, mit dem
@@ -440,7 +440,7 @@ gleiten lassen (Median −0,4 %, einzeln ±30 %; Ausblick).
 
 Wirkung am 16.10.2024 (Bewertungsübersicht, 2.5.4 → 2.5.5): 452 statt 451 bewertet, 48 statt 49 nicht
 bewertbar (davon 33 „Schulden übersteigen den Unternehmenswert“), Median der Abweichung −51,1 % statt −50,5 %;
-Apple unverändert 120,23 \$, JPMorgan (FCFE) unverändert.
+Apple unverändert 120,23 <span>$</span>, JPMorgan (FCFE) unverändert.
 
 Wirkung von 2.6.0 am 16.10.2024 (Bewertungsübersicht, 2.5.5 → 2.6.0, gleicher Datenstand): 455 statt 453 bewertet,
 45 statt 47 nicht bewertbar; 29 Werte ändern sich um mehr als 1 %, 15 um mehr als 10 % (Visa 113 → 240 $, Mastercard
@@ -488,31 +488,31 @@ werden nicht verwendet, weil sich nicht belegen ließ, dass Damodaran sie so ein
 
 | Rechenweg | Startwachstum | Fairer Wert |
 |---|---|---|
-| WI-Rechenweg mit Stichtagsdaten | 4,63 % | 117,31 \$ |
-| nur gesetzlicher Steuersatz | 4,63 % | 111,78 \$ |
-| nur Normalisierung | −0,25 % | 76,39 \$ |
-| nur F&E | 7,27 % | 138,21 \$ |
-| Normalisierung + F&E | 3,98 % | 123,25 \$ |
-| **Modell 2.0.0** | **3,98 %** | **117,93 \$** |
-| **Modell 2.1.0** | **3,98 %** | **117,93 \$** |
-| **Modell 2.2.0** | **3,98 %** | **114,64 \$** |
-| **Modell 2.3.0** | **3,98 %** | **120,23 \$** |
-| Modell 2.4.0 bis 2.5.5 | 3,98 % | 120,23 \$ (unverändert) |
+| WI-Rechenweg mit Stichtagsdaten | 4,63 % | 117,31 <span>$</span> |
+| nur gesetzlicher Steuersatz | 4,63 % | 111,78 <span>$</span> |
+| nur Normalisierung | −0,25 % | 76,39 <span>$</span> |
+| nur F&E | 7,27 % | 138,21 <span>$</span> |
+| Normalisierung + F&E | 3,98 % | 123,25 <span>$</span> |
+| **Modell 2.0.0** | **3,98 %** | **117,93 <span>$</span>** |
+| **Modell 2.1.0** | **3,98 %** | **117,93 <span>$</span>** |
+| **Modell 2.2.0** | **3,98 %** | **114,64 <span>$</span>** |
+| **Modell 2.3.0** | **3,98 %** | **120,23 <span>$</span>** |
+| Modell 2.4.0 bis 2.5.5 | 3,98 % | 120,23 <span>$</span> (unverändert) |
 
 Version 2.1.0 ändert bei Apple nichts: Die Branche „Consumer Electronics“ ist Damodarans „Electronics“ mit
 5 Jahren zugeordnet, also derselben Dauer wie zuvor. JPMorgan wird im FCFE-Pfad ohne F&E bewertet. Die Wirkung
 zeigt sich bei anderen Branchen, z. B. beim Forschungsvermögen des Vorjahres zum 30.06.2024: Microsoft
-(Software, 3 Jahre) 50,4 statt 70,3 Mrd. \$, Merck (Pharma, 10 Jahre) 74,7 statt 49,7 Mrd. \$.
+(Software, 3 Jahre) 50,4 statt 70,3 Mrd. <span>$</span>, Merck (Pharma, 10 Jahre) 74,7 statt 49,7 Mrd. <span>$</span>.
 
 Version 2.2.0 senkt bei Apple die stabile Kapitalrendite, weil sie am niedrigeren WACC der stabilen Phase
 gemessen wird; die stabile Reinvestitionsquote steigt, der Terminal Value sinkt (−2,8 %). JPMorgan bleibt bei
-302,34 \$, Apple zum 16.10.2016: 38,05 \$ (2.1.0: 38,32 \$).
+302,34 <span>$</span>, Apple zum 16.10.2016: 38,05 <span>$</span> (2.1.0: 38,32 <span>$</span>).
 
 Version 2.3.0 ersetzt Apples eigenes Beta (1,24) durch das Bottom-up-Beta des Sektors Technology, denn die
 Branche „Consumer Electronics“ hat nur ein Mitglied. Der WACC sinkt von 9,6 % auf 8,9 %, der faire Wert steigt
-auf 120,23 \$ (+4,9 %). Zum 16.10.2016 wirkt es umgekehrt: Apples eigenes Beta lag unter dem der Branche, der
-WACC steigt von 8,4 % auf 8,8 %, der Wert sinkt von 38,05 \$ auf 37,05 \$. JPMorgan: Eigenkapitalkosten 9,1 %
-→ 8,9 %, fairer Wert 302,34 \$ → 305,87 \$.
+auf 120,23 <span>$</span> (+4,9 %). Zum 16.10.2016 wirkt es umgekehrt: Apples eigenes Beta lag unter dem der Branche, der
+WACC steigt von 8,4 % auf 8,8 %, der Wert sinkt von 38,05 <span>$</span> auf 37,05 <span>$</span>. JPMorgan: Eigenkapitalkosten 9,1 %
+→ 8,9 %, fairer Wert 302,34 <span>$</span> → 305,87 <span>$</span>.
 
 Im Verlauf 2016–2024 (36 Stichtage) sinkt die Zahl der Änderungen des fairen Werts um mehr als 25 % von einem
 Quartal zum nächsten bei Apple von 11 auf 1, bei JPMorgan von 11 auf 4. Ob das Modell dadurch treffsicherer
@@ -580,7 +580,7 @@ Arbeit.
 - **Veränderung zum Vorjahr in Grafik 2** (gelb über den Säulen, `year_change` in `domain/explain.py`), für
   Umsatz und Cashflow gleich:
 
-  | Vorjahr → Jahr | Anzeige | Beispiel (FCFF in Mrd. \$) |
+  | Vorjahr → Jahr | Anzeige | Beispiel (FCFF in Mrd. <span>$</span>) |
   |---|---|---|
   | positiv → positiv | Prozent, ab +200 % als „> +200 %“ | 11 → 13: +20 % |
   | negativ → negativ | Prozent auf die Höhe des Verlusts (rote Säule) | −1 → −3: +200 %; −29 → −9: −69 % |
@@ -588,7 +588,7 @@ Arbeit.
   | negativ → positiv | „ins Plus“ | −9 → 1 |
 
   Grund: Bei zwei Verlustjahren ist die Prozentzahl die übliche Rechnung, bezogen auf die Höhe des Verlusts
-  (aus 1 Mrd. \$ Verlust werden 3 Mrd. \$, also +200 %); ein Plus heißt hier mehr Verlust, was die rote Säule
+  (aus 1 Mrd. <span>$</span> Verlust werden 3 Mrd. <span>$</span>, also +200 %); ein Plus heißt hier mehr Verlust, was die rote Säule
   kenntlich macht. Beim Wechsel über die Null gibt es keine anschauliche Prozentzahl, weil sich nicht die
   Größe, sondern die Richtung ändert; deshalb steht dort ein Wort. Die Kappung verhindert, dass ein sehr kleines
   Vorjahr eine riesige Prozentzahl erzeugt (0,5 → 5 wären +900 %); bei einem Vorjahr von genau 0 entfällt die
@@ -617,7 +617,7 @@ Vorjahr (`domain/explain.py`). Die Beiträge ergeben zusammen immer genau die Ve
 | Grafik | Stufe 1: welcher Baustein? | Stufe 2: eine Ebene tiefer |
 |---|---|---|
 | 2 Umsatz | Betrag und Veränderung zum Vorjahr | – |
-| 2 FCFF | Beitrag von EBIT, −Steuern, −Investitionen, +Abschreibungen, −Zunahme Working Capital (nach Größe sortiert, Beiträge unter 0,5 Mio. \$ weggelassen) | EBIT = Umsatz × Marge (Veränderung des Umsatzes, Marge vorher → nachher); Working Capital gebunden oder freigesetzt, mit Vorjahr |
+| 2 FCFF | Beitrag von EBIT, −Steuern, −Investitionen, +Abschreibungen, −Zunahme Working Capital (nach Größe sortiert, Beiträge unter 0,5 Mio. <span>$</span> weggelassen) | EBIT = Umsatz × Marge (Veränderung des Umsatzes, Marge vorher → nachher); Working Capital gebunden oder freigesetzt, mit Vorjahr |
 | 2 Jahresüberschuss (Banken) | Beitrag des Umsatzes (ΔUmsatz × alte Nettomarge) und der Nettomarge (Umsatz × ΔMarge) | – |
 | 3 Rendite | Abstand zu WACC bzw. Eigenkapitalkosten; Gewinn und Kapital (Jahresbeginn) vorher → nachher, grün, wenn es die Rendite erhöht (mehr Gewinn, weniger Kapital) | Kapitalbaustein mit der größten Veränderung; fiel das Eigenkapital, die Aktienrückkäufe des Vorjahres |
 | 4 Kasse und Schulden | Veränderung von Kasse − Schulden = Free Cashflow − Ausschüttung + Übriges | Veränderung von Kasse und Schulden einzeln |
@@ -627,39 +627,39 @@ Vorjahr (`domain/explain.py`). Die Beiträge ergeben zusammen immer genau die Ve
 Geschäftsjahr („Warum hat sich … verändert? (erstes–letztes Jahr)“, `cash_story`, `return_story`,
 `solidity_story`, `payout_story`): Wert, Veränderung und der wichtigste Baustein mit der Ebene darunter; ein
 zweiter Baustein wird genannt, wenn er mindestens 25 % der Veränderung ausmacht („außerdem“ bei gleicher
-Richtung, „wirkte dagegen“ bei Gegenrichtung). Veränderungen unter 0,5 Mio. \$ bzw. 1 Prozentpunkt heißen
+Richtung, „wirkte dagegen“ bei Gegenrichtung). Veränderungen unter 0,5 Mio. <span>$</span> bzw. 1 Prozentpunkt heißen
 „praktisch unverändert“. Die Tooltips bleiben für den schnellen Blick auf ein einzelnes Jahr.
 
-**Beträge** (`amount`, `bar_label`): ab 1 Mrd. \$ in Mrd. \$ mit einer Nachkommastelle, darunter in Mio. \$ ohne
-Nachkommastelle; abgeschnitten statt gerundet (1,99 → 1,9; −0,87 → −870 Mio. \$), überall mit Einheit (Vorgabe des
+**Beträge** (`amount`, `bar_label`): ab 1 Mrd. <span>$</span> in Mrd. <span>$</span> mit einer Nachkommastelle, darunter in Mio. <span>$</span> ohne
+Nachkommastelle; abgeschnitten statt gerundet (1,99 → 1,9; −0,87 → −870 Mio. <span>$</span>), überall mit Einheit (Vorgabe des
 Betreuers). Prozentwerte bleiben gerundet. Gerechnet wird mit den ungekürzten Werten; die Summe angezeigter
 Bausteine kann deshalb um 0,1 von der angezeigten Veränderung abweichen. Durchgerechnet ist die Grafik 2 in README 3.10, die Grafiken 3 bis 5 stehen unten.
 
 Die TTM-Säule überlappt mit dem letzten Geschäftsjahr und bekommt kein „Warum“. Die Ursachen hinter den
 Bausteinen (Produkte, Steuerreformen, Übernahmen) stehen nicht in den Daten.
 
-Beispiel Apple, FY2018 (abgeschnitten): FCFF 38,6 → 90,1 Mrd. \$ (+51,5 Mrd. \$): Working Capital +39,7 Mrd. \$
-(34,6 Mrd. \$ freigesetzt, Vorjahr 5,0 Mrd. \$ gebunden), EBIT +9,5 Mrd. \$ (Umsatz +16 %, Marge 26,8 → 26,7 %),
-Steuern +2,0 Mrd. \$, Abschreibungen +746 Mio. \$, Investitionen −518 Mio. \$.
+Beispiel Apple, FY2018 (abgeschnitten): FCFF 38,6 → 90,1 Mrd. <span>$</span> (+51,5 Mrd. <span>$</span>): Working Capital +39,7 Mrd. <span>$</span>
+(34,6 Mrd. <span>$</span> freigesetzt, Vorjahr 5,0 Mrd. <span>$</span> gebunden), EBIT +9,5 Mrd. <span>$</span> (Umsatz +16 %, Marge 26,8 → 26,7 %),
+Steuern +2,0 Mrd. <span>$</span>, Abschreibungen +746 Mio. <span>$</span>, Investitionen −518 Mio. <span>$</span>.
 
-**Durchgerechnete Beispiele zu den Grafiken 3 bis 5** (Apple, Stichtag 16.10.2024, Beträge in Mrd. \$, aus den Rohdaten nachgerechnet; Grafik 2 steht in README 3.10):
+**Durchgerechnete Beispiele zu den Grafiken 3 bis 5** (Apple, Stichtag 16.10.2024, Beträge in Mrd. <span>$</span>, aus den Rohdaten nachgerechnet; Grafik 2 steht in README 3.10):
 
 **Grafik 3 · Kapitalrendite 2020.** Satz: „2020: 33,4 % (Vorjahr 26,1 %) … – vor allem durch das kleinere Kapital
-(−17 %), unter anderem nach Aktienrückkäufen von 66,1 Mrd. \$.“ Kapitalrendite = Gewinn (EBIT nach Steuern
+(−17 %), unter anderem nach Aktienrückkäufen von 66,1 Mrd. <span>$</span>.“ Kapitalrendite = Gewinn (EBIT nach Steuern
 inkl. Forschung) ÷ Kapital zu Jahresbeginn: 59,960 ÷ 229,680 = 26,1 % (2019) und 63,447 ÷ 189,877 = 33,4 %
 (2020). Der Gewinn stieg um 5,8 %, das Kapital sank um 17,3 %. Verglichen werden die Wirkungen auf die Rendite
 als logarithmische Änderungen: Gewinn ln(63,447 ÷ 59,960) = +0,057, Kapital −ln(189,877 ÷ 229,680) = +0,190.
 Das Kapital wirkte gut dreimal so stark; „etwa gleich stark“ hieße, dass die kleinere Wirkung mindestens 75 % der
 größeren erreicht. Weil das Eigenkapital sank, nennt der Satz die Aktienrückkäufe des Vorjahres (66,116).
 
-**Grafik 4 · Kasse minus Schulden 2019.** Satz: „2019: Kasse − Schulden 97,8 Mrd. \$ – sank um 24,7 Mrd. \$:
-Free Cashflow +52,3 Mrd. \$, Ausschüttung −80,2 Mrd. \$, Übriges +3,1 Mrd. \$ (Kasse −31,2 Mrd. \$, Schulden
-−6,4 Mrd. \$).“ Kasse und Wertpapiere 237,100 → 205,898, Schulden 114,483 → 108,047; Nettokasse 122,617 →
+**Grafik 4 · Kasse minus Schulden 2019.** Satz: „2019: Kasse − Schulden 97,8 Mrd. <span>$</span> – sank um 24,7 Mrd. <span>$</span>:
+Free Cashflow +52,3 Mrd. <span>$</span>, Ausschüttung −80,2 Mrd. <span>$</span>, Übriges +3,1 Mrd. <span>$</span> (Kasse −31,2 Mrd. <span>$</span>, Schulden
+−6,4 Mrd. <span>$</span>).“ Kasse und Wertpapiere 237,100 → 205,898, Schulden 114,483 → 108,047; Nettokasse 122,617 →
 97,851, also −24,766. Davon Free Cashflow +52,301 und Ausschüttung −80,235; „Übriges“ ist der Rest
 (−24,766 − 52,301 + 80,235 = +3,168), also alles, was die Daten nicht weiter aufschlüsseln.
 
-**Grafik 5 · Ausschüttung 2019.** Satz: „2019: 80,2 Mrd. \$ ausgeschüttet (… Dividenden 14,1 Mrd. \$, Rückkäufe
-66,1 Mrd. \$) – 27,9 Mrd. \$ mehr als der Free Cashflow, bezahlt vor allem aus der Kasse (−31,2 Mrd. \$).“
+**Grafik 5 · Ausschüttung 2019.** Satz: „2019: 80,2 Mrd. <span>$</span> ausgeschüttet (… Dividenden 14,1 Mrd. <span>$</span>, Rückkäufe
+66,1 Mrd. <span>$</span>) – 27,9 Mrd. <span>$</span> mehr als der Free Cashflow, bezahlt vor allem aus der Kasse (−31,2 Mrd. <span>$</span>).“
 Ausschüttung = Dividenden 14,119 + Rückkäufe 66,116 = 80,235; Lücke = 80,235 − 52,301 = 27,934. Die Kasse sank
 um 31,202, die Schulden ebenfalls (−6,436); weil die Kasse stärker sank, als neue Schulden hinzukamen, lautet der
 Satz „aus der Kasse“.

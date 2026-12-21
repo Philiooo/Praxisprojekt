@@ -550,7 +550,7 @@ in [5.2](#52-fallbeispiel-apple-zum-16102024) gemessen.
 
 - **Wertpapiere aus dem investierten Kapital nehmen** (Little Book S. 34: Kapital = Schulden + Eigenkapital − Kasse *und*
   marktgängige Wertpapiere). Das Modell zieht, wie das WI-Projekt, nur die Kasse ab; die Wertpapiere stehen zusätzlich in der
-  Brücke zum Eigenkapitalwert. Die Umstellung hob etwa den Wert von Apple von 120 \$ auf 180 \$, weil die Rendite bei Firmen mit
+  Brücke zum Eigenkapitalwert. Die Umstellung hob etwa den Wert von Apple von 120 <span>$</span> auf 180 <span>$</span>, weil die Rendite bei Firmen mit
   sehr viel Kasse rechnerisch explodiert (Apple 2017: 15.218 %), und der Rückblick zeigte keine bessere Vorhersage. Sie wurde am
   15.12.2026 zurückgenommen. Zudem sind marktgängige Wertpapiere und Beteiligungen in `longTermInvestments` nicht trennbar.
 - **Übernahmen als Reinvestition** (Damodaran mittelt sie über viele Jahre). Mit dem Mittel der Übernahmeausgaben über zehn
@@ -604,10 +604,10 @@ Die Tooltips und die aufklappbaren Sätze „Warum hat sich … verändert?“ u
 3. **Formulieren:** Die Wörter stammen aus festen Satzbausteinen im Code; nur die Zahlen und die Namen der
    Bausteine wechseln. Dieselben Zahlen ergeben deshalb immer denselben Satz.
 
-Die Zahlen sind abgeschnitten, nicht gerundet; die Summe der angezeigten Bausteine kann deshalb um 0,1 Mrd. \$ von der Veränderung abweichen. Das Beispiel zeigt für die Grafik 2 den Satz und seine Rechnung (Apple, Stichtag 16.10.2024, Beträge in Mrd. \$, aus den Rohdaten nachgerechnet); die Beispiele für die Grafiken 3 bis 5 stehen in [methodik.md, 9.3](docs/methodik.md#93-erklärungen-im-tooltip).
+Die Zahlen sind abgeschnitten, nicht gerundet; die Summe der angezeigten Bausteine kann deshalb um 0,1 Mrd. <span>$</span> von der Veränderung abweichen. Das Beispiel zeigt für die Grafik 2 den Satz und seine Rechnung (Apple, Stichtag 16.10.2024, Beträge in Mrd. <span>$</span>, aus den Rohdaten nachgerechnet); die Beispiele für die Grafiken 3 bis 5 stehen in [methodik.md, 9.3](docs/methodik.md#93-erklärungen-im-tooltip).
 
-**Grafik 2 · Free Cashflow 2018.** Satz: „2018: 90,1 Mrd. \$ (+133 %) – stieg um 51,5 Mrd. \$, vor allem durch
-das Working Capital (+39,7 Mrd. \$; 34,6 Mrd. \$ freigesetzt, Vorjahr 5,0 Mrd. \$ gebunden).“
+**Grafik 2 · Free Cashflow 2018.** Satz: „2018: 90,1 Mrd. <span>$</span> (+133 %) – stieg um 51,5 Mrd. <span>$</span>, vor allem durch
+das Working Capital (+39,7 Mrd. <span>$</span>; 34,6 Mrd. <span>$</span> freigesetzt, Vorjahr 5,0 Mrd. <span>$</span> gebunden).“
 
 | Baustein | 2017 | 2018 | Wirkung auf den FCFF |
 |---|---:|---:|---:|
@@ -820,7 +820,7 @@ dem dort dokumentierten Wert verglichen.
 
 | Bereich | Geprüft wird |
 |---|---|
-| WI-Abgleich und Formeln | Apple 92,71 \$ (Tab. 7.5), JPMorgan 323,08 \$ (Tab. 8.5); die FCFF-Hilfsfunktion liefert denselben Wert wie die Bewertung |
+| WI-Abgleich und Formeln | Apple 92,71 <span>$</span> (Tab. 7.5), JPMorgan 323,08 <span>$</span> (Tab. 8.5); die FCFF-Hilfsfunktion liefert denselben Wert wie die Bewertung |
 | Grenzfälle und Abbrüche | Steuersatz > 100 % und < 0 % wird begrenzt; Ergebnis vor Steuern ≤ 0, Eigenkapitalwert ≤ 0 und fehlende Vorjahre brechen ab; Startwachstum von 50 % wird auf 15 % begrenzt |
 | Stichtagsregeln | das Apple-Quartal bis 28.09.2024 (eingereicht 01.11.2024) gilt am 16.10.2024 als unbekannt; Geschäftsjahre (Umsatz summiert, Aktienzahl nicht, fehlendes Quartal abgelehnt); Indexmitglieder vor, zwischen und nach Aufnahme und Entfernung |
 | Verfeinerungen (2.0 bis 2.5.5) | Normalisierung, Forschung und Entwicklung (Damodarans Rechenbeispiel), Nutzungsdauer je Branche, Begrenzung der Überrendite, Steuersatz (35 % bis 2017, 21 % ab 2018), Leasing und Minderheitsanteile |
@@ -843,8 +843,8 @@ derselbe Code wie im Betrieb von der Abfrage bis zur Speicherung durchläuft.
 
 | Unternehmen | Pfad | Wert laut WI-Projekt | Wert der Anwendung (WI-Eingaben) | Abweichung |
 |---|---|---|---|---|
-| Apple Inc. (16.10.2024) | FCFF | 92,71 \$ (Tab. 7.5) | 92,73 \$ | +0,02 % |
-| JPMorgan Chase & Co. | FCFE | 323,08 \$ (Tab. 8.5) | 322,87 \$ | −0,07 % |
+| Apple Inc. (16.10.2024) | FCFF | 92,71 <span>$</span> (Tab. 7.5) | 92,73 <span>$</span> | +0,02 % |
+| JPMorgan Chase & Co. | FCFE | 323,08 <span>$</span> (Tab. 8.5) | 322,87 <span>$</span> | −0,07 % |
 
 Alle Zwischenwerte (Steuersatz, Kapitalrendite, WACC, Terminal Value) stimmen innerhalb der
 Rundungsgenauigkeit der WI-Tabellen überein (Prozentwerte ±0,01 %-Punkte, Endwert ±0,1 %). Die
@@ -863,46 +863,46 @@ Stichtagsprinzip zurück:
 | Basisjahr | 12/2023–09/2024 | 09/2023–06/2024 | Bericht für das Quartal bis 28.09.2024 erst am 01.11.2024 eingereicht |
 | Marktrisikoprämie | 4,33 % (Damodaran 2024) | 4,60 % (Damodaran 2023) | Wert 2024 erst im Januar 2025 veröffentlicht |
 | Beta | FMP-Profil (heutiger Wert) | 1,24 (Regression, SE 0,14) | Profilwert enthält Zukunftsinformation |
-| **Fairer Wert** | **92,71 \$** | **117,30 \$** | |
+| **Fairer Wert** | **92,71 <span>$</span>** | **117,30 <span>$</span>** | |
 
-**Schritt 2: Wirkung der Verfeinerungen.** Ausgehend von 117,30 \$ verändert jede Änderung aus
+**Schritt 2: Wirkung der Verfeinerungen.** Ausgehend von 117,30 <span>$</span> verändert jede Änderung aus
 [3.8](#38-verfeinerungen-des-modells) den Wert so:
 
 | Rechenweg | Startwachstum | Reinvestitionsquote | Kapitalrendite | Fairer Wert |
 |---|---|---|---|---|
-| WI-Rechenweg (einzelnes Basisjahr) | 4,63 % | 6,4 % | 72,1 % | 117,30 \$ |
-| nur gesetzlicher Steuersatz | 4,63 % | 6,4 % | 72,1 % | 111,76 \$ |
-| nur Normalisierung (ohne F&E) | −0,25 % | −0,4 % | 58,1 % | 76,39 \$ |
-| nur F&E (ohne Normalisierung) | 7,27 % | 14,0 % | 51,8 % | 138,19 \$ |
-| Normalisierung + F&E | 3,98 % | 8,5 % | 47,0 % | 123,23 \$ |
-| Normalisierung + F&E + Steuersatz | 3,98 % | 8,5 % | 47,0 % | 117,91 \$ |
-| + Überrendite am WACC der stabilen Phase begrenzt | 3,98 % | 8,5 % | 47,0 % | 114,63 \$ |
-| **+ Bottom-up-Beta (aktuelles Modell)** | **3,98 %** | **8,5 %** | **47,0 %** | **120,94 \$** |
+| WI-Rechenweg (einzelnes Basisjahr) | 4,63 % | 6,4 % | 72,1 % | 117,30 <span>$</span> |
+| nur gesetzlicher Steuersatz | 4,63 % | 6,4 % | 72,1 % | 111,76 <span>$</span> |
+| nur Normalisierung (ohne F&E) | −0,25 % | −0,4 % | 58,1 % | 76,39 <span>$</span> |
+| nur F&E (ohne Normalisierung) | 7,27 % | 14,0 % | 51,8 % | 138,19 <span>$</span> |
+| Normalisierung + F&E | 3,98 % | 8,5 % | 47,0 % | 123,23 <span>$</span> |
+| Normalisierung + F&E + Steuersatz | 3,98 % | 8,5 % | 47,0 % | 117,91 <span>$</span> |
+| + Überrendite am WACC der stabilen Phase begrenzt | 3,98 % | 8,5 % | 47,0 % | 114,63 <span>$</span> |
+| **+ Bottom-up-Beta (aktuelles Modell)** | **3,98 %** | **8,5 %** | **47,0 %** | **120,94 <span>$</span>** |
 
 Die Begrenzung der Überrendite der stabilen Phase (Kapitalrendite höchstens WACC der stabilen Phase plus 5 Prozentpunkte)
 senkt den fairen Wert um 2,8 %. Das Bottom-up-Beta ersetzt Apples eigenes Beta (1,24) durch das des Sektors Technology
 (1,07 nach Anpassung an die Verschuldung); der WACC sinkt von 9,6 % auf 8,8 %, der Wert steigt um 5,5 %. Es wirkt nicht immer
-in dieselbe Richtung: Zum 16.10.2016 lag Apples eigenes Beta unter dem der Branche, der Wert sinkt dort (38,05 \$ → 37,05 <span>$</span>).
+in dieselbe Richtung: Zum 16.10.2016 lag Apples eigenes Beta unter dem der Branche, der Wert sinkt dort (38,05 <span>$</span> → 37,05 <span>$</span>).
 Zyklische Unternehmen, Leasing, Minderheitsanteile, Wachstumsdeckel, Dividendenmodell und Umsatzmethode ändern bei Apple nichts:
 Apple ist nicht zyklisch (Umsatz-Beta rund 1,24), macht keinen Verlust, hat keine Minderheitsanteile und erreicht weder den
-Wachstumsdeckel noch die Schwelle der Umsatzmethode. Seine Leasingschulden (12,8 Mrd. \$) stehen nur im Jahresbericht, in den
+Wachstumsdeckel noch die Schwelle der Umsatzmethode. Seine Leasingschulden (12,8 Mrd. <span>$</span>) stehen nur im Jahresbericht, in den
 Quartalsberichten laut FMP weder im Feld für Leasing noch in den Schulden; es wird also nichts doppelt gezählt.
 
 Die Tabelle zeigt, warum Normalisierung und F&E zusammengehören: Apple investiert kaum in Sachanlagen, über fünf
 Jahre summiert sich die klassische Netto-Reinvestition auf etwa null. Normalisierung allein ergäbe deshalb kein
-Wachstum und nur 76,39 \$. Apples eigentliche Investition ist die Forschung (30,9 Mrd. \$ im Basisjahr, davon
-9,0 Mrd. \$ über der Abschreibung früherer Jahre). Erst wenn sie als Investition zählt, ergibt sich ein
-plausibles Wachstum von 3,98 %. Zugleich sinkt die Kapitalrendite von 72 % auf 47 %, weil 72,6 Mrd. \$
+Wachstum und nur 76,39 <span>$</span>. Apples eigentliche Investition ist die Forschung (30,9 Mrd. <span>$</span> im Basisjahr, davon
+9,0 Mrd. <span>$</span> über der Abschreibung früherer Jahre). Erst wenn sie als Investition zählt, ergibt sich ein
+plausibles Wachstum von 3,98 %. Zugleich sinkt die Kapitalrendite von 72 % auf 47 %, weil 72,6 Mrd. <span>$</span>
 Forschungsvermögen zum investierten Kapital zählen.
 
 | | Modell 2.7.1 |
 |---|---|
-| Fairer Wert | 120,94 \$ |
-| Kurs am 16.10.2024 | 231,78 \$ |
+| Fairer Wert | 120,94 <span>$</span> |
+| Kurs am 16.10.2024 | 231,78 <span>$</span> |
 | Abweichung | −47,8 % |
 | Indikation | Nicht kaufen – deutlich überbewertet |
 
-Dass der Endwert nahe am WI-Rechenweg liegt (120,94 \$ gegenüber 117,30 \$), ist für diesen Stichtag
+Dass der Endwert nahe am WI-Rechenweg liegt (120,94 <span>$</span> gegenüber 117,30 <span>$</span>), ist für diesen Stichtag
 Zufall: Die Effekte heben sich hier weitgehend auf. Der Unterschied zeigt sich im **Verlauf**. Verglichen werden
 die Quartalsbewertungen von Anfang 2016 bis Ende 2024 (je 36 Stichtage, Modell 2.7.1; für Apple und JPMorgan ändern 2.7.0 und 2.7.1 nichts):
 
@@ -913,13 +913,13 @@ die Quartalsbewertungen von Anfang 2016 bis Ende 2024 (je 36 Stichtage, Modell 2
 | Änderungen über 25 % | 2 | 4 |
 
 Die großen Änderungen haben nachvollziehbare Ursachen in den Eingaben: bei Apple das Quartal bis 06/2019
-(Startwachstum −0,35 % → +1,52 %, risikoloser Zins 2,02 % → 1,69 %; fairer Wert 45 \$ → 59 \$) und der Jahreswechsel
-2023/24 (Marktrisikoprämie 5,94 % → 4,60 %, risikoloser Zins 4,57 % → 4,03 %; 86 \$ → 119 \$), bei JPMorgan vor allem
-der Gewinnanstieg 2021 (Jahresüberschuss der letzten vier Quartale 29 → 41 → 48 Mrd. \$; 169 \$ → 232 \$ → 291 \$) und
-ebenfalls der Jahreswechsel 2023/24 (201 \$ → 266 \$).
+(Startwachstum −0,35 % → +1,52 %, risikoloser Zins 2,02 % → 1,69 %; fairer Wert 45 <span>$</span> → 59 <span>$</span>) und der Jahreswechsel
+2023/24 (Marktrisikoprämie 5,94 % → 4,60 %, risikoloser Zins 4,57 % → 4,03 %; 86 <span>$</span> → 119 <span>$</span>), bei JPMorgan vor allem
+der Gewinnanstieg 2021 (Jahresüberschuss der letzten vier Quartale 29 → 41 → 48 Mrd. <span>$</span>; 169 <span>$</span> → 232 <span>$</span> → 291 <span>$</span>) und
+ebenfalls der Jahreswechsel 2023/24 (201 <span>$</span> → 266 <span>$</span>).
 
-Für JPMorgan zum 16.10.2024 ergibt sich 305,87 \$ (WI-Rechenweg mit Stichtagsdaten: 317,84 \$; mit Normalisierung
-302,34 \$) bei einem Kurs von 223,64 \$, also +36,8 % (Kaufen). Mit dem Bottom-up-Beta der Banken sinken die
+Für JPMorgan zum 16.10.2024 ergibt sich 305,87 <span>$</span> (WI-Rechenweg mit Stichtagsdaten: 317,84 <span>$</span>; mit Normalisierung
+302,34 <span>$</span>) bei einem Kurs von 223,64 <span>$</span>, also +36,8 % (Kaufen). Mit dem Bottom-up-Beta der Banken sinken die
 Eigenkapitalkosten von 9,1 % auf 8,9 %.
 
 Das wichtigste fachliche Ergebnis der Umsetzung bleibt: Ein DCF-Ergebnis hängt stark von scheinbar kleinen
@@ -940,8 +940,8 @@ darunter je Kriterium ein Diagramm:
    und Verlauf des fairen Werts je Quartal gegen den Kurs mit Kauf- und Verkaufszone. Fehlende
    Quartalsbewertungen werden beim Bewerten automatisch nachgerechnet (Fortschrittsbalken).
 2. *Wächst das Unternehmen?* Umsatz und Free Cashflow je Geschäftsjahr (Balken), darüber der Betrag
-   (abgeschnitten, unter 1 Mrd. \$ in Mio.) und gelb die Veränderung zum Vorjahr in Prozent; Verlustjahre rot.
-   Bei zwei Verlustjahren bezieht sich die Prozentzahl auf die Höhe des Verlusts (von −1 auf −3 Mrd. \$: +200 %,
+   (abgeschnitten, unter 1 Mrd. <span>$</span> in Mio.) und gelb die Veränderung zum Vorjahr in Prozent; Verlustjahre rot.
+   Bei zwei Verlustjahren bezieht sich die Prozentzahl auf die Höhe des Verlusts (von −1 auf −3 Mrd. <span>$</span>: +200 %,
    der Verlust ist gewachsen); beim Wechsel über die Null steht „ins Plus“ oder „ins Minus“
 3. *Verdient es gut?* Kapitalrendite gegen WACC (gepunktet); Linie und Fläche grün, solange die Rendite über
    dem WACC liegt (Wert geschaffen), rot, sobald sie darunter fällt (Wert vernichtet). Die Farbe wechselt genau
@@ -1106,7 +1106,7 @@ messen ließen.
 
 **Damodaran, gleicher Stichtag (08.02.2024).** In seinem Beitrag (Damodaran 2024, 8. Februar; Tabellen: o. J. e) [The Seven Samurai](https://aswathdamodaran.blogspot.com/2024/02/the-seven-samurai-how-big-tech-rescued.html)
 (08.02.2024) nennt er Wert und Kurs je Aktie der sieben größten Techkonzerne. Die Tabelle zeigt Wert geteilt durch Kurs; der
-Kurs von Nvidia (680 \$) liegt vor dem Split von 10:1 (Juni 2024); deshalb wird das Verhältnis verglichen und nicht der
+Kurs von Nvidia (680 <span>$</span>) liegt vor dem Split von 10:1 (Juni 2024); deshalb wird das Verhältnis verglichen und nicht der
 Wert je Aktie.
 
 | | Apple | Microsoft | Alphabet | Amazon | Meta | Nvidia | Tesla |
@@ -1124,9 +1124,9 @@ der stabilen Phase 8,0 % bzw. 8,4 % mit gleitendem Übergang in Jahr 6 bis 10 un
 beides aus den Berichten der Vergangenheit ab.
 
 **Morningstar.** Laut den Analystenberichten von Morningstar (2024a, 2024b) lag der faire Wert von
-[Apple](https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000000GY_20241031_RT.pdf) am 31.10.2024 bei 200 \$ (Kurs 225,91 \$;
-dieses Modell: 116 \$) und der von [Coca-Cola](https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000001BW_20241023_RT.pdf)
-am 23.10.2024 bei 64 \$ (Kurs 68,01 \$; dieses Modell: 27 \$). Für Coca-Cola nennt Morningstar mittleres einstelliges Umsatzwachstum
+[Apple](https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000000GY_20241031_RT.pdf) am 31.10.2024 bei 200 <span>$</span> (Kurs 225,91 <span>$</span>;
+dieses Modell: 116 <span>$</span>) und der von [Coca-Cola](https://invest.firstrade.com/ms/equity_reports/sr/2024/0P000001BW_20241023_RT.pdf)
+am 23.10.2024 bei 64 <span>$</span> (Kurs 68,01 <span>$</span>; dieses Modell: 27 <span>$</span>). Für Coca-Cola nennt Morningstar mittleres einstelliges Umsatzwachstum
 und eine operative Marge „in den niedrigen Dreißigern“; das Modell rechnet mit einer Marge von 22,2 % und, aus der Reinvestition
 abgeleitet, mit knapp 1 % Wachstum.
 
@@ -1220,13 +1220,13 @@ strenger als Damodarans Standard; sie stammt aus dem WI-Projekt (3.18) und bleib
   gegenüber dem Kurs (Median der geänderten Werte −43 % statt −81 %). SBA Communications (negatives Eigenkapital) ist nicht
   bewertbar. **REITs bleiben weit unter dem Kurs** (Realty Income −80 %, Welltower −90 %, Prologis −72 %): Ihr
   Jahresüberschuss ist durch Abschreibungen gedrückt und übersteigt bei manchen nicht die Ausschüttung (Realty Income:
-  negatives Gewinnwachstum, Endwert-FCFE 0,7 statt 2,4 Mrd. \$). Funds from Operations (FFO) würden das beheben, werden aber nicht
+  negatives Gewinnwachstum, Endwert-FCFE 0,7 statt 2,4 Mrd. <span>$</span>). Funds from Operations (FFO) würden das beheben, werden aber nicht
   verwendet, weil sich ihr Einsatz durch Damodaran nicht belegen ließ.
 - **Liste der Nicht-Banken (offen, mit dem Betreuer abzustimmen).** Visa, Mastercard, PayPal, Global Payments, Börsen,
   Datenanbieter und Versicherungsmakler (17 Unternehmen) werden wie Industrieunternehmen bewertet (FCFF), nicht wie Banken
   (FCFE). Das weicht vom WI-Projekt ab, das nur nach dem Sektor unterscheidet, und folgt Damodaran (Kap. 9). Die Abgrenzung ist
-  eine Einzelfallentscheidung dieses Projekts und verändert Werte deutlich (Visa 113 → 240 \$, Mastercard 218 → 311 \$,
-  Moody's 243 → 135 \$); Grenzfälle wie Ratingagenturen sind diskutierbar. Die Liste ist klein (`NON_BANK_TICKERS`,
+  eine Einzelfallentscheidung dieses Projekts und verändert Werte deutlich (Visa 113 → 240 <span>$</span>, Mastercard 218 → 311 <span>$</span>,
+  Moody's 243 → 135 <span>$</span>); Grenzfälle wie Ratingagenturen sind diskutierbar. Die Liste ist klein (`NON_BANK_TICKERS`,
   `NON_BANK_INDUSTRIES` in `app/domain/valuation.py`) und lässt sich ohne weitere Änderung anpassen.
 
 **Prüfung und Darstellung**
@@ -1259,7 +1259,7 @@ Investition lohnt, und trennt dabei Preis und Qualität des Unternehmens.
 
 Zwei fachliche Ergebnisse stehen im Vordergrund (Einzelheiten in [5.2](#52-fallbeispiel-apple-zum-16102024)). Erstens die
 Wirkung des Stichtagsprinzips: Allein die korrekte Abgrenzung der verfügbaren Informationen verschiebt den fairen Wert von
-Apple zum 16.10.2024 von 92,71 \$ auf 117,30 \$. Zweitens die Wirkung des Basisjahres: Mit normalisiertem Basisjahr und
+Apple zum 16.10.2024 von 92,71 <span>$</span> auf 117,30 <span>$</span>. Zweitens die Wirkung des Basisjahres: Mit normalisiertem Basisjahr und
 kapitalisierter Forschung ändert sich der faire Wert von Apple von einem Quartal zum nächsten im Median um 7,0 % und in neun
 Jahren nur zweimal um mehr als 25 %, beide Male durch geänderte Eingaben. Die Bausteine gehören zusammen: Normalisierung
 ohne Kapitalisierung der Forschung hätte Apple ein Wachstum von null unterstellt.
@@ -1268,7 +1268,7 @@ Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückb
 Modell nicht anzeigt, welche Aktie im folgenden Jahr besser abschneidet als der Markt, auch nicht über drei oder fünf Jahre
 und mit Dividenden (Rangkorrelation −0,01; [5.5](#55-systematischer-rückblick)). Das ist kein Widerspruch zur Methode: Eine
 DCF-Bewertung schätzt den Wert eines Unternehmens, sie sagt nicht, wann sich der Kurs diesem Wert annähert. Bei Apple stieg
-der faire Wert von 2016 bis 2024 von 37,05 \$ auf 120,94 \$ (× 3,3), der Kurs von 29,41 \$ auf 231,78 \$ (× 7,9); das Modell
+der faire Wert von 2016 bis 2024 von 37,05 <span>$</span> auf 120,94 <span>$</span> (× 3,3), der Kurs von 29,41 <span>$</span> auf 231,78 <span>$</span> (× 7,9); das Modell
 stufte die Aktie 2016 als Kauf ein (+26 %), seit einigen Jahren als überbewertet (2024: −48 %), und der Einjahresrückblick zählt
 das als Fehler. Das Ergebnis ist deshalb als Befund zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal.
 Dass das Modell im Median bei nur 57 % des Kurses liegt, hat vor allem zwei Gründe: Erwartungen zu Wachstum und Marge fehlen in

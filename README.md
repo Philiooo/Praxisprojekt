@@ -17,7 +17,7 @@ Tag öffentlich bekannt waren), und ergänzt es um Verfeinerungen nach Damodaran
 ## Kurzfassung
 
 **Umsetzung.** Das Modell des WI-Projekts ist vollständig umgesetzt und mit dessen Rechenweg abgeglichen (Apple
-92,71 $, JPMorgan 323,08 $; der Abgleich besteht in jeder Modellversion). Darüber hinaus folgt es Damodaran in elf
+92,71 <span>$</span>, JPMorgan 323,08 <span>$</span>; der Abgleich besteht in jeder Modellversion). Darüber hinaus folgt es Damodaran in elf
 Punkten: normalisiertes Basisjahr, kapitalisierte Forschung, gesetzlicher Steuersatz, Bottom-up-Beta, Zyklusnormalisierung,
 Leasing, Minderheitsanteile, Wachstumsdeckel mit Reinvestition, Nicht-Banken, Dividendenmodell für Versorger und REITs
 sowie Umsatzmethode für nachhaltig wachsende Unternehmen ([3.8](#38-verfeinerungen-des-modells)). Jede Änderung ist

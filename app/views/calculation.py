@@ -124,6 +124,13 @@ with st.container(border=True):
                 ["Abschreibung kapitalisierte F&E", mrd(x.rd_amortization), files["IS"], src.get("rd")],
                 ["Kapitalisierte F&E (Vorjahr)", mrd(x.rd_asset_prev), files["IS"], src.get("rd")],
                 ["Nutzungsdauer F&E", f"{x.rd_life} Jahre", "Damodaran, R&DConv.xls", src.get("rd_life")],
+                *([["Marketing (Verkauf und Werbung)", mrd(x.mk_expense), files["IS"], period],
+                   ["Abschreibung kapitalisiertes Marketing", mrd(x.mk_amortization), files["IS"], src.get("mk")],
+                   ["Kapitalisiertes Marketing (Vorjahr)", mrd(x.mk_asset_prev), files["IS"], src.get("mk")],
+                   ["Nutzungsdauer Marketing", f"{x.mk_life} Jahre", "eigene Annahme",
+                    "nur bei getrenntem Ausweis; der Posten enthält auch den Vertrieb"]]
+                  if x.mk_expense or x.mk_asset_prev else
+                  [["Marketing", "nicht getrennt", files["IS"], src.get("mk")]]),
                 ["Gesetzlicher Steuersatz", pct(x.marginal_tax_rate), "feste Regel", src.get("marginal_tax_rate")],
                 ["Eigenkapital (Vorjahr)", mrd(x.equity_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
                 ["Schulden (Vorjahr)", mrd(x.debt_prev), files["BS"], "Quartal ein Jahr vor dem letzten"],
@@ -152,7 +159,9 @@ with st.container(border=True):
 # --------------------------------------------------------------------------- 2 Kapitalkosten
 
 if bd and not bd["financial"]:                        # Zeile „Beta bottom-up“ vor den Eigenkapitalkosten
-    beta_row = [["Beta bottom-up", "Branchen-Beta unverschuldet × (1 + (1 − Steuersatz) × Schulden ÷ Börsenwert)",
+    beta_row = [["Beta bottom-up", ("Branchen-Beta ohne Verschuldung und Kasse" if bd.get("cash_corrected")
+                                    else "Branchen-Beta unverschuldet")
+                 + " × (1 + (1 − Steuersatz) × Schulden ÷ Börsenwert)",
                  f"{de(bd['peer_median'], 3)} × (1 + (1 − {pct(bd['tax_rate'])}) × {pct(bd['debt_to_equity'])}); "
                  f"Median aus {bd['peers']} Unternehmen, {bd['group']}", de(x.beta, 3)]]
 elif bd:
@@ -212,6 +221,10 @@ with st.container(border=True):
 
 # --------------------------------------------------------------------------- 3 Cashflow heute
 
+# Bezeichnung der kapitalisierten Posten: Forschung, seit Modell 2.8.0 bei getrennt ausgewiesenem Marketing auch dieses
+inv_name = ("Forschung und Marketing" if c.get("rd_net") and c.get("mk_net") else
+            "Marketing" if c.get("mk_net") else "Forschung")
+
 with st.container(border=True):
     if fcff:
         section(3, "Free Cashflow heute: Wie viel Geld bleibt frei?",
@@ -237,19 +250,27 @@ with st.container(border=True):
             ["FCFF", "EBIT nach Steuern − Netto-Reinvestition",
              f"{mrd(c['after_tax_ebit'])} − ({mrd(c['reinvestment'])})", mrd(c["fcff"])],
         ]
-        if c["rd_net"]:                 # Forschung als Investition (Damodaran): ändert Gewinn und Reinvestition
+        if c["rd_net"] or c["mk_net"]:  # Forschung (und Marketing) als Investition: ändert Gewinn und Reinvestition
+            if c["rd_net"]:
+                rows.append(["Forschung: Netto-Investition", "F&E-Aufwand − Abschreibung der kapitalisierten F&E",
+                             f"{mrd(x.rd_expense)} − {mrd(x.rd_amortization)}", mrd(c["rd_net"])])
+            if c["mk_net"]:
+                rows.append(["Marketing: Netto-Investition", "Marketingaufwand − Abschreibung des kapitalisierten Marketings",
+                             f"{mrd(x.mk_expense)} − {mrd(x.mk_amortization)}", mrd(c["mk_net"])])
             rows += [
-                ["Forschung: Netto-Investition", "F&E-Aufwand − Abschreibung der kapitalisierten F&E",
-                 f"{mrd(x.rd_expense)} − {mrd(x.rd_amortization)}", mrd(c["rd_net"])],
-                ["EBIT nach Steuern inkl. Forschung", "EBIT nach Steuern + Netto-Investition Forschung",
-                 f"{mrd(c['after_tax_ebit'])} + {mrd(c['rd_net'])}", mrd(c["after_tax_ebit_adjusted"])],
-                ["Reinvestition inkl. Forschung", "Netto-Reinvestition + Netto-Investition Forschung",
-                 f"{mrd(c['reinvestment'])} + {mrd(c['rd_net'])}", mrd(c["reinvestment_adjusted"])],
+                [f"EBIT nach Steuern inkl. {inv_name}", f"EBIT nach Steuern + Netto-Investition {inv_name}",
+                 f"{mrd(c['after_tax_ebit'])} + {mrd(c['intangible_net'])}", mrd(c["after_tax_ebit_adjusted"])],
+                [f"Reinvestition inkl. {inv_name}", f"Netto-Reinvestition + Netto-Investition {inv_name}",
+                 f"{mrd(c['reinvestment'])} + {mrd(c['intangible_net'])}", mrd(c["reinvestment_adjusted"])],
             ]
         table(rows)
-        remember(f"Forschung wird wie eine Investition behandelt und über {x.rd_life} Jahre abgeschrieben (Branche, nach Damodaran). Gewinn "
+        remember(f"{inv_name} wird wie eine Investition behandelt und über {x.rd_life if c['rd_net'] else x.mk_life} Jahre "
+                 "abgeschrieben" + (" (Forschung nach Branche, Damodaran; Marketing: eigene Annahme von "
+                                    f"{x.mk_life} Jahren, nur wo getrennt ausgewiesen)" if c["rd_net"] and c["mk_net"] else
+                                    " (Branche, nach Damodaran)" if c["rd_net"] else " (eigene Annahme)")
+                 + ". Gewinn "
                  "und Reinvestition steigen dadurch um denselben Betrag – der FCFF bleibt gleich, aber Wachstum und "
-                 "Kapitalrendite werden richtig gemessen." if c["rd_net"] else
+                 "Kapitalrendite werden richtig gemessen." if c["intangible_net"] else
                  "Ist die Netto-Reinvestition negativ, wurde weniger investiert als abgeschrieben – das erhöht den FCFF."
                  if c["reinvestment"] < 0 else
                  "Je mehr reinvestiert wird, desto weniger bleibt heute frei – dafür wächst das Unternehmen.")
@@ -289,7 +310,7 @@ with st.container(border=True):
                "sich der Branche, die Reinvestition folgt dem Umsatzzuwachs." if c.get("growth_model") else ""))
     used_fundamental = c["g_source"].startswith("fundamental")
     mark = lambda used: "✓ verwendet" if used else "nicht verwendet"
-    earnings_name = "EBIT n. St. inkl. Forschung" if fcff else "Jahresüberschuss"
+    earnings_name = f"EBIT n. St. inkl. {inv_name}" if fcff else "Jahresüberschuss"
     capital_name = "Investiertes Kapital (Vorjahr)" if fcff else "Eigenkapital (Vorjahr)"
     return_name = "Kapitalrendite" if fcff else "Eigenkapitalrendite"
     if normalized:                                   # die Jahre, aus denen der Durchschnitt gebildet wird
@@ -306,12 +327,15 @@ with st.container(border=True):
         cap_name, cap_rate = (("WACC stabil (Abschnitt 6)", c["wacc_stable"]) if x.roc_cap_on_stable_wacc
                               else ("WACC", c["wacc"]))
         rows = [
-            ["Investiertes Kapital", "Eigenkapital + Schulden − Kasse + kapitalisierte F&E (Vorjahr)",
-             f"{mrd(x.equity_prev)} + {mrd(x.debt_prev)} − {mrd(x.cash_prev)} + {mrd(x.rd_asset_prev)}",
+            ["Investiertes Kapital",
+             "Eigenkapital + Schulden − Kasse + kapitalisierte F&E" + (" + kapitalisiertes Marketing" if x.mk_asset_prev else "")
+             + " (Vorjahr)",
+             f"{mrd(x.equity_prev)} + {mrd(x.debt_prev)} − {mrd(x.cash_prev)} + {mrd(x.rd_asset_prev)}"
+             + (f" + {mrd(x.mk_asset_prev)}" if x.mk_asset_prev else ""),
              mrd(c["invested_capital"])],
-            ["Kapitalrendite (ROC) im Basisjahr", "EBIT nach Steuern inkl. Forschung ÷ investiertes Kapital",
+            ["Kapitalrendite (ROC) im Basisjahr", f"EBIT nach Steuern inkl. {inv_name} ÷ investiertes Kapital",
              f"{mrd(c['after_tax_ebit_adjusted'])} ÷ {mrd(c['invested_capital'])}", pct(c["roc_base"], 1)],
-            ["Reinvestitionsquote im Basisjahr", "Reinvestition inkl. Forschung ÷ EBIT nach Steuern inkl. Forschung",
+            ["Reinvestitionsquote im Basisjahr", f"Reinvestition inkl. {inv_name} ÷ EBIT nach Steuern inkl. {inv_name}",
              f"{mrd(c['reinvestment_adjusted'])} ÷ {mrd(c['after_tax_ebit_adjusted'])}",
              pct(c["reinvestment_rate_base"], 1)],
         ]
@@ -340,8 +364,10 @@ with st.container(border=True):
                 f"min({pct(c['revenue_cagr'])}; 30 %)", pct(c["g_start"])]] if c.get("growth_model") else
               [["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Sicherheitsnetz)",
                 f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])]]),
-            ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
-             f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
+            (["Dauerwachstum (stabile Phase)", "risikoloser Zins (Damodaran, Modell 2.8.0)",
+              f"{pct(x.risk_free_rate)}", pct(c["g_stable"])] if x.stable_growth_is_rf else
+             ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
+              f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])]),
             ["Kapitalrendite stabil",
              f"höchstens {cap_name} + {de(EXCESS_RETURN_CAP * 100)} %-Punkte, mindestens WACC stabil (Damodaran)",
              f"max(min({pct(c['roc'], 1)}; {pct(cap_rate)} + {de(EXCESS_RETURN_CAP * 100)} %); "
@@ -372,8 +398,10 @@ with st.container(border=True):
              f"{pct(c['g_historical'])} · {mark(not used_fundamental)}"],
             ["Startwachstum (verwendet)", f"höchstens {de(MAX_START_GROWTH * 100)} % (Sicherheitsnetz)",
              f"min(gewähltes Wachstum; {de(MAX_START_GROWTH * 100)} %)", pct(c["g_start"])],
-            ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
-             f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])],
+            (["Dauerwachstum (stabile Phase)", "risikoloser Zins (Damodaran, Modell 2.8.0)",
+              f"{pct(x.risk_free_rate)}", pct(c["g_stable"])] if x.stable_growth_is_rf else
+             ["Dauerwachstum (stabile Phase)", "kleiner Wert von: risikoloser Zins, Startwachstum (mindestens 0 %)",
+              f"min({pct(x.risk_free_rate)}; {pct(c['g_start'])})", pct(c["g_stable"])]),
             ["Eigenkapitalrendite stabil", f"höchstens EK-Kosten stabil + {de(EXCESS_RETURN_CAP * 100)} %-Punkte, "
              "mindestens EK-Kosten stabil (Damodaran)",
              f"max(min({pct(c['roe'], 1)}; {pct(c['cost_of_equity_stable'])} + {de(EXCESS_RETURN_CAP * 100)} %); "
@@ -395,20 +423,29 @@ with st.container(border=True):
     section(5, "Die nächsten 10 Jahre: Projektion und Abzinsung",
             f"Für jedes Jahr wird der {base_name} mit dem Wachstum fortgeschrieben und daraus der Free Cashflow "
             f"berechnet" + (f" (Umsatz × EBIT-Marge {margin_text} × (1 − Steuersatz), plus "
-                            "Netto-Investition Forschung, × (1 − Reinvestitionsquote)). Der Steuersatz läuft dabei "
+                            f"Netto-Investition {inv_name}, × (1 − Reinvestitionsquote)). Der Steuersatz läuft dabei "
                             f"vom tatsächlichen ({pct(c['tax_rate'], 1)}) zum gesetzlichen Satz "
                             f"({pct(c['tax_rate_stable'], 1)})" if fcff else
                             " (Jahresüberschuss × (1 − Reinvestitionsquote))")
-            + f". Dann wird er mit dem {discount_name} auf heute abgezinst.",
+            + f". Dann wird er mit dem {discount_name} auf heute abgezinst"
+            + (f"; ab Jahr 6 gleitet der {discount_name} in fünf gleichen Schritten auf den der stabilen Phase "
+               "(Damodaran, Modell 2.8.0)." if x.glide_cost_of_capital else "."),
             "Es gibt keine Prognosedaten – jedes Jahr ist eine Fortschreibung aus dem Basisjahr. Der Abzinsfaktor "
             "zeigt, wie stark ein Dollar aus diesem Jahr heute „schrumpft“.")
     tax = lambda p: [pct(p.tax_rate, 1)] if fcff else []          # Steuersatz-Spalte nur im FCFF-Pfad
+    glide = x.glide_cost_of_capital
+    previous_factor = [1.0]
+    def yearly_rate(p) -> list[str]:                              # Kapitalkosten des Jahres = Faktor ÷ Faktor des Vorjahres − 1
+        rate = p.discount_factor / previous_factor[0] - 1
+        previous_factor[0] = p.discount_factor
+        return [pct(rate, 2)] if glide else []
     rows = [[str(start_year + p.year), pct(p.growth), mrd(p.base), *tax(p), pct(p.reinvestment_rate, 1),
-             mrd(p.cash_flow), de(p.discount_factor, 3), mrd(p.present_value)] for p in v.projection]
-    rows.append(["Summe", "", "", *([""] if fcff else []), "", mrd(sum(p.cash_flow for p in v.projection)), "",
-                 mrd(b["pv_cash_flows"])])
+             mrd(p.cash_flow), *yearly_rate(p), de(p.discount_factor, 3), mrd(p.present_value)] for p in v.projection]
+    rows.append(["Summe", "", "", *([""] if fcff else []), "", mrd(sum(p.cash_flow for p in v.projection)),
+                 *([""] if glide else []), "", mrd(b["pv_cash_flows"])])
     table(rows, ("Jahr", "Wachstum", base_name, *(["Steuersatz"] if fcff else []), "Reinv.-Quote", "Free Cashflow",
-                 f"Abzinsfaktor (1 + {discount_name})ⁿ", "Wert heute"))
+                 *([discount_name + " im Jahr"] if glide else []),
+                 "Abzinsfaktor (kumuliert)" if glide else f"Abzinsfaktor (1 + {discount_name})ⁿ", "Wert heute"))
     p1 = v.projection[0]
     if cyclical:
         st.caption(esc(f"Normalisierte Marge: {src.get('cycle')}. Die heutige Marge spiegelt einen Boom, eine Krise "

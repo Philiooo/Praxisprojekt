@@ -5,6 +5,7 @@ das Unternehmen im Investment-Check. Rechnen und Speichern: app/pipeline/screene
 """
 
 from datetime import date, datetime, timezone
+from statistics import median as middle
 
 import pandas as pd
 import streamlit as st
@@ -94,7 +95,7 @@ k[2].metric("Fair bewertet (±20 %)", len(fair), border=True)
 k[3].metric("Überbewertet (≤ −20 %)", len(groups[OVER]), border=True)
 k[4].metric("Nicht bewertbar", len(errors), border=True)
 if shown:
-    median = sorted(r["difference_percent"] for r in shown)[len(shown) // 2]
+    median = middle(r["difference_percent"] for r in shown)           # bei gerader Anzahl der Mittelwert der zwei mittleren
     st.caption(f"Mittlere Abweichung (Median): {'+' if median >= 0 else '−'}{de(abs(median) * 100, 1)} %. "
                "Eine Zeile anklicken, um das Unternehmen im Investment-Check zu öffnen."
                + (f" Rechenzeit beim Bewerten: {de(st.session_state.screen_seconds[day], 0)} s."

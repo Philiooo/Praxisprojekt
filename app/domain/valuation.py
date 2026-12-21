@@ -22,6 +22,12 @@ Weiterentwicklung gegenüber dem WI-Projekt (Modell 2.0, nach Damodaran):
 - Modell 2.6.0: (1) Wird das Startwachstum gedeckelt, sinkt die Reinvestitionsquote mit (cap_reinvestment): Quote =
   Wachstum ÷ ROC. (Wertpapiere bleiben wie im WI-Projekt im investierten Kapital, siehe docs/methodik.md Abschnitt 10.)
   (2) Zahlungsnetzwerke, Börsen, Datenanbieter und Versicherungsmakler zählen nicht als Banken (is_non_bank_financial).
+- Modell 2.8.0, vier Angleichungen an Damodaran, jede mit eigenem Schalter (Standard: aus, damit der WI-Abgleich gilt):
+  (1) stable_growth_is_rf: Dauerwachstum = risikoloser Zins (statt min(Zins; Startwachstum)); (2) glide_cost_of_capital:
+  die Kapitalkosten gleiten in Jahr 6 bis 10 auf die der stabilen Phase (kumulierte Abzinsungsfaktoren); (3) Marketing
+  (mk_*) wird wie die Forschung als Investition kapitalisiert; (4) das kassenbereinigte Beta steckt in inputs.py.
+- Modell 2.8.1 und 2.8.2: Marketing zählt nur, wenn FMP es über Nutzungsdauer + Normalisierungsjahre (8 Jahre) positiv ausweist;
+  negative Werte (GE) und Reihen mit Lücken (Sysco) sind sonst Datenfehler, die den Wert verzerren.
 Fehlen diese Angaben in den Eingaben, rechnen value_fcff und value_fcfe exakt wie im WI-Projekt – so bleibt der
 Abgleich mit den WI-Tabellen (check_valuation.py) gültig.
 """
@@ -41,6 +47,8 @@ MIN_STABLE_GROWTH = 0.0       # Untergrenze für das Dauerwachstum: kein Schrump
 NORMALIZATION_YEARS = 5       # Basisjahr normalisieren: Durchschnitt über so viele Jahre (Damodaran: 5 bis 10)
 MIN_NORMALIZATION_YEARS = 3   # mit weniger Jahren wird nicht normalisiert (einzelnes Basisjahr wie im WI-Projekt)
 RD_LIFE_YEARS = 5             # Nutzungsdauer der F&E, wenn die Branche unbekannt ist (je Branche: rd_life.py)
+MARKETING_LIFE_YEARS = 3      # Modell 2.8.0: Nutzungsdauer des Marketings; eigene Annahme, Damodaran nennt keine Tabelle dafür
+COST_GLIDE_FROM = 5           # Modell 2.8.0: bis Jahr 5 gelten die heutigen Kapitalkosten, danach gleiten sie auf die stabilen
 US_TAX_RATES = ((2018, 0.21), (1993, 0.35))   # gesetzlicher US-Körperschaftsteuersatz (Bund): (gültig ab Jahr, Satz)
 # Modell 2.7.0, Wachstumsunternehmen (Damodaran, Little Book Kap. 5 und 6): Wer nachhaltig schnell wächst, wird über den
 # Umsatz bewertet: Umsatzwachstum (nachhaltig: Minimum aus 3 und 5 Jahren, höchstens GROWTH_START_CAP) hält GROWTH_HIGH_YEARS Jahre und
@@ -51,7 +59,7 @@ GROWTH_TRIGGER = 0.20            # nachhaltiges Umsatzwachstum p. a., ab dem die
 GROWTH_START_CAP = 0.30          # höchstes Startwachstum der Umsatzmethode
 GROWTH_HIGH_YEARS = 5            # Jahre mit dem vollen Startwachstum
 GROWTH_MARGIN_YEARS = 5          # Jahre bis zur Zielmarge
-MODEL_VERSION = "2.7.1"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+MODEL_VERSION = "2.8.2"       # bei jeder Änderung an Formeln oder Parametern erhöhen
 # Modell 2.5: Ist der Eigenkapitalwert <= 0, bricht die Bewertung ab. Aktionäre haften nur mit ihrer Einlage; Damodaran
 # bewertet solche Aktien als Option auf den Unternehmenswert – das setzt dieses Modell nicht um.
 NEGATIVE_EQUITY = "Schulden übersteigen den Unternehmenswert: fairer Wert <= 0"
@@ -173,6 +181,20 @@ def classify(sector: str | None, revenue_growth: float | None, ebit: float | Non
 def interpolate(start: float, target: float, year: int, years: int = FORECAST_YEARS) -> float:
     """Lineare Konvergenz (5.1): Jahr 0 = Startwert, Jahr 10 = Zielwert."""
     return start + (target - start) * year / years
+
+
+def discount_factors(rate: float, rate_stable: float, glide: bool = False) -> list[float]:
+    """Abzinsungsfaktoren für Jahr 1 bis FORECAST_YEARS. Ohne glide (WI-Projekt): (1 + Kapitalkosten) hoch Jahr.
+    Mit glide (Modell 2.8.0, Damodaran): Die Kapitalkosten gelten bis Jahr COST_GLIDE_FROM unverändert und gleiten in den
+    Jahren danach linear auf die der stabilen Phase; die Faktoren sind kumuliert (Produkt der Jahresfaktoren)."""
+    if not glide:
+        return [(1 + rate) ** year for year in range(1, FORECAST_YEARS + 1)]
+    factors, factor = [], 1.0
+    for year in range(1, FORECAST_YEARS + 1):
+        step = max(0, year - COST_GLIDE_FROM) / (FORECAST_YEARS - COST_GLIDE_FROM)
+        factor *= 1 + rate + (rate_stable - rate) * step
+        factors.append(factor)
+    return factors
 
 
 def cap_start_growth(g_start: float, g_source: str, notes: list[str]) -> tuple[float, str]:
@@ -405,6 +427,12 @@ class FcffInputs:
     revenue_cagr: float | None = None           # Modell 2.7.0: nachhaltiges Umsatzwachstum p. a. (Minimum aus 3 und 5 Jahren)
     target_margin: float | None = None          # Modell 2.7.0: EBIT-Marge der Branche (Median der Vergleichsunternehmen)
     growth_sales_to_capital: float | None = None   # Modell 2.7.0: Umsatz ÷ Kapital der Branche (Sektor als Ersatz)
+    stable_growth_is_rf: bool = False           # Modell 2.8.0: Dauerwachstum = risikoloser Zins (Damodaran-Standard)
+    glide_cost_of_capital: bool = False         # Modell 2.8.0: Kapitalkosten gleiten in Jahr 6 bis 10 auf die stabilen
+    mk_expense: float = 0.0                     # Modell 2.8.0: Marketingaufwand des Basisjahres (nur wo getrennt ausgewiesen)
+    mk_amortization: float = 0.0                # Abschreibung des kapitalisierten Marketings im Basisjahr
+    mk_asset_prev: float = 0.0                  # kapitalisiertes Marketing ein Jahr zuvor (Teil des investierten Kapitals)
+    mk_life: int = MARKETING_LIFE_YEARS         # Nutzungsdauer des Marketings in Jahren (nur zur Anzeige)
 
 
 def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float = 0.0,
@@ -441,14 +469,17 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
 
     # --- 1. Kennzahlen des Basisjahres (Tab. 7.2)
     rd_net = x.rd_expense - x.rd_amortization            # Netto-Investition in Forschung (0 ohne F&E-Angaben)
+    mk_net = x.mk_expense - x.mk_amortization            # Modell 2.8.0: Netto-Investition in Marketing (0 ohne Angaben)
+    intangible_net = rd_net + mk_net                     # beides wirkt wie die Forschung auf Gewinn und Reinvestition
     base = free_cash_flow_to_firm(ebit, x.income_tax_expense, x.income_before_tax, x.capex,
-                                  x.depreciation_amortization, x.delta_working_capital, rd_net,
+                                  x.depreciation_amortization, x.delta_working_capital, intangible_net,
                                   loss_without_tax=normalized_margin)
     tax_rate, after_tax_ebit = base["tax_rate"], base["after_tax_ebit"]           # (3.3)
     if base["tax_note"]:
         notes.append(base["tax_note"])
     after_tax_ebit_adjusted = base["after_tax_ebit_adjusted"]                      # inkl. kapitalisierter F&E
-    invested_capital = x.equity_prev + x.debt_prev - x.cash_prev + x.rd_asset_prev # (3.5) + Forschungsvermögen
+    invested_capital = (x.equity_prev + x.debt_prev - x.cash_prev + x.rd_asset_prev  # (3.5) + Forschungsvermögen
+                        + x.mk_asset_prev)                                           # + Marketingvermögen (2.8.0)
     if after_tax_ebit_adjusted <= 0 and not normalized_margin:
         raise ValuationError("EBIT nach Steuern <= 0: FCFF-Modell nicht anwendbar")
     # Modell 2.4: Ist das Kapital in der Bilanz <= 0 (z. B. durch Aktienrückkäufe), sagt Gewinn ÷ Kapital nichts aus.
@@ -529,7 +560,8 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     wacc = equity_weight * cost_of_equity + debt_weight * cost_of_debt + wacc_shift # (2.4)
 
     # --- 4. Stabile Phase (Kap. 3.4)
-    g_stable = floor_stable_growth(min(x.risk_free_rate, g_start), notes)          # (3.18)
+    g_stable = floor_stable_growth(x.risk_free_rate if x.stable_growth_is_rf        # (3.18) Modell 2.8.0: Zins
+                                   else min(x.risk_free_rate, g_start), notes)      # WI: höchstens das Startwachstum
     if g_stable_override is not None:
         g_stable = g_stable_override
     cost_of_equity_stable = x.risk_free_rate + BETA_STABLE * x.equity_risk_premium
@@ -553,12 +585,13 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         notes.append(f"Typ {company_type}: Standardparametrisierung verwendet (WI Kap. 4)")
 
     # --- 5. Projektion über 10 Jahre (Tab. 5.3)
+    factors = discount_factors(wacc, wacc_stable, x.glide_cost_of_capital)          # Modell 2.8.0: optional gleitend
     margin = ebit / x.revenue
     # Modell 2.5: Zielmarge über den Zyklus. Die Margen der Vorjahre stammen aus dem ausgewiesenen EBIT; der Zinsanteil
     # des Leasings wird mit dem heutigen Anteil am Umsatz ergänzt (vor 2019 standen Operating Leases nicht in der Bilanz).
     cycle_margin = x.cycle_margin + lease / x.revenue if x.cycle_margin is not None else None
     margin_stable = cycle_margin if cycle_margin is not None else margin
-    rd_margin = rd_net / x.revenue                       # Netto-Forschungsinvestition je Dollar Umsatz
+    rd_margin = intangible_net / x.revenue               # Netto-Investition in Forschung (und Marketing) je Dollar Umsatz
     revenue = x.revenue
     projection = []
     target_margin = roc_imputed = None
@@ -582,7 +615,7 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
                 roc_imputed = earnings / capital if capital > 0 else None
             capital += reinvestment_year
             rr = reinvestment_year / earnings if earnings > 0 else 0.0
-            factor = (1 + wacc) ** year
+            factor = factors[year - 1]
             projection.append(ProjectionYear(year, growth, rr, revenue, fcff_year, factor, fcff_year / factor, tax_year))
         roc_stable = max(min(roc_imputed if roc_imputed is not None else wacc_stable, wacc_stable + EXCESS_RETURN_CAP),
                          wacc_stable)
@@ -598,14 +631,14 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         revenue = revenue * (1 + growth)
         margin_year = margin_path(margin, cycle_margin, year)                    # zyklisch: Weg zur Zielmarge
         fcff_year = revenue * (margin_year * (1 - tax_year) + rd_margin) * (1 - rr)
-        factor = (1 + wacc) ** year
+        factor = factors[year - 1]
         projection.append(ProjectionYear(year, growth, rr, revenue, fcff_year, factor, fcff_year / factor, tax_year))
 
     # --- 6. Terminal Value (Tab. 5.4)
     after_tax_ebit_11 = projection[-1].base * (margin_stable * (1 - tax_rate_stable) + rd_margin) * (1 + g_stable)
     fcff_11 = after_tax_ebit_11 * (1 - reinvestment_rate_stable)
     terminal_value = fcff_11 / (wacc_stable - g_stable)                             # (3.24)
-    pv_terminal = terminal_value / (1 + wacc) ** FORECAST_YEARS
+    pv_terminal = terminal_value / factors[-1]                                      # Faktor des Jahres 10
 
     # --- 7. Vom Unternehmenswert zum Wert je Aktie
     pv_cash_flows = sum(p.present_value for p in projection)
@@ -632,6 +665,7 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
         # Weiterentwicklung: roc / reinvestment_rate oben sind die VERWENDETEN Werte (normalisiert, falls möglich)
         "roc_base": roc_base, "reinvestment_rate_base": reinvestment_rate_base, "normalized_years": years_used,
         "rd_net": rd_net, "rd_margin": rd_margin, "after_tax_ebit_adjusted": after_tax_ebit_adjusted,
+        "mk_net": mk_net, "intangible_net": intangible_net, "glide": x.glide_cost_of_capital,
         "reinvestment_adjusted": base["reinvestment_adjusted"], "tax_rate_stable": tax_rate_stable,
         # Modell 2.7.0: Umsatzmethode für Wachstumsunternehmen
         "growth_model": growth_mode, "revenue_cagr": x.revenue_cagr, "target_margin": target_margin,
@@ -672,6 +706,8 @@ class FcfeInputs:
     cap_reinvestment: bool = False              # Modell 2.6.0: Reinvestitionsquote folgt dem gedeckelten Wachstum
     company_type: str = "Financial"             # Modell 2.7.0: "Dividend" für REITs und regulierte Versorger
     normalize_loss: bool = False                # Modell 2.7.1: Verlustjahr -> durchschnittlicher Gewinn der Vorjahre
+    stable_growth_is_rf: bool = False           # Modell 2.8.0: Dauerwachstum = risikoloser Zins
+    glide_cost_of_capital: bool = False         # Modell 2.8.0: Eigenkapitalkosten gleiten in Jahr 6 bis 10 auf die stabilen
 
 
 def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float | None = None) -> Valuation:
@@ -727,7 +763,7 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
 
     # --- 3. Eigenkapitalkosten und stabile Phase
     cost_of_equity = x.risk_free_rate + x.beta * x.equity_risk_premium + wacc_shift # (3.12)
-    g_stable = floor_stable_growth(min(x.risk_free_rate, g_start), notes)
+    g_stable = floor_stable_growth(x.risk_free_rate if x.stable_growth_is_rf else min(x.risk_free_rate, g_start), notes)
     if g_stable_override is not None:
         g_stable = g_stable_override
     cost_of_equity_stable = x.risk_free_rate + BETA_STABLE * x.equity_risk_premium + wacc_shift
@@ -742,19 +778,20 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
 
     # --- 4. Projektion über 10 Jahre (Tab. 5.8)
     net_income = x.net_income
+    factors = discount_factors(cost_of_equity, cost_of_equity_stable, x.glide_cost_of_capital)   # Modell 2.8.0
     projection = []
     for year in range(1, FORECAST_YEARS + 1):
         growth = interpolate(g_start, g_stable, year)
         rr = interpolate(equity_reinvestment_rate, equity_reinvestment_rate_stable, year)
         net_income = net_income * (1 + growth)
         fcfe_year = net_income * (1 - rr)
-        factor = (1 + cost_of_equity) ** year
+        factor = factors[year - 1]
         projection.append(ProjectionYear(year, growth, rr, net_income, fcfe_year, factor, fcfe_year / factor))
 
     # --- 5. Terminal Value (Tab. 5.9) und Wert je Aktie
     fcfe_11 = projection[-1].base * (1 + g_stable) * (1 - equity_reinvestment_rate_stable)
     terminal_value = fcfe_11 / (cost_of_equity_stable - g_stable)
-    pv_terminal = terminal_value / (1 + cost_of_equity) ** FORECAST_YEARS
+    pv_terminal = terminal_value / factors[-1]
     pv_cash_flows = sum(p.present_value for p in projection)
     equity_value = pv_cash_flows + pv_terminal          # FCFE führt direkt zum Eigenkapitalwert
     if equity_value <= 0:                             # Modell 2.5: eine Aktie ist nie weniger als 0 wert
@@ -769,7 +806,7 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
         "roe_stable": roe_stable, "equity_reinvestment_rate_stable": equity_reinvestment_rate_stable,
         # Weiterentwicklung: roe / equity_reinvestment_rate oben sind die VERWENDETEN Werte (normalisiert)
         "roe_base": roe_base, "equity_reinvestment_rate_base": equity_reinvestment_rate_base,
-        "normalized_years": years_used,
+        "normalized_years": years_used, "glide": x.glide_cost_of_capital,
     }
     terminal = {"cash_flow_next": fcfe_11, "discount_rate": cost_of_equity_stable, "growth": g_stable,
                 "terminal_value": terminal_value, "present_value": pv_terminal,

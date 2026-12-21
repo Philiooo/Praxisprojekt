@@ -27,6 +27,11 @@ Stichtagsregeln (bewusste Entscheidungen, in der Doku begründen):
 - Minderheitsanteile und Vorzugsaktien (Modell 2.5.5): minorityInterest und preferredStock des letzten Quartals.
 - Nicht-Banken (Modell 2.6.0): Zahlungsnetzwerke, Börsen, Datenanbieter, Versicherungsmakler laufen im FCFF-Pfad; ihre
   Vergleichsgruppe für Beta und Kapitalstruktur sind diese Unternehmen selbst, nicht die Banken (peer_group).
+- Modell 2.8.0: (1) Marketing (sellingAndMarketingExpenses) wird wie die Forschung kapitalisiert, aber nur dort, wo FMP es
+  getrennt ausweist (rund ein Drittel der Unternehmen; sonst steckt es in den Verwaltungskosten). Der Posten enthält auch
+  den Vertrieb, nicht nur Werbung; die Nutzungsdauer von 3 Jahren ist eine eigene Annahme. (2) Das Bottom-up-Beta wird
+  zusätzlich um die Kasse der Vergleichsunternehmen bereinigt (Damodaran: Beta der operativen Geschäfte). (3) Dauerwachstum
+  und gleitende Kapitalkosten: Schalter in den Eingaben (valuation.py).
 """
 
 import statistics
@@ -45,7 +50,7 @@ from app.domain.cycle import (CYCLE_TRANSITION_YEARS, CYCLE_YEARS, Cycle, assess
 from app.domain.fiscal_year import FiscalYear, IncompleteYear, combine_quarters
 from app.domain.index_membership import members_at
 from app.domain.rd_life import RD_LIFE_MAX, rd_life
-from app.domain.valuation import (GROWTH_TRIGGER, MIN_NORMALIZATION_YEARS, NORMALIZATION_YEARS, REPORT_DELAY_DAYS, FcfeInputs, FcffInputs,
+from app.domain.valuation import (GROWTH_TRIGGER, MARKETING_LIFE_YEARS, MIN_NORMALIZATION_YEARS, NORMALIZATION_YEARS, REPORT_DELAY_DAYS, FcfeInputs, FcffInputs,
                                   DIVIDEND_GROUPS, FINANCIAL_SERVICES_SECTOR, NON_BANK_GROUP, PastYear, RatingClass, Valuation,
                                   ValuationError, classify, dividend_group, free_cash_flow_to_firm,
                                   is_non_bank_financial, marginal_tax_rate, peer_group, uses_equity_path, research_asset, shareholder_payout, value_fcfe,
@@ -60,6 +65,10 @@ MIN_PEERS = 5               # weniger Vergleichsunternehmen -> eigene FK-Quote
 MIN_FILING_LAG_DAYS = 10    # Einreichung früher als 10 Tage nach Quartalsende ist unplausibel -> Ersatzregel
 SPARE_QUARTERS = 3          # so viele neueste Quartale können am Stichtag noch nicht eingereicht sein
 RD_FIELD = "researchAndDevelopmentExpenses"
+MARKETING_FIELD = "sellingAndMarketingExpenses"   # Modell 2.8.0; nur bei rund einem Drittel der Unternehmen getrennt ausgewiesen
+CAPITALIZE_MARKETING = True                 # Modell 2.8.x: False = Marketing wie bisher als laufende Kosten (Schalter für Gegenproben)
+CASH_CORRECTED_BETA = True                  # Modell 2.8.0: Beta der Vergleichsunternehmen um Verschuldung UND Kasse bereinigen
+MAX_CASH_RATIO = 0.9                        # Kasse ÷ Unternehmenswert ab hier ist das Beta der Vergleichsfirma nicht mehr brauchbar
 LEASE_FIELD = "capitalLeaseObligations"     # Leasingschulden; in totalDebt enthalten (Modell 2.5.5)
 INCOME_QUARTERS = 4 * (NORMALIZATION_YEARS + RD_LIFE_MAX)       # 5 Jahre Normalisierung + bis zu 10 Jahre F&E davor
 
@@ -148,7 +157,9 @@ def load_statements(db: Database, ticker: str, day: datetime) -> dict:
         raise ValuationError("GuV und Cashflow enden nicht im selben Quartal")
     statements = {"income": income, "income_prev": income_prev, "cash": cash, "balance": balance_all[-1],
                   "balance_prev": balance_all[-5], "last_income_quarter": income_all[-1]}
-    statements["blocks"], statements["rd_by_year"] = year_blocks(income_all, cash_all, balance_all, statements)
+    statements["blocks"], statements["rd_by_year"], statements["mk_by_year"] = year_blocks(
+        income_all, cash_all, balance_all, statements)
+    statements["mk_life"] = MARKETING_LIFE_YEARS
     statements["years"] = yearly_figures(income_all)
     statements["rd_life"], statements["rd_life_source"] = company_rd_life(db, ticker)
     return statements
@@ -217,14 +228,15 @@ def company_rd_life(db: Database, ticker: str) -> tuple[int, str]:
 
 
 def year_blocks(income_all: list[dict], cash_all: list[dict], balance_all: list[dict],
-                base: dict) -> tuple[list[dict], list[float]]:
+                base: dict) -> tuple[list[dict], list[float], list[float]]:
     """Zerlegt die bekannten Quartale rückwärts in Jahresblöcke (je vier Quartale), neuester zuerst.
     Rückgabe: (Blöcke mit GuV, Cashflow und Bilanz des Vorjahres – höchstens CYCLE_YEARS (10, für zyklische
     Unternehmen; sonst werden davon nur NORMALIZATION_YEARS genutzt),
-    F&E-Aufwand je Jahr – so weit die Quartale lückenlos reichen). Block 0 ist das Basisjahr."""
+    F&E-Aufwand je Jahr und Marketingaufwand je Jahr (Modell 2.8.0) – so weit die Quartale lückenlos reichen).
+    Block 0 ist das Basisjahr."""
     cash_by_end = {q["period_end"]: q for q in cash_all}
     balance_by_end = {q["period_end"]: q for q in balance_all}
-    blocks, rd_by_year = [], []
+    blocks, rd_by_year, mk_by_year = [], [], []
     for i in range(len(income_all) // 4):
         end = len(income_all) - 4 * i
         quarters = income_all[end - 4:end]
@@ -233,6 +245,7 @@ def year_blocks(income_all: list[dict], cash_all: list[dict], balance_all: list[
         except IncompleteYear:
             break                                       # Lücke in den Quartalen: ältere Jahre nicht mehr verwenden
         rd_by_year.append(value(income, RD_FIELD, required=False))
+        mk_by_year.append(value(income, MARKETING_FIELD, required=False))
         if i == 0:                                      # Basisjahr: dieselben Objekte wie in der Bewertung
             blocks.append({"income": base["income"], "cash": base["cash"], "balance_prev": base["balance_prev"]})
             continue
@@ -247,20 +260,45 @@ def year_blocks(income_all: list[dict], cash_all: list[dict], balance_all: list[
         except IncompleteYear:
             continue
         blocks.append({"income": income, "cash": cash, "balance_prev": balance_prev})
-    return blocks, rd_by_year
+    return blocks, rd_by_year, marketing_series(mk_by_year)
+
+
+def marketing_series(mk_by_year: list[float], life: int = MARKETING_LIFE_YEARS) -> list[float]:
+    """Marketing zählt nur, wenn FMP es über alle Jahre positiv ausweist, die Abschreibung und Normalisierung brauchen
+    (Nutzungsdauer + Normalisierungsjahre). Sonst fehlen frühere Jahre, und die ganze Ausgabe des Basisjahres würde als
+    Netto-Investition gelten (Sysco: Wert 65 $ → 229 $); negative Werte (GE) sind Datenfehler. Dann gilt: kein Marketing."""
+    needed = life + NORMALIZATION_YEARS
+    if not CAPITALIZE_MARKETING or len(mk_by_year) < needed or any(v <= 0 for v in mk_by_year[:needed]):
+        return [0.0] * len(mk_by_year)
+    return mk_by_year
+
+
+def intangible_net(statements: dict, i: int) -> float:
+    """Netto-Investition des Jahres i (0 = Basisjahr) in Forschung und Marketing: Aufwand minus Abschreibung des bis
+    dahin kapitalisierten Bestands (Modell 2.8.0: Marketing zusätzlich zur Forschung)."""
+    rd, life, mk, mk_life = (statements["rd_by_year"], statements["rd_life"],
+                             statements["mk_by_year"], statements["mk_life"])
+    return (rd[i] - research_asset(rd[i:], life)[1]) + (mk[i] - research_asset(mk[i:], mk_life)[1])
+
+
+def intangible_asset(statements: dict, i: int) -> float:
+    """Kapitalisierte Forschung und Marketing am Ende des Jahres i (0 = Basisjahr; 1 = Beginn des Basisjahres)."""
+    rd, life, mk, mk_life = (statements["rd_by_year"], statements["rd_life"],
+                             statements["mk_by_year"], statements["mk_life"])
+    return research_asset(rd[i:], life)[0] + research_asset(mk[i:], mk_life)[0]
 
 
 def fcff_past_years(statements: dict) -> list[PastYear]:
     """Je Jahresblock Gewinn, Reinvestition und Kapital für die Normalisierung im FCFF-Pfad – mit kapitalisierter
     F&E, sonst dieselben Formeln wie im Basisjahr. Verlustjahre zählen mit Steuersatz 0."""
-    rd, life, years = statements["rd_by_year"], statements["rd_life"], []
+    years = []
     for i, block in enumerate(statements["blocks"]):
-        rd_net = rd[i] - research_asset(rd[i:], life)[1]
+        rd_net = intangible_net(statements, i)           # Forschung und (seit 2.8.0) Marketing
         try:
             base = fcff_from_statements(block["income"], block["cash"], rd_net, loss_without_tax=True)
             balance = block["balance_prev"]
             capital = (value(balance, "totalStockholdersEquity") + value(balance, "totalDebt")
-                       - value(balance, "cashAndCashEquivalents") + research_asset(rd[i + 1:], life)[0])
+                       - value(balance, "cashAndCashEquivalents") + intangible_asset(statements, i + 1))
         except ValuationError:
             break                                       # Wert fehlt: ältere Jahre nicht mehr verwenden
         years.append(PastYear(f"{block['income'].period_start:%m/%Y}–{block['income'].period_end:%m/%Y}",
@@ -375,11 +413,39 @@ def cached_debt_ratio(db: Database, ticker: str, day: datetime) -> float | None:
     return _debt_ratio_cache[(ticker, day)]
 
 
+def market_cash_ratio(db: Database, ticker: str, day: datetime) -> float | None:
+    """Kasse und kurzfristige Wertpapiere ÷ (Börsenwert + Schulden) zum Stichtag (für das kassenbereinigte Beta,
+    Modell 2.8.0); None, wenn Daten fehlen. Dieselben Quartale und Kurse wie market_debt_ratio."""
+    income = known_quarters(db, ticker, "income_statement", day, count=1)
+    balance = get_last_quarters(db, ticker, "balance_sheet", income[0]["period_end"], count=1) if income else []
+    price = get_price_on_or_before(db, ticker, day)
+    if not balance or not income or price is None or (day - price["date"]).days > MAX_PRICE_AGE_DAYS:
+        return None
+    data, shares = balance[0]["data"], income[0]["data"].get("weightedAverageShsOutDil")
+    debt = data.get("totalDebt")
+    cash = data.get("cashAndShortTermInvestments")
+    if cash is None:
+        cash = (data.get("cashAndCashEquivalents") or 0) + (data.get("shortTermInvestments") or 0)
+    if debt is None or not shares:
+        return None
+    total = price["close"] * shares + debt
+    return cash / total if total > 0 else None
+
+
+_cash_ratio_cache: dict[tuple[str, datetime], float | None] = {}
+
+
+def cached_cash_ratio(db: Database, ticker: str, day: datetime) -> float | None:
+    if (ticker, day) not in _cash_ratio_cache:
+        _cash_ratio_cache[(ticker, day)] = market_cash_ratio(db, ticker, day)
+    return _cash_ratio_cache[(ticker, day)]
+
+
 # --------------------------------------------------------------------------- Bottom-up-Beta (Modell 2.3)
 
 _returns_cache: dict[str, dict[int, float]] = {}
 _industry_cache: dict[str, str | None] = {}
-_peer_beta_cache: dict[tuple[str, datetime, bool], tuple[float | None, int]] = {}
+_peer_beta_cache: dict[tuple[str, datetime, bool, bool], tuple[float | None, int]] = {}
 _sales_to_capital_cache: dict[tuple[str, datetime], tuple[float | None, int]] = {}
 
 
@@ -400,7 +466,10 @@ def industry_of(db: Database, ticker: str) -> str | None:
 
 def peer_betas(db: Database, tickers: list[str], day: datetime, financial: bool) -> list[float]:
     """Regressions-Beta je Vergleichsunternehmen; außer bei Banken um die Verschuldung bereinigt
-    (Schulden ÷ Börsenwert am Stichtag, gesetzlicher Steuersatz). Unternehmen ohne Beta oder FK-Quote fallen weg."""
+    (Schulden ÷ Börsenwert am Stichtag, gesetzlicher Steuersatz) und seit 2.8.0 zusätzlich um die Kasse: Das Beta der
+    operativen Geschäfte ist das unverschuldete Beta ÷ (1 − Kasse ÷ Unternehmenswert), weil Kasse kein Risiko trägt und
+    das Beta der Aktie verdünnt (Damodaran). Unternehmen ohne Beta oder FK-Quote fallen weg, ebenso solche, deren Kasse
+    fast den ganzen Unternehmenswert ausmacht (MAX_CASH_RATIO)."""
     market, tax = all_monthly_returns(db, MARKET_INDEX, day), marginal_tax_rate(day.year)
     betas = []
     for t in tickers:
@@ -412,7 +481,14 @@ def peer_betas(db: Database, tickers: list[str], day: datetime, financial: bool)
             continue
         ratio = cached_debt_ratio(db, t, day)
         if ratio is not None and ratio < 1:
-            betas.append(unlever(estimate.beta, ratio / (1 - ratio), tax))
+            unlevered = unlever(estimate.beta, ratio / (1 - ratio), tax)
+            if CASH_CORRECTED_BETA:
+                cash = cached_cash_ratio(db, t, day)
+                if cash is not None:
+                    if cash >= MAX_CASH_RATIO:
+                        continue
+                    unlevered /= 1 - max(cash, 0.0)
+            betas.append(unlevered)
     return betas
 
 
@@ -430,7 +506,7 @@ def bottom_up_beta(db: Database, company: dict, day: datetime, financial: bool) 
     if industry and sector != NON_BANK_GROUP:
         groups.insert(0, (f"Branche „{industry}“", [t for t in sector_peers if industry_of(db, t) == industry]))
     for label, tickers in groups:
-        key = (label, day, financial)
+        key = (label, day, financial, CASH_CORRECTED_BETA)
         if key not in _peer_beta_cache:
             betas = peer_betas(db, tickers, day, financial)
             _peer_beta_cache[key] = (peer_median(betas), len(betas))
@@ -449,7 +525,7 @@ def apply_bottom_up(db: Database, company: dict, day: datetime, m: dict, financi
         return {}, ["Zu wenige Vergleichsunternehmen mit Beta – eigenes Beta statt Bottom-up-Beta"]
     median, count, group = result
     detail = {"own": m["beta"], "own_source": m["sources"]["beta"], "peer_median": median, "peers": count,
-              "group": group, "financial": financial}
+              "group": group, "financial": financial, "cash_corrected": CASH_CORRECTED_BETA and not financial}
     if financial:                                    # Banken: Schulden gehören zum Geschäft, keine Bereinigung
         m["beta"] = median
         m["sources"]["beta"] = f"Bottom-up: Median der Betas, {group} (n = {count})"
@@ -457,8 +533,8 @@ def apply_bottom_up(db: Database, company: dict, day: datetime, m: dict, financi
         tax = marginal_tax_rate(day.year)
         m["beta"] = relever(median, debt_to_equity, tax)
         detail.update(debt_to_equity=debt_to_equity, tax_rate=tax)
-        m["sources"]["beta"] = (f"Bottom-up: Median der unverschuldeten Betas, {group} (n = {count}), "
-                                f"mit eigener Verschuldung")
+        m["sources"]["beta"] = (f"Bottom-up: Median der {'um Verschuldung und Kasse bereinigten' if CASH_CORRECTED_BETA else 'unverschuldeten'} "
+                                f"Betas, {group} (n = {count}), mit eigener Verschuldung")
     m["sources"]["beta_own"] = f"{detail['own']:.3f} – {detail['own_source']}"
     return detail, []
 
@@ -470,7 +546,7 @@ def own_sales_to_capital(db: Database, ticker: str, day: datetime) -> float | No
         s = load_statements(db, ticker, day)
         b = s["balance_prev"]
         capital = (value(b, "totalStockholdersEquity") + value(b, "totalDebt") - value(b, "cashAndCashEquivalents")
-                   + research_asset(s["rd_by_year"][1:], s["rd_life"])[0])
+                   + intangible_asset(s, 1))
         revenue = value(s["income"], "revenue")
     except (ValuationError, KeyError, ZeroDivisionError):
         return None
@@ -594,14 +670,14 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
 
     income, cash, balance, balance_prev = s["income"], s["cash"], s["balance"], s["balance_prev"]
     # Weiterentwicklung nach Damodaran: F&E kapitalisieren, Basisjahr normalisieren, gesetzlicher Steuersatz
-    rd, life = s["rd_by_year"], s["rd_life"]
+    rd, life, mk, mk_life = s["rd_by_year"], s["rd_life"], s["mk_by_year"], s["mk_life"]
     past_years = fcff_past_years(s)
     if len(past_years) < MIN_NORMALIZATION_YEARS:
         notes.append(f"Nur {len(past_years)} Jahr(e) Daten – Basisjahr nicht normalisiert")
     if rd[0] > 0 and len(rd) <= life:
         notes.append(f"F&E-Aufwand nur für {len(rd)} Jahr(e) vorhanden – kapitalisierte Forschung unterschätzt")
     capital_prev = (value(balance_prev, "totalStockholdersEquity") + value(balance_prev, "totalDebt")
-                    - value(balance_prev, "cashAndCashEquivalents") + research_asset(rd[1:], life)[0])
+                    - value(balance_prev, "cashAndCashEquivalents") + intangible_asset(s, 1))
     sales_to_capital, sales_to_capital_source = None, None
     if capital_prev <= 0:                             # Modell 2.4: Kapital in der Bilanz unbrauchbar
         peers = industry_sales_to_capital(db, company, day)
@@ -657,6 +733,12 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
         rd_amortization=research_asset(rd, life)[1],
         rd_asset_prev=research_asset(rd[1:], life)[0],
         rd_life=life,
+        mk_expense=mk[0],
+        mk_amortization=research_asset(mk, mk_life)[1],
+        mk_asset_prev=research_asset(mk[1:], mk_life)[0],
+        mk_life=mk_life,
+        stable_growth_is_rf=True,
+        glide_cost_of_capital=True,
         roc_cap_on_stable_wacc=True,
         sales_to_capital=sales_to_capital,
         cycle_margin=cycle_margin,
@@ -676,6 +758,8 @@ def collect_fcff_inputs(db: Database, ticker: str, day: datetime, company: dict,
                "marginal_tax_rate": f"US-Körperschaftsteuer (Bund) {day.year}",
                "rd": f"F&E-Aufwand aus {len(rd)} Jahren, Nutzungsdauer {life} Jahre",
                "rd_life": s["rd_life_source"],
+               "mk": (f"Marketingaufwand aus {len(mk)} Jahren, Nutzungsdauer {mk_life} Jahre (eigene Annahme)"
+                      if mk[0] > 0 else "Marketing wird bei FMP nicht getrennt ausgewiesen (steckt in den Verwaltungskosten)"),
                "lease": "Quartal ein Jahr vor dem letzten; in den Schulden enthalten",
                "normalization": normalization_source(past_years, CYCLE_YEARS if cycle_margin is not None
                                                      else NORMALIZATION_YEARS)}
@@ -730,6 +814,8 @@ def collect_fcfe_inputs(db: Database, ticker: str, day: datetime, company: dict,
         cap_reinvestment=True,
         company_type="Dividend" if dividend else "Financial",
         normalize_loss=True,
+        stable_growth_is_rf=True,
+        glide_cost_of_capital=True,
     )
     sources = {"base_period": f"{s['income'].period_start:%m/%Y}–{s['income'].period_end:%m/%Y}",
                **m["sources"], "known": known_source(s["last_income_quarter"]),

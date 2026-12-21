@@ -2,7 +2,7 @@
 
 Stichtagsregel wie in der Bewertung: Es zählen nur Quartale, die am Stichtag bekannt waren (known_at).
 Die letzte Spalte sind die letzten vier bekannten Quartale (TTM). Die Kapitalrendite enthält wie in der Bewertung
-die kapitalisierte Forschung und Entwicklung.
+die kapitalisierte Forschung und Entwicklung und (Modell 2.8.0) das kapitalisierte Marketing.
 """
 
 import statistics
@@ -13,8 +13,9 @@ from pymongo.database import Database
 from app.db.repository import get_all_quarters
 from app.domain.fiscal_year import all_fiscal_years, combine_quarters
 from app.domain.valuation import ValuationError, research_asset, shareholder_payout
-from app.pipeline.inputs import (RD_FIELD, company_rd_life, fcff_from_statements, fcff_past_years, known_at,
-                                 load_statements, net_share_repurchases, value)
+from app.domain.valuation import MARKETING_LIFE_YEARS
+from app.pipeline.inputs import (MARKETING_FIELD, RD_FIELD, company_rd_life, marketing_series, fcff_from_statements, fcff_past_years,
+                                 known_at, load_statements, net_share_repurchases, value)
 
 YEARS = 10
 FILING_WINDOW = timedelta(days=75)      # so lange nach Geschäftsjahresende ist der Jahresbericht eingereicht
@@ -34,11 +35,12 @@ def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) ->
     income_years, _ = all_fiscal_years(income_q)
     cash_by_end = {c.period_end: c for c in all_fiscal_years(cash_q)[0]}
     rd_years = [value(y, RD_FIELD, required=False) for y in income_years]          # chronologisch
+    mk_years = [value(y, MARKETING_FIELD, required=False) for y in income_years]   # Modell 2.8.0
     life = company_rd_life(db, ticker)[0]                                          # Nutzungsdauer je Branche
-    # (GuV, Cashflow, F&E-Aufwand je Jahr – neuestes zuerst)
-    pairs = [(inc, cash_by_end[inc.period_end], rd_years[k::-1]) for k, inc in enumerate(income_years)
+    # (GuV, Cashflow, F&E-Aufwand je Jahr, Marketingaufwand je Jahr – neuestes zuerst)
+    pairs = [(inc, cash_by_end[inc.period_end], rd_years[k::-1], marketing_series(mk_years[k::-1])) for k, inc in enumerate(income_years)
              if inc.period_end in cash_by_end][-YEARS:]
-    pairs.append((combine_quarters(income_q[-4:], "TTM"), combine_quarters(cash_q[-4:], "TTM"), None))
+    pairs.append((combine_quarters(income_q[-4:], "TTM"), combine_quarters(cash_q[-4:], "TTM"), None, None))
     try:                                                # TTM: dieselbe Kapitalrendite wie in der Bewertung
         base_year = fcff_past_years(load_statements(db, ticker, day))[0]
     except (ValuationError, IndexError):
@@ -49,7 +51,7 @@ def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) ->
         return max(before, key=lambda q: q["period_end"])["data"] if before else None
 
     rows = []
-    for inc, cf, rd in pairs:
+    for inc, cf, rd, mk in pairs:
         b, b_prev = balance_at(inc.period_end), balance_at(inc.period_end - timedelta(days=360))
         if b is None:
             continue
@@ -64,9 +66,12 @@ def yearly_figures(db: Database, ticker: str, day: datetime, financial: bool) ->
             roc = base_year.earnings / base_year.capital if base_year and base_year.capital > 0 else None
         elif base and b_prev:                        # Geschäftsjahr: F&E kapitalisieren wie in der Bewertung
             capital = {"equity": b_prev["totalStockholdersEquity"], "debt": b_prev.get("totalDebt", 0),
-                       "cash": b_prev.get("cashAndCashEquivalents", 0), "research": research_asset(rd[1:], life)[0]}
-            invested = capital["equity"] + capital["debt"] - capital["cash"] + capital["research"]
-            earnings = base["after_tax_ebit"] + rd[0] - research_asset(rd, life)[1]
+                       "cash": b_prev.get("cashAndCashEquivalents", 0), "research": research_asset(rd[1:], life)[0],
+                       "marketing": research_asset(mk[1:], MARKETING_LIFE_YEARS)[0]}
+            invested = (capital["equity"] + capital["debt"] - capital["cash"] + capital["research"]
+                        + capital["marketing"])
+            earnings = (base["after_tax_ebit"] + rd[0] - research_asset(rd, life)[1]
+                        + mk[0] - research_asset(mk, MARKETING_LIFE_YEARS)[1])
             roc = earnings / invested if invested > 0 else None
         else:
             roc = None

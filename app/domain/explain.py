@@ -162,7 +162,7 @@ def cash_tip(prev: dict | None, cur: dict, financial: bool, cash_name: str) -> s
 # --------------------------------------------------------------------------- Grafik 3
 
 CAPITAL_NAMES = {"equity": "Eigenkapital", "debt": "Schulden", "cash": "Kasse (abgezogen)",
-                 "research": "kapitalisierte F&E"}
+                 "research": "kapitalisierte F&E", "marketing": "kapitalisiertes Marketing"}
 
 
 def return_tip(prev: dict | None, cur: dict, cost: float | None, financial: bool) -> str:
@@ -179,7 +179,7 @@ def return_tip(prev: dict | None, cur: dict, cost: float | None, financial: bool
         parts = [("Jahresüberschuss", prev["net_income"], cur["net_income"]),
                  ("Eigenkapital (Jahresbeginn)", prev["equity_prev"], cur["equity_prev"])]
     else:
-        parts = [("Gewinn (EBIT nach Steuern, mit F&E)", prev.get("roc_earnings"), cur.get("roc_earnings")),
+        parts = [("Gewinn (EBIT nach Steuern, mit F&E und Marketing)", prev.get("roc_earnings"), cur.get("roc_earnings")),
                  ("Kapital (Jahresbeginn)", prev.get("roc_capital"), cur.get("roc_capital"))]
     if any(a is None or b is None for _, a, b in parts):
         return "<br>".join(lines)

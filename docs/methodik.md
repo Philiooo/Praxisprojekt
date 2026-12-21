@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.7.1**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.8.2**.
 
 ## Inhalt
 
@@ -55,6 +55,8 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `NORMALIZATION_YEARS` | 5 | Jahre für das normalisierte Basisjahr | Damodaran: fünf bis zehn Jahre; WI 9.5.6 |
 | `MIN_NORMALIZATION_YEARS` | 3 | Mindestzahl Jahre, sonst einzelnes Basisjahr | Annahme: Mittelwert aus zwei Jahren wäre kaum stabiler |
 | `RD_LIFE_YEARS` | 5 | Nutzungsdauer der F&E, wenn die Branche unbekannt ist oder im Profil fehlt | Standardwert; sonst je Branche nach Damodaran (`app/domain/rd_life.py`, Abschnitt 13) |
+| `MARKETING_LIFE_YEARS` | 3 | Nutzungsdauer des Marketings (2.8.0), wie die Forschung linear abgeschrieben | eigene Annahme; Damodaran nennt dafür keine Tabelle |
+| `COST_GLIDE_FROM` | 5 | bis Jahr 5 gilt der heutige WACC, danach gleitet er in fünf Schritten auf den stabilen (2.8.0) | Damodaran |
 | `US_TAX_RATES` | 21 % ab 2018, 35 % davor | gesetzlicher Körperschaftsteuersatz des Bundes | Tax Cuts and Jobs Act 2017; Steuern der Bundesstaaten nicht enthalten |
 | `REPORT_DELAY_DAYS` | 45 | Ersatzregel für die Veröffentlichung eines Quartals | SEC-Frist 10-Q: 40 Tage |
 | `return_floor` | an (2.5) | stabile Kapital- bzw. Eigenkapitalrendite mindestens die Kapitalkosten der stabilen Phase | Damodaran: auf Dauer keine Rendite unter den Kapitalkosten |
@@ -83,6 +85,10 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `MIN_PEERS` | 5 | Mindestzahl Vergleichsunternehmen für den Branchenmedian der FK-Quote |
 | `MARKET_INDEX` | `^GSPC` | Marktportfolio für Beta und Rückblick |
 | `LEASE_FIELD` | `capitalLeaseObligations` | Leasingschulden (2.5.5), aus der Bilanz ein Jahr vor dem letzten Quartal; in `totalDebt` bereits enthalten |
+| `MARKETING_FIELD` | `sellingAndMarketingExpenses` | Marketingaufwand (2.8.0); nur bei rund einem Drittel der Unternehmen getrennt ausgewiesen, enthält auch Vertriebskosten |
+| `CAPITALIZE_MARKETING` | an | Schalter: aus = Marketing wie bisher laufende Kosten (für Gegenproben); Marketing zählt nur, wenn FMP es über Nutzungsdauer + Normalisierungsjahre (3 + 5 = 8 Jahre) durchgehend positiv ausweist (2.8.1, 2.8.2) |
+| `CASH_CORRECTED_BETA` | an | Schalter: Beta der Vergleichsunternehmen zusätzlich um die Kasse bereinigen (2.8.0) |
+| `MAX_CASH_RATIO` | 0,9 | Vergleichsunternehmen mit Kasse ÷ Unternehmenswert ab hier entfallen im Beta |
 
 ### Nutzungsdauer der F&E (`app/domain/rd_life.py`)
 
@@ -100,6 +106,9 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `BETA_MONTHS` | 60 | Monatsrenditen in der Regression (Damodaran: zwei bis fünf Jahre) |
 | `BETA_MIN_MONTHS` | 36 | weniger Monate → keine Regression, Beta aus dem FMP-Profil |
 | `BOTTOM_UP_MIN_PEERS` | 5 | Mindestzahl Vergleichsunternehmen mit Beta: erst Branche, dann Sektor, sonst eigenes Beta |
+
+Seit 2.8.0 (`peer_betas` in `inputs.py`): unverschuldetes Beta ÷ (1 − Kasse ÷ (Börsenwert + Schulden)); die Kasse (Kasse und kurzfristige Wertpapiere)
+kommt aus derselben Bilanz und demselben Kurs wie die FK-Quote. Gilt für alle Gruppen außer Banken und Versicherern.
 
 ### Investment-Check (`app/domain/scorecard.py`, `app/pipeline/check.py`)
 
@@ -227,32 +236,34 @@ Umsetzung: `value_fcff` in `domain/valuation.py`. Jeder Schritt erscheint mit Za
 | Netto-Reinvestition | CapEx − Abschreibungen + ΔWorking Capital | Tab. 5.2 |
 | FCFF | EBIT nach Steuern − Netto-Reinvestition | (3.6) |
 | Netto-Investition Forschung | F&E-Aufwand − Abschreibung der kapitalisierten F&E | – (2.0.0) |
+| Netto-Investition Marketing | Marketingaufwand − Abschreibung des kapitalisierten Marketings (3 Jahre); 0, wo FMP es nicht lückenlos positiv ausweist; geht wie die Forschung in Gewinn und Reinvestition ein | – (2.8.0 bis 2.8.2) |
 | Forschungsvermögen | $\sum_{k=0}^{n-1} R_{-k}\,(n-k)/n$ mit $R_{-k}$ = F&E-Aufwand vor $k$ Jahren | – (2.0.0) |
-| Investiertes Kapital | Eigenkapital + Schulden − Kasse (Vorjahr) + Forschungsvermögen (Vorjahr) | (3.5) |
+| Investiertes Kapital | Eigenkapital + Schulden − Kasse (Vorjahr) + Forschungsvermögen (Vorjahr) + Marketingvermögen (Vorjahr, 2.8.0) | (3.5) |
 | Kapitalrendite (ROC) | (EBIT nach Steuern + Netto-Investition Forschung) ÷ investiertes Kapital | (3.1) |
 | Kapitalrendite bei Kapital ≤ 0 | (EBIT nach Steuern + Netto-Investition Forschung) ÷ Umsatz × Median(Umsatz ÷ Kapital) der Branche | – (2.4.0) |
 | Reinvestitionsquote | (Netto-Reinvestition + Netto-Investition Forschung) ÷ Gewinn wie in der Zeile darüber | (3.4) |
 | Normalisierung | ROC = Σ Gewinn ÷ Σ Kapital, Reinvestitionsquote = Σ Reinvestition ÷ Σ Gewinn über bis zu 5 Jahre; Gewinn je Jahr inkl. Zinsanteil Leasing × (1 − $t_{\text{gesetzlich}}$) (2.5.5) | – (2.0.0) |
 | Startwachstum | Reinvestitionsquote × ROC, höchstens 15 % | (3.2) |
-| Beta (bottom-up) | Median der um die Verschuldung bereinigten Betas der Vergleichsgruppe × $(1 + (1-t_{\text{gesetzlich}})\,D/E)$ | – (2.3.0) |
+| Beta (bottom-up) | Median der um Verschuldung und Kasse bereinigten Betas der Vergleichsgruppe (unverschuldetes Beta ÷ (1 − Kasse ÷ Unternehmenswert), seit 2.8.0) × $(1 + (1-t_{\text{gesetzlich}})\,D/E)$ | – (2.3.0, 2.8.0) |
 | Eigenkapitalkosten | $r_f + \beta \cdot \text{ERP}$ | (3.12) |
 | Rating, Aufschlag | Zinsdeckung EBIT ÷ Zinsaufwand → Klasse der ICR-Tabelle | (3.14) |
 | Fremdkapitalkosten | $(r_f + \text{Aufschlag}) \cdot (1 - t_{\text{gesetzlich}})$ | (3.13) |
 | WACC | Gewichte aus Börsenwert und Schulden | (2.4), (3.15), (3.16) |
-| Dauerwachstum | $\max(0,\ \min(r_f,\ g_{\text{start}}))$ | (3.18) |
+| Dauerwachstum | $\max(0,\ r_f)$ seit 2.8.0 (Schalter `stable_growth_is_rf`); WI-Rechenweg und bis 2.7.1: $\max(0,\ \min(r_f,\ g_{\text{start}}))$ | (3.18), geändert (2.8.0) |
 | ROC stabil | $\min(\text{ROC},\ \text{WACC}_{\text{stabil}} + 5\,\%)$; im WI-Rechenweg mit dem heutigen WACC | (3.17), angepasst (2.2.0) |
 | Reinvestitionsquote stabil | Dauerwachstum ÷ ROC stabil | (3.19) |
 | WACC stabil | $\beta = 1$, FK-Quote = Branchenmedian | (3.20) |
 | Projektion je Jahr | Umsatz wächst mit dem Wachstum des Jahres; FCFF = Umsatz × (EBIT-Marge × (1 − Steuersatz des Jahres) + F&E-Marge) × (1 − Reinvestitionsquote des Jahres) | Tab. 5.3 |
 | Konvergenz | Wachstum, Reinvestitionsquote und Steuersatz laufen linear in zehn Schritten vom Start- zum Zielwert | (5.1) |
-| Terminal Value | FCFF$_{11}$ ÷ (WACC stabil − Dauerwachstum), abgezinst mit dem WACC über 10 Jahre | (3.24) |
+| Abzinsfaktor | WI-Rechenweg: $(1+\text{WACC})^t$. Seit 2.8.0 (Schalter `glide_cost_of_capital`): Produkt der Jahresfaktoren; der Satz ist bis Jahr 5 der WACC und gleitet danach in fünf gleichen Schritten auf den WACC stabil | (3.25), geändert (2.8.0) |
+| Terminal Value | FCFF$_{11}$ ÷ (WACC stabil − Dauerwachstum), abgezinst mit dem Abzinsfaktor des Jahres 10 (WI-Rechenweg: $(1+\text{WACC})^{10}$) | (3.24) |
 | Unternehmenswert | Barwerte Jahre 1–10 + Barwert Terminal Value | (3.25) |
 | Eigenkapitalwert | Unternehmenswert + Kasse + kurz- und langfristige Wertpapiere − Schulden (inkl. Leasing) − Minderheitsanteile − Vorzugsaktien | (3.26), ergänzt (2.5.5) |
 | Wert je Aktie | Eigenkapitalwert ÷ verwässerte Aktienanzahl | – |
 
 **Einheitliche Marge.** Die EBIT-Marge und die F&E-Marge des Basisjahres gelten unverändert für alle zehn Jahre
-(WI Kap. 5.1.3). Die F&E-Kapitalisierung ändert den FCFF nicht, nur Kapitalrendite, Reinvestitionsquote und
-damit das Wachstum.
+(WI Kap. 5.1.3). Die F&E-Kapitalisierung (und seit 2.8.0 die des Marketings) ändert den FCFF nicht, nur Kapitalrendite,
+Reinvestitionsquote und damit das Wachstum.
 
 ---
 
@@ -272,7 +283,7 @@ Kapital; das Modell arbeitet deshalb mit dem Eigenkapital (WI Kap. 8).
 | Eigenkapitalkosten | $r_f + \beta \cdot \text{ERP}$, stabile Phase mit $\beta = 1$; $\beta$ = Median der Betas der Vergleichsgruppe, ohne Bereinigung um die Verschuldung (2.3.0) | (3.12) |
 | ROE stabil | $\min(\text{ROE},\ \text{EK-Kosten stabil} + 5\,\%)$ | (3.22) |
 | Reinvestitionsquote stabil | Dauerwachstum ÷ ROE stabil | (3.23) |
-| Terminal Value, Wert je Aktie | FCFE$_{11}$ ÷ (EK-Kosten stabil − Dauerwachstum); Summe der Barwerte = Eigenkapitalwert | Tab. 5.9 |
+| Terminal Value, Wert je Aktie | FCFE$_{11}$ ÷ (EK-Kosten stabil − Dauerwachstum); Summe der Barwerte = Eigenkapitalwert; seit 2.8.0 wie im FCFF-Pfad Dauerwachstum = Zins und gleitende Abzinsung (Eigenkapitalkosten statt WACC) | Tab. 5.9 |
 
 Durch die Normalisierung über fünf Jahre ist auch die in WI 9.5.6 geplante Normalisierung der Aktienrückkäufe
 im FCFE-Pfad abgedeckt: Rückkäufe gehen über die Reinvestitionsquote als Fünf-Jahres-Summe ein.
@@ -443,9 +454,9 @@ bewertbar (davon 33 „Schulden übersteigen den Unternehmenswert“), Median de
 Apple unverändert 120,23 <span>$</span>, JPMorgan (FCFE) unverändert.
 
 Wirkung von 2.6.0 am 16.10.2024 (Bewertungsübersicht, 2.5.5 → 2.6.0, gleicher Datenstand): 455 statt 453 bewertet,
-45 statt 47 nicht bewertbar; 29 Werte ändern sich um mehr als 1 %, 15 um mehr als 10 % (Visa 113 → 240 $, Mastercard
-218 → 311 $, Moody's 243 → 135 $, S&P Global 100 → 109 $); MSCI und Constellation Energy werden bewertbar; Apple
-(120,94 $) und JPMorgan (305,87 $) unverändert.
+45 statt 47 nicht bewertbar; 29 Werte ändern sich um mehr als 1 %, 15 um mehr als 10 % (Visa 113 → 240 <span>$</span>, Mastercard
+218 → 311 <span>$</span>, Moody's 243 → 135 <span>$</span>, S&P Global 100 → 109 <span>$</span>); MSCI und Constellation Energy werden bewertbar; Apple
+(120,94 <span>$</span>) und JPMorgan (305,87 <span>$</span>) unverändert.
 
 **Version 2.7.0 (15.12.2026): Dividendenmodell und Umsatzmethode.** Beide Regeln folgen dem Buch (Damodaran,
 Little Book, Kap. 5 und 6); das Praxisprojekt darf hier vom WI-Konzept abweichen. Das Dashboard ist bis auf
@@ -458,7 +469,7 @@ oder „Diversified Utilities“. Nicht dabei: Independent Power Producers, Immo
 Banken (`value_fcfe`: FCFE = Dividenden + Netto-Rückkäufe, Abzinsung mit den Eigenkapitalkosten), Typ „Dividend“. Eigene
 Vergleichsgruppen „REITs“ und „Regulierte Versorger“. Beta: Median der unverschuldeten Betas der Gruppe, mit der
 eigenen Verschuldung (Schulden ÷ Börsenwert) wieder aufgesetzt, anders als bei Banken. Wirkung am 16.10.2024: 465
-statt 455 bewertet (470 mit 2.7.1, das Verlustjahre im Eigenkapitalpfad über den Durchschnitt der Vorjahre rechnet) (12 neu: ARE, BXP, CCI, D, DLR, DOC, DTE, EIX, IRM, NI, PCG, UDR; 2 verloren: Eversource,
+statt 455 bewertet (470 mit 2.7.1, das Verlustjahre im Eigenkapitalpfad über den Durchschnitt der Vorjahre rechnet; 472 mit 2.8.x) (12 neu: ARE, BXP, CCI, D, DLR, DOC, DTE, EIX, IRM, NI, PCG, UDR; 2 verloren: Eversource,
 SBA Communications), 42 Werte ändern sich um mehr als 1 %. Grenze: Der Jahresüberschuss der REITs ist durch
 Abschreibungen gedrückt und bei manchen nicht höher als die Ausschüttung, dann ist das fundamentale Wachstum negativ
 (Realty Income: Ausschüttung 2,4 Mrd. $, Endwert-FCFE 0,7 Mrd. $); FFO wird nicht verwendet.
@@ -498,6 +509,10 @@ werden nicht verwendet, weil sich nicht belegen ließ, dass Damodaran sie so ein
 | **Modell 2.2.0** | **3,98 %** | **114,64 <span>$</span>** |
 | **Modell 2.3.0** | **3,98 %** | **120,23 <span>$</span>** |
 | Modell 2.4.0 bis 2.5.5 | 3,98 % | 120,23 <span>$</span> (unverändert) |
+| Modell 2.6.0 bis 2.7.1 | 3,98 % | 120,94 <span>$</span> |
+| + Dauerwachstum = Zins (2.8.0) | 3,98 % | 121,47 <span>$</span> |
+| + gleitende Kapitalkosten (2.8.0) | 3,98 % | 122,67 <span>$</span> |
+| **Modell 2.8.2** (+ Beta um die Kasse bereinigt; Marketing ändert bei Apple nichts) | **3,98 %** | **121,06 <span>$</span>** |
 
 Version 2.1.0 ändert bei Apple nichts: Die Branche „Consumer Electronics“ ist Damodarans „Electronics“ mit
 5 Jahren zugeordnet, also derselben Dauer wie zuvor. JPMorgan wird im FCFE-Pfad ohne F&E bewertet. Die Wirkung
@@ -693,12 +708,12 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Thema | Damodaran | Dieses Modell | Grund |
 |---|---|---|---|
 | Rating | tatsächliches Rating der Ratingagenturen, synthetisches nur ohne echtes | immer synthetisch aus der Zinsdeckung | **Daten:** keine Ratings im Datenbestand |
-| Beta | Bottom-up: Branchendurchschnitt, um Verschuldung und Kasse bereinigt; bei Mischkonzernen nach Geschäftsbereichen gewichtet | Bottom-up: Median der FMP-Branche bzw. des Sektors, nur um die Verschuldung bereinigt, ein Geschäftsbereich je Unternehmen (seit 2.3.0) | **Daten:** keine Umsätze je Geschäftsbereich; **Aufwand:** Kassenbereinigung weggelassen (bei den meisten großen Unternehmen ist der Kassenanteil am Unternehmenswert klein) |
+| Beta | Bottom-up: Branchendurchschnitt, um Verschuldung und Kasse bereinigt; bei Mischkonzernen nach Geschäftsbereichen gewichtet | Bottom-up: Median der FMP-Branche bzw. des Sektors, um Verschuldung und seit 2.8.0 auch um die Kasse bereinigt, ein Geschäftsbereich je Unternehmen (seit 2.3.0) | **Daten:** keine Umsätze je Geschäftsbereich. Die Kassenbereinigung ist seit 2.8.0 umgesetzt (Median Wert ÷ Kurs 0,57 → 0,56 allein) |
 | Beta-Regression | Renditen mit Dividenden | Kursindex ^GSPC ohne Dividenden, Aktie ebenso | **Daten:** kein Total-Return-Index im Datenbestand |
 | Steuersatz | gesetzlicher Satz einschließlich der Steuern der Bundesstaaten (USA, Januar 2026: 25,63 %) | nur Bund: 21 % ab 2018, 35 % davor | **Daten:** eine Zeitreihe der Sätze mit Bundesstaaten liegt nicht vor; die festen Bundessätze sind gesetzlich belegt |
 | Nutzungsdauer F&E | je Branche nach R&DConv.xls, im Einzelfall auch je Unternehmen | je Branche nach R&DConv.xls; eine Tabelle für alle Stichtage | **Daten:** Die Tabelle liegt nur als ein Stand ohne Datum vor, nicht als Zeitreihe; die Branchennamen (Value Line) müssen den FMP-Branchen von Hand zugeordnet werden (Abschnitt 13) |
-| Dauerwachstum | Standard: gleich dem risikolosen Zins (Excel-Dateien Apple/Microsoft 2024, kein Override) | höchstens der Zins und höchstens das Startwachstum, mindestens 0 % (3.18) | **WI-Vorgabe:** strenger als Damodaran; bei Startwachstum ≤ 0 (152 von 470 Unternehmen am 16.10.2024) gilt 0 %. Gegenprobe mit Dauerwachstum = Zins: Median Wert ÷ Kurs 0,57 → 0,62, nicht übernommen ([README 5.6](../README.md#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen)) |
-| Weitere Kapitalisierungen | in Einzelfällen auch Marketing (Markenaufbau) oder Schulung | nicht | **Aufwand:** Abgrenzung ist eine Einzelfallentscheidung je Unternehmen und nicht automatisierbar |
+| Dauerwachstum | Standard: gleich dem risikolosen Zins (Excel-Dateien Apple/Microsoft 2024, kein Override) | seit 2.8.0 gleich dem risikolosen Zins, mindestens 0 %; WI-Rechenweg: höchstens der Zins und höchstens das Startwachstum (3.18) | **WI-Vorgabe, seit 2.8.0 geändert** (Schalter). Bis 2.7.1 galt bei Startwachstum ≤ 0 (152 von 470 Unternehmen am 16.10.2024) 0 %. Wirkung allein: Median Wert ÷ Kurs 0,57 → 0,62 ([README 5.6](../README.md#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen)) |
+| Weitere Kapitalisierungen | in Einzelfällen auch Marketing (Markenaufbau) oder Schulung | seit 2.8.0 Marketing, wo FMP `sellingAndMarketingExpenses` getrennt und lückenlos positiv ausweist, Nutzungsdauer 3 Jahre; Schulung nicht | **Daten:** FMP weist Marketing nur bei rund einem Drittel der Unternehmen getrennt aus und rechnet Vertriebskosten ein; die 3 Jahre sind eine eigene Annahme. Die Abgrenzung je Unternehmen ist weiter eine Einzelfallentscheidung |
 | Leasing | Leasingschulden als Schulden, Zinsanteil zurück ins EBIT; Zinssatz aus den Verträgen | wie Damodaran seit 2.5.5; Zinssatz = Fremdkapitalzins aus dem Rating | **Daten:** Zinssatz der Leasingverträge und Leasingaufwand nicht im Datenbestand. Bis 2.5.4 stand hier „Operating Leases fehlen“ – das traf nicht zu, sie sind in `totalDebt` enthalten (8.4) |
 | Normalisierung | Margen über einen ganzen Konjunkturzyklus; bei Rohstoffunternehmen zusätzlich ein normaler Rohstoffpreis | zyklische Unternehmen (Umsatz-Beta) und vorübergehende Verluste: Marge, Rendite und Reinvestitionsquote als Median über 10 Jahre (seit 2.5); sonst Summen über 5 Jahre und Marge des Basisjahres | **Daten:** keine Rohstoffpreise im Datenbestand; die Erkennung über das Umsatz-Beta ist eine eigene Regel |
 | Eigenkapital in Schieflage | Eigenkapital als Option auf den Unternehmenswert (Black-Scholes) | Abbruch bei Eigenkapitalwert ≤ 0 (seit 2.5) | **Daten:** Laufzeit der Schulden fehlt; die Versorger und REITs, die früher die meisten Fälle stellten, laufen seit 2.7.0 über das Dividendenmodell |
@@ -710,19 +725,20 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Länderrisiko | Länderrisikoprämie nach dem Ort der Geschäftstätigkeit (Umsätze je Land oder Region, Little Book S. 247), nicht nach Sitz oder Berichtswährung | Marktrisikoprämie der USA für alle Unternehmen; risikofreier Zins der USA, weil alle Cashflows in US-Dollar sind (das entspricht Damodaran) | **Daten:** keine Umsätze je Region; das Profil nennt nur den Firmensitz, der bei einigen Mitgliedern außerhalb der USA liegt (z. B. Accenture, Medtronic: Irland; Chubb: Schweiz) |
 | Minderheitsanteile, Vorzugsaktien | abziehen, Minderheiten möglichst zum Marktwert | seit 2.5.5 zum Buchwert abgezogen | **Daten:** kein Marktwert der Minderheitsanteile. Bis 2.5.4 nicht abgezogen („meist von geringer Bedeutung“) – das traf nicht zu (8.4) |
 | Beteiligungen | gesondert bewerten | zum Buchwert (kurz- und langfristige Wertpapiere) addiert | **Daten:** keine Angaben zu den Beteiligungen |
-| Kapitalkosten in der Übergangsphase | gleiten in Jahr 6–10 auf die der stabilen Phase | bis Jahr 10 der heutige WACC, danach der stabile | **WI-Vorgabe**; mit den Daten möglich, im Mittel ohne Wirkung (Ausblick) |
-| Wertpapiere im Kapital | Kapital abzüglich Kasse **und** marktgängiger Wertpapiere (Little Book S. 34) | nur die Kasse wird abgezogen (WI-Projekt); die Wertpapiere stehen zusätzlich in der Brücke zum Eigenkapitalwert | **WI-Vorgabe:** Eine Umstellung wurde getestet (Apple 120 → 180 $) und am 15.12.2026 wieder zurückgenommen, weil die Rendite bei Firmen mit sehr viel Kasse rechnerisch explodiert (Apple 2017: 15.218 %) und der Rückblick keine bessere Vorhersage zeigt |
+| Kapitalkosten in der Übergangsphase | gleiten in Jahr 6–10 auf die der stabilen Phase | seit 2.8.0 bis Jahr 5 der heutige WACC, dann in fünf Schritten auf den stabilen (WI-Rechenweg: bis Jahr 10 der heutige) | **WI-Vorgabe, seit 2.8.0 geändert** (Schalter); Wirkung allein: Median 0,57 → 0,56, bei einzelnen Unternehmen bis 30 % |
+| Wertpapiere im Kapital | Kapital abzüglich Kasse **und** marktgängiger Wertpapiere (Little Book S. 34) | nur die Kasse wird abgezogen (WI-Projekt); die Wertpapiere stehen zusätzlich in der Brücke zum Eigenkapitalwert | **WI-Vorgabe:** Eine Umstellung wurde getestet (Apple 120 → 180 <span>$</span>) und am 15.12.2026 wieder zurückgenommen, weil die Rendite bei Firmen mit sehr viel Kasse rechnerisch explodiert (Apple 2017: 15.218 %) und der Rückblick keine bessere Vorhersage zeigt |
 | Finanzunternehmen | Banken, Versicherer, Investmentbanken, Vermögensverwalter über das Eigenkapital (FCFE); Zahlungsnetzwerke, Börsen, Makler wie normale Unternehmen | seit 2.6.0 feste Liste von Nicht-Banken im FCFF-Pfad; alle übrigen Finanzwerte FCFE | **WI-Vorgabe geändert:** WI Abb. 4.1 unterscheidet nur nach Sektor, dort würden Visa und Mastercard als Banken bewertet. Mit dem Betreuer abzustimmen (offener Punkt, README Abschnitt 6) |
 | Versorger und REITs | über die Ausschüttungen (Dividendenmodell) | seit 2.7.0 Eigenkapitalpfad nach der Branche; REITs ohne FFO | **Daten/Modell:** Der Jahresüberschuss der REITs ist durch Abschreibungen gedrückt; FFO wird nicht berechnet |
 | Wachstumsunternehmen | Umsatz, Zielmarge der Branche, Reinvestition über Umsatz ÷ Kapital | seit 2.7.0 Umsatzmethode bei nachhaltigem Umsatzwachstum über 20 % (nicht zyklisch) | **Abweichung bei der Schwelle:** Methodenwechsel an der Schwelle erzeugt Sprünge; keine Hysterese |
-| Übernahmen | zählen als Reinvestition, über viele Jahre gemittelt | nur CapEx | **Getestet, nicht übernommen:** Mit dem Mittel der Übernahmeausgaben über zehn Jahre ändern sich am 16.10.2024 310 Werte um mehr als 1 %, 127 um mehr als 25 % (Amgen 58 → 149 $, Sba Communications ×25), vier Unternehmen werden nicht mehr bewertbar; die höhere Reinvestition erhöht über Reinvestition × Rendite auch das Wachstum. Das Ergebnis streut zu stark für eine feste Regel |
-| Steuerertrag im Basisjahr | bei unplausiblem effektivem Satz den marginalen verwenden | negativer Satz wird auf 0 % begrenzt (WI-Vorgabe) | **Getestet, nicht übernommen:** Mit dem gesetzlichen Satz (21 %) statt 0 % bei Steuerertrag ändern sich am 16.10.2024 43 Werte um mehr als 1 %, 8 um mehr als 10 %; Aptiv (Steuerertrag von 1,86 Mrd. $) sinkt nur von 221 $ auf 217 $ (Kurs 70 $), Gen Digital wird nicht bewertbar, Wynn springt von −19 % auf +102 % ohne erkennbare Ursache. Kein Nutzen, unerklärter Ausreißer |
+| Übernahmen | zählen als Reinvestition, über viele Jahre gemittelt | nur CapEx | **Getestet, nicht übernommen:** Mit dem Mittel der Übernahmeausgaben über zehn Jahre ändern sich am 16.10.2024 310 Werte um mehr als 1 %, 127 um mehr als 25 % (Amgen 58 → 149 <span>$</span>, Sba Communications ×25), vier Unternehmen werden nicht mehr bewertbar; die höhere Reinvestition erhöht über Reinvestition × Rendite auch das Wachstum. Das Ergebnis streut zu stark für eine feste Regel |
+| Steuerertrag im Basisjahr | bei unplausiblem effektivem Satz den marginalen verwenden | negativer Satz wird auf 0 % begrenzt (WI-Vorgabe) | **Getestet, nicht übernommen:** Mit dem gesetzlichen Satz (21 %) statt 0 % bei Steuerertrag ändern sich am 16.10.2024 43 Werte um mehr als 1 %, 8 um mehr als 10 %; Aptiv (Steuerertrag von 1,86 Mrd. $) sinkt nur von 221 <span>$</span> auf 217 <span>$</span> (Kurs 70 <span>$</span>), Gen Digital wird nicht bewertbar, Wynn springt von −19 % auf +102 % ohne erkennbare Ursache. Kein Nutzen, unerklärter Ausreißer |
 | Zykluserkennung | Zyklische Unternehmen über die Branche und den Geschäftsverlauf erkennen | Umsatz-Beta ≥ 2,5 und Korrelation ≥ 0,5 (2.5) | **Daten/Regel:** Die Regel erkennt Airlines, aber nicht Aptiv, PulteGroup, D.R. Horton oder Versicherer. Lockerere Schwellen (1,0 bis 1,5; Korrelation 0,3 bis 0,5) erfassen 117 bis 146 statt 68 Firmen, darunter Google, Abbott, Merck, Johnson & Johnson, Costco und Mastercard, und senken die Zahl der Werte über +100 % nur von 13 auf 11. Nicht geändert; eine bessere Regel wäre eine eigene Entwicklung, keine Damodaran-Vorgabe |
 
 Diese Abweichungen sind keine Fehler, sondern bewusste Vereinfachungen eines automatisierten Modells, das ohne
 Eingriffe eines Analysten für jedes S&P-500-Unternehmen und jeden Stichtag rechnen muss. Das Bottom-up-Beta
-(seit 2.3.0), die branchenabhängige Nutzungsdauer der Forschung (seit 2.1.0), die Normalisierung über den
-Zyklus (seit 2.5) sowie Leasing, Minderheitsanteile und Vorzugsaktien (seit 2.5.5) sind inzwischen umgesetzt.
+(seit 2.3.0, um die Kasse bereinigt seit 2.8.0), die branchenabhängige Nutzungsdauer der Forschung (seit 2.1.0), die Normalisierung über den
+Zyklus (seit 2.5), Leasing, Minderheitsanteile und Vorzugsaktien (seit 2.5.5) sowie Dauerwachstum gleich dem Zins, gleitende
+Kapitalkosten und Marketing (seit 2.8.0) sind inzwischen umgesetzt.
 
 ---
 
@@ -748,10 +764,12 @@ Zyklus (seit 2.5) sowie Leasing, Minderheitsanteile und Vorzugsaktien (seit 2.5.
 | 2.6.0 | Reinvestitionsquote folgt dem 15-%-Wachstumsdeckel (Wachstum ÷ Rendite); Zahlungsnetzwerke, Börsen, Datenanbieter und Versicherungsmakler im FCFF-Pfad (feste Liste V, MA, PYPL, GPN sowie FMP-Branchen „Financial - Data & Stock Exchanges“ und „Insurance - Brokers“) mit eigener Vergleichsgruppe für Beta und Kapitalstruktur |
 | 2.7.0 | REITs und regulierte Versorger im Eigenkapitalpfad (Dividendenmodell); Umsatzmethode für nachhaltig wachsende, nicht zyklische Unternehmen (8.4) |
 | 2.7.1 | Eigenkapitalpfad: Verlust im Basisjahr wird durch den Durchschnitt der letzten Jahre ersetzt, wenn dieser positiv ist (normalisierter Gewinn nach Damodaran); AIG, Invesco, Truist, Eversource, Ventas am 16.10.2024 bewertbar (470 von 500) |
+| 2.8.0 | vier Angleichungen an Damodaran, je mit Schalter: Dauerwachstum = risikoloser Zins; Kapitalkosten gleiten in Jahr 6 bis 10 auf die stabilen (kumulierte Abzinsfaktoren, Terminal Value mit dem Faktor von Jahr 10); Marketing wird wie Forschung kapitalisiert (3 Jahre); Beta der Vergleichsgruppe zusätzlich um die Kasse bereinigt |
+| 2.8.1, 2.8.2 | Marketing zählt nur, wenn FMP es über Nutzungsdauer + Normalisierungsjahre (8 Jahre) durchgehend positiv ausweist; negative Werte (General Electric) und Lücken (Sysco) sind Datenfehler, die den Wert verzerren; am 16.10.2024 472 von 500 bewertbar (Hasbro und CarMax neu) |
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`). Die
 Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht zum 16.10.2024 geprüft; der Rückblick
-ist mit 2.7.1 gerechnet (frühere Läufe: 2.3.0 bis 2.7.0); die Zahlen in Abschnitt 12 und in der README (5.5) sind mit 2.7.1 gerechnet.
+ist mit 2.8.2 gerechnet (frühere Läufe: 2.3.0 bis 2.7.1); die Zahlen in Abschnitt 12 und in der README (5.5) sind mit 2.8.2 gerechnet (12.1 und die älteren Zeilen in 12.2 mit 2.7.1).
 
 ---
 
@@ -764,7 +782,7 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 |---|---|---|
 | Stichtage | 15.11.2015 bis 15.11.2024, einer je Jahr | Berichte zum dritten Quartal sind eingereicht (SEC-Frist 40 Tage); Zeiträume überlappen sich nicht |
 | Unternehmen | alle Mitglieder des S&P 500 am Stichtag (`members_at`) | kein Survivorship-Bias bei der Auswahl |
-| Modell | Version 2.7.1 (frühere Läufe mit 2.3.0, 2.4.0, 2.5.4, 2.5.5, 2.6.0 und 2.7.0), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
+| Modell | Version 2.8.2 (frühere Läufe mit 2.3.0, 2.4.0, 2.5.4, 2.5.5, 2.6.0, 2.7.0 und 2.7.1), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
 | Haltedauer | 365 Tage (`HOLDING_DAYS`); mit `--jahre 3` oder `--jahre 5` auch 3 und 5 Jahre (überlappende Zeiträume, nur Stichtage mit Kursdaten bis zum Ende) | WI Tab. 6.3 ist eine Indikation zum Stichtag |
 | Rendite | Schlusskurs am oder vor dem Ende ÷ am oder vor dem Stichtag − 1, Kurs höchstens 10 Tage alt | wie der Kurs in der Bewertung; ohne Dividenden, Aktie und Index gleich |
 | Mehrrendite | Rendite der Aktie − Rendite des S&P 500 (^GSPC) im selben Zeitraum | in guten Jahren steigt fast jede Aktie |
@@ -773,12 +791,13 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 | Nicht bewertbar | Abbruch nach Abschnitt 7: Unternehmen fehlt in diesem Jahr | WI Kap. 6.2.3 |
 | Kein Kurs ein Jahr später | Unternehmen fällt heraus, Anzahl je Jahr wird ausgegeben | Übernahme, Insolvenz, Wechsel des Tickers |
 
-Ergebnis in Kürze (Modell 2.7.1): 5.001 Bewertungsversuche, 4.535 bewertbar (466 Abbrüche, 9,3 %), 41 ohne
-Kurs ein Jahr später, 4.494 ausgewertet. Mittlere Rangkorrelation −0,01 (FCFF −0,03, FCFE inkl. REITs und Versorger
-+0,09), positiv in 6 von 10 Jahren; Q1 −3,1 %, Q5 −2,7 % Mehrrendite im Mittel. Über drei und fünf Jahre, auch mit
-Dividenden, liegt die Rangkorrelation zwischen −0,01 und +0,02 (README 5.5).
+Ergebnis in Kürze (Modell 2.8.2): 5.001 Bewertungsversuche, 4.533 bewertbar (468 Abbrüche, 9,4 %), 41 ohne
+Kurs ein Jahr später, 4.492 ausgewertet. Mittlere Rangkorrelation 0,00 (FCFF −0,03, FCFE inkl. REITs und Versorger
++0,09), positiv in 5 von 10 Jahren; Q1 −3,2 %, Q5 −2,8 % Mehrrendite im Mittel. Über drei und fünf Jahre, auch mit
+Dividenden, liegt die Rangkorrelation zwischen 0,00 und +0,03 (README 5.5).
 
-Frühere Läufe (Datenstand zum jeweiligen Lauf): Mit 2.7.0 waren es 4.496 bewertbar (505 Abbrüche), 4.455 ausgewertet, Rangkorrelation −0,01, Q1 −3,1 %, Q5 −2,8 %. Mit 2.6.0 waren es 4.374 bewertbar (627 Abbrüche), 4.333 ausgewertet,
+Frühere Läufe (Datenstand zum jeweiligen Lauf): Mit 2.7.1 waren es 4.535 bewertbar (466 Abbrüche), 4.494 ausgewertet, Rangkorrelation −0,01, Q1 −3,1 %, Q5 −2,7 %.
+Mit 2.7.0 waren es 4.496 bewertbar (505 Abbrüche), 4.455 ausgewertet, Rangkorrelation −0,01, Q1 −3,1 %, Q5 −2,8 %. Mit 2.6.0 waren es 4.374 bewertbar (627 Abbrüche), 4.333 ausgewertet,
 Rangkorrelation −0,01, Q1 −3,3 %, Q5 −2,2 %. Mit 2.5.5 waren es 5.001 Bewertungsversuche, 4.346 bewertbar
 (655 Abbrüche, 13,1 %), 38 ohne Kurs ein Jahr später, 4.308 ausgewertet, mittlere Rangkorrelation −0,01 (FCFF −0,01,
 FCFE −0,07), positiv in 4 von 10 Jahren; Q1 −2,9 %, Q5 −2,3 %. Mit 2.5.4 waren es 4.321 Fälle, Q1 −3,1 %, Q5 −2,3 %,
@@ -789,8 +808,8 @@ Rangkorrelation −0,01. Mit 2.4.0 waren es 4.441 Fälle, Rangkorrelation +0,01,
 Schwelle (20 %), Obergrenze des Startwachstums
 (30 %) und Dauer des vollen Wachstums (5 Jahre) sind Entscheidungen dieses Projekts. Um zu zeigen, ob das Ergebnis von
 ihnen abhängt, wurde der Rückblick (10 Stichtage, 1 Jahr, Kurs) mit je einem geänderten Wert neu gerechnet. Die
-Messung läuft über die Datendateien ohne Datenbank und weicht daher in der dritten Stelle vom Hauptlauf ab (4.485
-statt 4.494 Fälle).
+Messung (mit Modell 2.7.1) läuft über die Datendateien ohne Datenbank und weicht daher in der dritten Stelle vom Hauptlauf ab (4.485
+statt 4.494 Fälle); mit 2.8.2 nicht wiederholt, weil die Aussage nicht von den Parametern abhing.
 
 | Variante | Firmen-Stichtage mit Umsatzmethode | Q1 (günstigste) | Q5 (teuerste) | Rangkorrelation (Mittel) |
 |---|---:|---:|---:|---:|
@@ -812,7 +831,9 @@ Wahl der Parameter ist damit eine Frage der Plausibilität (Corona-Erholer und E
 ### 12.2 Gegenproben zum Niveau der Werte
 
 Getestete Alternativen (16.10.2024, 500 Mitglieder; Gegenproben ohne Änderung am Modell, die Rechenskripte gehören nicht zum
-Repository):
+Repository). Die Zeilen bis „A + B + Dauerwachstum = Zins“ wurden mit Modell 2.7.1 gerechnet; zwei davon (Dauerwachstum = Zins,
+gleitende Kapitalkosten) sind seit 2.8.0 im Modell. Die letzten vier Zeilen messen die Änderungen von 2.8 einzeln auf dem
+Stand 2.7.1 und zusammen (Modell 2.8.2); ihr Ausgangswert (469 bewertbar) weicht in einem Unternehmen (BKNG) vom Hauptlauf (470) ab:
 
 | Variante | Beleg bei Damodaran | Median Wert ÷ Kurs | Werte unter 0,2 | Werte über 2 | bewertbar | Rangkorrelation |
 |---|---|---:|---:|---:|---:|---:|
@@ -827,13 +848,17 @@ Repository):
 | A: Umsatzwachstum, wenn das Fundamentalwachstum ≤ 0 ist | nahe an seiner Umsatzmethode | 0,61 | 39 | 14 | 468 | nicht gerechnet |
 | B: gesetzlicher Steuersatz bei Verlust vor Steuern | nicht belegt | 0,57 | 49 | 13 | 475 | nicht gerechnet |
 | A + B + Dauerwachstum = Zins | – | 0,66 | 33 | 16 | 474 | nicht gerechnet |
+| 2.8: gleitende Kapitalkosten allein | Standard | 0,56 | 48 | 14 | 471 | nicht gerechnet |
+| 2.8: Marketing als Investition allein | Little Book / Damodaran | 0,57 | 47 | 14 | 470 | nicht gerechnet |
+| 2.8: Beta um die Kasse bereinigt allein | Damodaran | 0,56 | 51 | 13 | 469 | nicht gerechnet |
+| **Modell 2.8.2: alle vier Änderungen** | – | **0,63** | **35** | **17** | **472** | **0,00** |
 
 Die Rangkorrelationen stammen aus dem Rückblick über zehn Stichtage (4.485 bis 4.494 Fälle) und unterscheiden sich nicht von null;
 Unterschiede von ±0,01 sind Rauschen. Einzelheiten zu den Varianten A und B: Bei A steigen etwa Netflix (0,09 → 0,61), Cencora
 (0,13 → 1,15) und Amgen (0,18 → 0,46), andere sinken (EQT 0,91 → 0,26, DuPont 0,40 → 0,19), 104 Werte ändern sich um mehr als 1 %,
 Gen Digital und Wynn werden unbewertbar. B macht Bristol-Myers, Caesars, 3M, Newmont und Stanley Black & Decker bewertbar. Der
-WI-Abgleich und alle 98 Tests bestehen mit A und B; bei „Dauerwachstum = Zins“ ändert sich der WI-Wert von Apple, sodass dort ein
-Schalter nötig wäre.
+WI-Abgleich und alle 98 Tests bestanden mit A und B; bei „Dauerwachstum = Zins“ ändert sich der WI-Wert von Apple, deshalb hat diese
+Änderung in 2.8.0 einen Schalter (aus im WI-Abgleich, 111 Tests bestehen).
 
 ---
 

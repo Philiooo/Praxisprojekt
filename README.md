@@ -22,10 +22,11 @@ Punkten: normalisiertes Basisjahr, kapitalisierte Forschung, gesetzlicher Steuer
 Leasing, Minderheitsanteile, Wachstumsdeckel mit Reinvestition, Nicht-Banken, Dividendenmodell für Versorger und REITs,
 Umsatzmethode für nachhaltig wachsende Unternehmen sowie, seit 2.8.0, Dauerwachstum gleich dem risikolosen Zins, gleitende
 Kapitalkosten in Jahr 6 bis 10 und Marketing als Investition ([3.8](#38-verfeinerungen-des-modells)). Jede Änderung ist
-versioniert (aktuell 2.8.2), begründet und mit Vorher-nachher-Zahlen belegt; 111 automatische Tests.
+versioniert (aktuell 2.8.3), begründet und mit Vorher-nachher-Zahlen belegt; 111 automatische Tests.
 
-**Ergebnis.** Am 16.10.2024 sind 472 von 500 Unternehmen bewertbar; für die 28 übrigen nennt die README jeweils den Grund
-([3.9](#39-nicht-bewertbare-unternehmen)). Ein DCF-Modell schätzt, was ein Unternehmen wert ist, nicht wann der Kurs
+**Ergebnis.** Am 16.10.2024 sind 490 von 500 Unternehmen bewertbar; für die 10 übrigen nennt die README jeweils den Grund
+([3.9](#39-nicht-bewertbare-unternehmen)). Bei 18 der 490 übersteigen die Schulden den Unternehmenswert; sie stehen wie bei
+Damodaran mit einem fairen Wert von 0 <span>$</span> (−100 %) in der Übersicht. Ein DCF-Modell schätzt, was ein Unternehmen wert ist, nicht wann der Kurs
 diesen Wert erreicht; der faire Wert ist eine begründete Orientierung, kein Kurssignal.
 
 **Grenzen.** REITs liegen weit unter dem Kurs (der Jahresüberschuss ist durch Abschreibungen gedrückt; FFO wird nicht
@@ -263,8 +264,9 @@ negativem Kapital (2.4.0), Normalisierung zyklischer Unternehmen (2.5), Leasing 
 Abgleich mit dem Buch „The Little Book of Valuation“ (15.12.2026) Wachstumsdeckel und Nicht-Banken (2.6.0), Dividendenmodell
 und Umsatzmethode (2.7.0) und normalisierter Gewinn bei Verlust im Eigenkapitalpfad (2.7.1). Zuletzt folgten vier weitere Angleichungen an Damodaran
 (2.8.0 bis 2.8.2): Dauerwachstum gleich dem risikolosen Zins, gleitende Kapitalkosten, Marketing als Investition und ein um
-die Kasse bereinigtes Beta. Alle Versionen stehen in
-[docs/methodik.md](docs/methodik.md), Abschnitt 11. Maßgeblich ist 2.8.2.
+die Kasse bereinigtes Beta. Version 2.8.3 setzt einen negativen Eigenkapitalwert wie Damodaran auf 0 <span>$</span>, statt die
+Bewertung abzubrechen. Alle Versionen stehen in
+[docs/methodik.md](docs/methodik.md), Abschnitt 11. Maßgeblich ist 2.8.3.
 
 ### 3.2 Stichtagsprinzip
 
@@ -521,7 +523,7 @@ Begründungen und Messwerte: [docs/methodik.md](docs/methodik.md), Abschnitte 8.
 | Zyklische Unternehmen | erkannt über das Umsatz-Beta; Marge in 3 Jahren auf den Median über 10 Jahre (2.5) | Boom oder Krise nicht fortschreiben |
 | Vorübergehender Verlust | wie zyklisch normalisiert, im Verlustjahr keine Steuer (2.5) | statt Abbruch (Intel 2024) |
 | Rendite der stabilen Phase | zusätzlich mindestens die Kapitalkosten (2.5) | auf Dauer verdient ein Unternehmen mindestens seine Kapitalkosten |
-| Eigenkapitalwert ≤ 0 | Abbruch „Schulden übersteigen den Unternehmenswert“ (2.5) | begrenzte Haftung; für die Optionsbewertung fehlt die Laufzeit der Schulden |
+| Eigenkapitalwert ≤ 0 | fairer Wert 0 <span>$</span>, Abweichung −100 %, mit Hinweis „Schulden übersteigen den Unternehmenswert“ (2.8.3; bis 2.8.2 Abbruch) | begrenzte Haftung: eine Aktie ist nie weniger als 0 wert; Damodaran setzt den Wert ebenfalls auf 0. Die Optionsbewertung des Eigenkapitals ist nicht umgesetzt, weil die Laufzeit der Schulden fehlt |
 | Leasing | Zinsanteil der Leasingraten zurück ins EBIT (2.5.5) | die Schulden enthalten das Leasing bereits |
 | Minderheitsanteile, Vorzugsaktien | vom Eigenkapitalwert abgezogen (2.5.5) | gehören nicht den Stammaktionären |
 | Wachstumsdeckel | greift der 15-%-Deckel, sinkt die Reinvestitionsquote auf Wachstum ÷ Rendite (2.6.0) | Wachstum, Reinvestition und Rendite müssen zusammenpassen |
@@ -581,6 +583,8 @@ negative Werte (General Electric) und Lücken (Sysco: 65 <span>$</span> → 229 
 (2.8.1 und 2.8.2). Wo FMP das Marketing nicht getrennt ausweist, gilt kein Marketing (Apple, [5.2](#52-fallbeispiel-apple-zum-16102024)).
 Alle vier zusammen heben den Median von 0,57 auf 0,63, ([5.5](#55-vergleich-mit-externen-bewertungen-und-getestete-alternativen)).
 
+**Eigenkapitalwert ≤ 0 (2.8.3).** Übersteigen die Schulden den Unternehmenswert, wäre der rechnerische Wert je Aktie negativ. Bis 2.8.2 brach das Modell dann ab und das Unternehmen galt als nicht bewertbar. Seit 2.8.3 gilt der faire Wert 0 <span>$</span> (Abweichung −100 %), weil eine Aktie wegen der begrenzten Haftung nie weniger als 0 wert ist und Damodaran den Wert in diesem Fall ebenfalls auf null setzt. Der Abbruch hatte genau die am stärksten verschuldeten Unternehmen aus den Auswertungen genommen (18 am 16.10.2024, darunter Boeing, Ford und Walgreens), und die Statistik der Bewertungsübersicht damit zu günstig gezeichnet. Wirkung am 16.10.2024: 490 statt 472 bewertbar, Median der Abweichung −39,9 % statt −36,8 %; alle anderen Werte bleiben unverändert. Damodarans Erweiterung, das Eigenkapital als Option auf den Unternehmenswert zu bewerten, ist nicht umgesetzt (die Laufzeit der Schulden fehlt, [Kapitel 6](#6-grenzen-des-modells)).
+
 **Getestet, nicht übernommen.** Zwei Änderungen, die Damodaran beschreibt, sind gerechnet und wieder verworfen worden
 (Zahlen und weitere Tests: [docs/methodik.md](docs/methodik.md), Abschnitt 10):
 
@@ -597,13 +601,14 @@ Alle vier zusammen heben den Median von 0,57 auf 0,63, ([5.5](#55-vergleich-mit-
 
 Das Modell bricht bewusst ab, wenn die Rechnung keinen sinnvollen Wert liefern würde; eine Zahl, die sich nicht
 begründen lässt, wäre schlechter als keine (WI Kap. 6.2.3). Den Grund zeigt die Bewertungsübersicht je
-Unternehmen im Reiter „Nicht bewertbar“, der Investment-Check als Meldung. Am 16.10.2024 betraf das 28 von 500
-Mitgliedern (5,6 %). Die Tabelle nennt alle 28 Unternehmen vom 16.10.2024 mit dem Grund; für andere Stichtage
+Unternehmen im Reiter „Nicht bewertbar“, der Investment-Check als Meldung. Am 16.10.2024 betrifft das 10 von 500
+Mitgliedern (2 %); bis 2.8.2 waren es 28, weil auch die 18 Unternehmen mit Eigenkapitalwert ≤ 0 abgebrochen wurden. Die Tabelle nennt
+alle 28 Unternehmen vom 16.10.2024 nach dem Stand 2.8.2 mit dem Grund; für andere Stichtage
 zeigt der Reiter „Nicht bewertbar“ der Bewertungsübersicht die Liste samt Meldung.
 
 | Grund (Meldung) | Was dahintersteckt | 16.10.2024 | Unternehmen (vollständig) |
 |---|---|---:|---|
-| Schulden übersteigen den Unternehmenswert: fairer Wert ≤ 0 | Barwert aller Cashflows plus Kasse reicht nicht für die Schulden. Eine Aktie kann wegen der begrenzten Haftung nicht weniger als 0 wert sein (2.5). Meist Unternehmen, die dauerhaft mehr investieren, als sie verdienen, und das über Schulden finanzieren. Seit 2.5.5 zählen auch Minderheitsanteile und Vorzugsaktien zu den Ansprüchen vor den Aktionären | 18 | Boeing, Baxter, Catalent, Dayforce, Ford (Kredite der eigenen Autobank), Hess, Marathon Oil, Norwegian Cruise Line, Royal Caribbean, RTX, Seagate, Targa Resources, Tyson Foods, Viatris, Walgreens, Warner Bros. Discovery, Western Digital, Williams |
+| Schulden übersteigen den Unternehmenswert: fairer Wert ≤ 0 (bis 2.8.2; seit 2.8.3 gilt der faire Wert 0 <span>$</span>, Abweichung −100 %, und das Unternehmen bleibt in der Bewertungsübersicht) | Barwert aller Cashflows plus Kasse reicht nicht für die Schulden. Eine Aktie kann wegen der begrenzten Haftung nicht weniger als 0 wert sein; Damodaran setzt den Wert dann auf 0. Meist Unternehmen, die dauerhaft mehr investieren, als sie verdienen, und das über Schulden finanzieren. Seit 2.5.5 zählen auch Minderheitsanteile und Vorzugsaktien zu den Ansprüchen vor den Aktionären | 18 | Boeing, Baxter, Catalent, Dayforce, Ford (Kredite der eigenen Autobank), Hess, Marathon Oil, Norwegian Cruise Line, Royal Caribbean, RTX, Seagate, Targa Resources, Tyson Foods, Viatris, Walgreens, Warner Bros. Discovery, Western Digital, Williams |
 | Ergebnis vor Steuern ≤ 0: Steuersatz nicht bestimmbar | Verlust vor Steuern, der sich nicht normalisieren lässt: Die operative Marge ist positiv und der Verlust entsteht erst unterhalb des EBIT (Zinsen, Abschreibungen auf Beteiligungen), oder die Marge ist auch im Median der letzten zehn Jahre nicht positiv | 6 | Bristol-Myers Squibb, Caesars, 3M, Moderna, Newmont, Stanley Black & Decker |
 | Jahresüberschuss ≤ 0: FCFE-Projektion nicht sinnvoll | Banken, Versicherer und Vermögensverwalter (FCFE-Pfad) mit Verlust | – | seit 2.7.1 ersetzt der Durchschnitt der letzten Jahre ein Verlustjahr (AIG, Invesco, Truist, Eversource, Ventas wurden dadurch bewertbar); bleibt nur, wenn auch der Durchschnitt nicht positiv ist |
 | zu wenige Quartale bis zum Stichtag | für TTM und Vorjahr nötig: 8 Quartale GuV, 5 Bilanz; betrifft Abspaltungen und Neuemissionen | 2 | Amentum, GE Vernova |
@@ -859,7 +864,7 @@ dem dort dokumentierten Wert verglichen.
 | Bereich | Geprüft wird |
 |---|---|
 | WI-Abgleich und Formeln | Apple 92,71 <span>$</span> (Tab. 7.5), JPMorgan 323,08 <span>$</span> (Tab. 8.5); die FCFF-Hilfsfunktion liefert denselben Wert wie die Bewertung |
-| Grenzfälle und Abbrüche | Steuersatz > 100 % und < 0 % wird begrenzt; Ergebnis vor Steuern ≤ 0, Eigenkapitalwert ≤ 0 und fehlende Vorjahre brechen ab; Startwachstum von 50 % wird auf 15 % begrenzt |
+| Grenzfälle und Abbrüche | Steuersatz > 100 % und < 0 % wird begrenzt; Ergebnis vor Steuern ≤ 0 und fehlende Vorjahre brechen ab, Eigenkapitalwert ≤ 0 ergibt den fairen Wert 0 <span>$</span>; Startwachstum von 50 % wird auf 15 % begrenzt |
 | Stichtagsregeln | das Apple-Quartal bis 28.09.2024 (eingereicht 01.11.2024) gilt am 16.10.2024 als unbekannt; Geschäftsjahre (Umsatz summiert, Aktienzahl nicht, fehlendes Quartal abgelehnt); Indexmitglieder vor, zwischen und nach Aufnahme und Entfernung |
 | Verfeinerungen (2.0 bis 2.5.5) | Normalisierung, Forschung und Entwicklung (Damodarans Rechenbeispiel), Nutzungsdauer je Branche, Begrenzung der Überrendite, Steuersatz (35 % bis 2017, 21 % ab 2018), Leasing und Minderheitsanteile |
 | Beta und Kapitalkosten | Regression (bekanntes Beta 1,5 exakt wiedergefunden), Bereinigen und Zurückrechnen um die Verschuldung, Median erst ab fünf Werten, keine Renditen nach dem Stichtag |
@@ -1086,12 +1091,12 @@ am 23.10.2024 bei 64 <span>$</span> (Kurs 68,01 <span>$</span>; dieses Modell: 4
 und eine operative Marge „in den niedrigen Dreißigern“; das Modell rechnet mit einer Marge von 22,2 % und, aus der Reinvestition
 abgeleitet, mit rund 1,3 % Wachstum.
 
-**Befund.** Der Median der 472 bewerteten Unternehmen liegt am 16.10.2024 bei 63 % des Kurses (20 % der Werte auf oder über dem
-Kurs; mit Version 2.7.1 waren es 57 % und 18 %). Damodaran sah die sieben Techkonzerne im Februar 2024 im Schnitt etwa 9 % unter dem Kurs, Morningstar den US-Markt im August
+**Befund.** Der Median der 490 bewerteten Unternehmen liegt am 16.10.2024 bei 60 % des Kurses (19 % der Werte auf oder über dem
+Kurs; mit 2.8.2 waren es bei 472 Unternehmen 63 % und 20 %, mit Version 2.7.1 57 % und 18 %; der Rückgang kommt von den 18 Werten mit 0 <span>$</span>). Damodaran sah die sieben Techkonzerne im Februar 2024 im Schnitt etwa 9 % unter dem Kurs, Morningstar den US-Markt im August
 2024 bei einem Verhältnis von Kurs zu fairem Wert von [1,02](https://www.morningstar.com/markets/september-2024-us-market-outlook-tailwinds-offsetting-headwinds).
 Das Modell liegt also systematisch unter den externen Werten. Eine wesentliche Ursache ist die Datenlage: Der Datenbestand enthält Berichte und Kurse, aber keine
 Erwartungen zu Wachstum, Marge und Geschäftsbereichen. Wo Damodaran sie als Annahme setzt, leitet das Modell sie mechanisch aus der
-Vergangenheit ab. Bei 149 von 472 Unternehmen ist das so abgeleitete Startwachstum null oder negativ (Aktienrückkäufe, geringe
+Vergangenheit ab. Bei 159 von 490 Unternehmen ist das so abgeleitete Startwachstum null oder negativ (Aktienrückkäufe, geringe
 Nettoinvestitionen); bis 2.7.1 galt dann auch ein Dauerwachstum von 0 %, seit 2.8.0 gilt der risikolose Zins.
 
 **Getestete Alternativen.** Zehn Gegenproben am 16.10.2024 (500 Mitglieder, Modell 2.7.1) bringen das Modell näher an Damodarans Excel-Dateien oder an die Umsatzmethode: Dauerwachstum gleich dem risikolosen Zins, gleitende Kapitalkosten in Jahr 6 bis 10, stabile Kapitalrendite gleich den Kapitalkosten bzw. plus 7 Punkte, Umsatzmethode für alle, Normalisierung über 3 statt 5 Jahre, Umsatzwachstum bei Fundamentalwachstum ≤ 0 und gesetzlicher Steuersatz bei Verlust vor Steuern. Sie heben den Median von Wert ÷ Kurs von 0,57 auf höchstens 0,70 (nur die Umsatzmethode für alle erreicht ihn; eine Variante senkt ihn auf 0,49). Die Tabelle mit allen Varianten steht in [methodik.md, 12.2](docs/methodik.md#122-gegenproben-zum-niveau-der-werte).
@@ -1102,7 +1107,7 @@ zusammen mit Marketing als Investition und einem um die Kasse bereinigten Beta s
 0,63 (472 bewertbar, Apple 120,94 <span>$</span> → 121,06 <span>$</span>, Coca-Cola 28,92 <span>$</span> → 42,29 <span>$</span>), schließen den Abstand zu den externen
 Bewertungen (etwa 0,9 bis 1,0) nicht, weil dafür Erwartungen zu Wachstum und Marge fehlen, und verändern die fehlende Vorhersagekraft
 nicht. Übernommen wurden sie, weil sie Damodarans Vorgehen folgen, nicht weil
-sie besser vorhersagen. Die Zahlen dieser Dokumentation sind mit 2.8.2 neu gerechnet. Die offenen Fragen
+sie besser vorhersagen. Die Gegenproben (Tabellen mit 472 bewertbaren) sind mit 2.8.2 gerechnet; 2.8.3 ändert nur die 18 Unternehmen mit Eigenkapitalwert ≤ 0, alle anderen Werte bleiben gleich. Der Rückblick ist mit 2.8.3 neu gerechnet (Rangkorrelation weiter um null, [methodik.md](docs/methodik.md), Abschnitt 12). Die offenen Fragen
 sind Gegenstand der Weiterführung in der Bachelorarbeit ([7](#7-fazit-und-ausblick)).
 
 ---
@@ -1138,8 +1143,10 @@ sind Gegenstand der Weiterführung in der Bachelorarbeit ([7](#7-fazit-und-ausbl
   enthalten Sonderabschreibungen, die sich nicht herausrechnen lassen. Ein Durchschnitt würde von einzelnen Abschreibungsjahren
   bestimmt (APA: −5,5 % statt 21,7 % im Median); der Median verfolgt dasselbe Ziel. Ein Test mit Verlustvortrag änderte den Wert
   bei 39 von 43 normalisierten Unternehmen nicht und sonst um weniger als 1 %; vorhandene Vorträge stehen nicht in den Daten.
-- **Eigenkapitalwert ≤ 0 bricht ab.** Damodaran bewertet solche Aktien als Option auf den Unternehmenswert; dafür fehlt die
-  Laufzeit der Schulden.
+- **Eigenkapitalwert ≤ 0 ergibt 0 <span>$</span>.** Seit 2.8.3 setzt das Modell den Wert wie Damodaran auf null (Abweichung −100 %; 18
+  Unternehmen am 16.10.2024), statt abzubrechen. Damodarans Erweiterung, das Eigenkapital als Option auf den Unternehmenswert
+  zu bewerten, ist nicht umgesetzt; dafür fehlt die Laufzeit der Schulden. Diese Werte ziehen den Median der Abweichung
+  nach unten (−39,9 % statt −36,8 % bei Abbruch).
 - **Kein Ausfallrisiko.** Damodaran gewichtet den Fortführungswert mit der Überlebenswahrscheinlichkeit aus dem Rating und
   den Notverkaufswert mit der Ausfallwahrscheinlichkeit. Das Rating liegt vor, der Notverkaufswert nicht; das Modell
   unterstellt die Fortführung.
@@ -1158,7 +1165,7 @@ sind Gegenstand der Weiterführung in der Bachelorarbeit ([7](#7-fazit-und-ausbl
   werden erkannt, Aptiv, PulteGroup und D.R. Horton nicht; Versicherer haben im Eigenkapitalpfad keine Zyklusprüfung.
   Lockerere Schwellen und der gesetzliche Steuersatz bei Steuerertrag wurden getestet und nicht übernommen (Zahlen in
   [methodik.md](docs/methodik.md), Abschnitt 10). Eine bessere Regel wäre eine eigene Entwicklung und keine Damodaran-Vorgabe.
-- **Hohe Werte.** Am 16.10.2024 liegen 17 von 472 Werten mehr als 100 % über dem Kurs (United +238 %, Everest +219 %, Aptiv +206 %, Delta +200 %,
+- **Hohe Werte.** Am 16.10.2024 liegen 17 von 490 Werten mehr als 100 % über dem Kurs (United +238 %, Everest +219 %, Aptiv +206 %, Delta +200 %,
   Arch Capital +185 %, Paycom +179 %, Lululemon +131 %); 2.7.1 hatte 13 (die Angleichungen von 2.8 heben vor allem Fluggesellschaften und Paycom); bei Lululemon und Paycom trägt ein langes Wachstum bei einem
   Endwertanteil über 80 %.
 - **Schnell wachsende Unternehmen (seit 2.7.0 teilweise über den Umsatz).** Die Umsatzmethode greift bei nachhaltigem

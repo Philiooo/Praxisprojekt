@@ -2,7 +2,7 @@
 
 Ergänzung zur [README](../README.md). Die README erklärt *was* das Modell tut und *warum*; dieses Dokument hält
 jede einzelne Annahme, jede Regel und jede Abweichung vom WI-Projekt so fest, dass sie im Code wiedergefunden
-und nachgeprüft werden kann. Stand: **Modellversion 2.8.2**.
+und nachgeprüft werden kann. Stand: **Modellversion 2.8.3**.
 
 ## Inhalt
 
@@ -60,7 +60,7 @@ Bewertungen älterer Versionen werden dann im Verlauf nicht mehr verwendet, sond
 | `US_TAX_RATES` | 21 % ab 2018, 35 % davor | gesetzlicher Körperschaftsteuersatz des Bundes | Tax Cuts and Jobs Act 2017; Steuern der Bundesstaaten nicht enthalten |
 | `REPORT_DELAY_DAYS` | 45 | Ersatzregel für die Veröffentlichung eines Quartals | SEC-Frist 10-Q: 40 Tage |
 | `return_floor` | an (2.5) | stabile Kapital- bzw. Eigenkapitalrendite mindestens die Kapitalkosten der stabilen Phase | Damodaran: auf Dauer keine Rendite unter den Kapitalkosten |
-| `NEGATIVE_EQUITY` | – (2.5) | Abbruch, wenn der Eigenkapitalwert ≤ 0 ist | begrenzte Haftung: eine Aktie ist nie weniger als 0 wert |
+| `NEGATIVE_EQUITY` | – (2.8.3) | ist der Eigenkapitalwert ≤ 0, gilt der faire Wert 0 $ (Abweichung −100 %); bis 2.8.2 Abbruch | begrenzte Haftung: eine Aktie ist nie weniger als 0 wert; Damodaran setzt den Wert auf 0 |
 | `lease_interest` | – (2.5.5) | Zinsanteil des Leasings = Leasingschulden × Fremdkapitalzins vor Steuern | Damodaran; Zinssatz der Leasingverträge unbekannt, daher der Zins aus dem Rating |
 
 ### Zyklische Unternehmen (`app/domain/cycle.py`, Modell 2.5)
@@ -325,7 +325,6 @@ im FCFE-Pfad abgedeckt: Rückkäufe gehen über die Reinvestitionsquote als Fün
 - Ergebnis vor Steuern ≤ 0 im Basisjahr (Steuersatz nicht bestimmbar), außer bei normalisierter Marge
   (zyklisch oder vorübergehender Verlust, seit 2.5)
 - EBIT nach Steuern ≤ 0 (FCFF-Pfad nicht anwendbar), außer bei normalisierter Marge mit brauchbaren Vorjahren
-- Eigenkapitalwert ≤ 0: „Schulden übersteigen den Unternehmenswert“ (seit 2.5)
 - investiertes Kapital ≤ 0 und weniger als 5 Unternehmen derselben Branche für Umsatz ÷ Kapital (seit 2.4.0;
   vorher Abbruch bei jedem Kapital ≤ 0)
 - weder fundamentales noch historisches Wachstum bestimmbar
@@ -381,7 +380,7 @@ Das WI-Projekt nennt in Kap. 9.5.6 sechs Verfeinerungen, die für das Praxisproj
 | Zyklische Unternehmen | wie alle anderen, Marge des Basisjahres (WI 5.1.3, 9.5.1) | Umsatz-Beta; Marge, Rendite und Reinvestitionsquote als Median über 10 Jahre (2.5) | siehe unten |
 | Vorübergehender Verlust | Abbruch | Normalisierung wie zyklisch (2.5) | Intel 2024: Marge −0,8 %, Median 26 % |
 | Stabile Rendite | höchstens Kapitalkosten + 5 %-Punkte | zusätzlich mindestens die Kapitalkosten (2.5) | Rendite unter dem Dauerwachstum ergab einen negativen Terminal Value |
-| Eigenkapitalwert ≤ 0 | – | Abbruch (2.5) | begrenzte Haftung |
+| Eigenkapitalwert ≤ 0 | – | Abbruch (2.5), seit 2.8.3 fairer Wert 0 $ (−100 %) | begrenzte Haftung; Damodaran setzt den Wert auf 0 |
 | Leasing | – | Zinsanteil zurück zum EBIT (2.5.5) | Leasingschulden stehen bei FMP schon in den Schulden; ohne Anpassung doppelt gezählt |
 | Minderheitsanteile, Vorzugsaktien | – | vom Eigenkapitalwert abgezogen (2.5.5) | gehören nicht den Stammaktionären |
 | Stichtagsregel | – | Einreichungsdatum statt 45 Tage | Jahresberichte in 70,6 % der Fälle später als 45 Tage eingereicht |
@@ -716,7 +715,7 @@ keinem Verhältnis zum Nutzen für diese Arbeit) und **WI-Vorgabe** (das WI-Proj
 | Weitere Kapitalisierungen | in Einzelfällen auch Marketing (Markenaufbau) oder Schulung | seit 2.8.0 Marketing, wo FMP `sellingAndMarketingExpenses` getrennt und lückenlos positiv ausweist, Nutzungsdauer 3 Jahre; Schulung nicht | **Daten:** FMP weist Marketing nur bei rund einem Drittel der Unternehmen getrennt aus und rechnet Vertriebskosten ein; die 3 Jahre sind eine eigene Annahme. Die Abgrenzung je Unternehmen ist weiter eine Einzelfallentscheidung |
 | Leasing | Leasingschulden als Schulden, Zinsanteil zurück ins EBIT; Zinssatz aus den Verträgen | wie Damodaran seit 2.5.5; Zinssatz = Fremdkapitalzins aus dem Rating | **Daten:** Zinssatz der Leasingverträge und Leasingaufwand nicht im Datenbestand. Bis 2.5.4 stand hier „Operating Leases fehlen“ – das traf nicht zu, sie sind in `totalDebt` enthalten (8.4) |
 | Normalisierung | Margen über einen ganzen Konjunkturzyklus; bei Rohstoffunternehmen zusätzlich ein normaler Rohstoffpreis | zyklische Unternehmen (Umsatz-Beta) und vorübergehende Verluste: Marge, Rendite und Reinvestitionsquote als Median über 10 Jahre (seit 2.5); sonst Summen über 5 Jahre und Marge des Basisjahres | **Daten:** keine Rohstoffpreise im Datenbestand; die Erkennung über das Umsatz-Beta ist eine eigene Regel |
-| Eigenkapital in Schieflage | Eigenkapital als Option auf den Unternehmenswert (Black-Scholes) | Abbruch bei Eigenkapitalwert ≤ 0 (seit 2.5) | **Daten:** Laufzeit der Schulden fehlt; die Versorger und REITs, die früher die meisten Fälle stellten, laufen seit 2.7.0 über das Dividendenmodell |
+| Eigenkapital in Schieflage | Eigenkapitalwert ≥ 0, ggf. als Option auf den Unternehmenswert (Black-Scholes) | fairer Wert 0 $ bei Eigenkapitalwert ≤ 0 (seit 2.8.3; bis 2.8.2 Abbruch) | **Daten:** Laufzeit der Schulden fehlt; die Versorger und REITs, die früher die meisten Fälle stellten, laufen seit 2.7.0 über das Dividendenmodell |
 | Versorger, REITs (frühere Zeile bis 2.6.x) | oft Dividendenmodell | bis 2.6.x FCFF wie alle anderen; seit 2.7.0 siehe die Zeile „Versorger und REITs“ unten | erledigt in 2.7.0 |
 | Unternehmenstypen | eigenes Vorgehen je Lebensphase (z. B. junge Unternehmen über Umsatz und Zielmarge) | Typ wird erkannt; Wachstumsunternehmen (nachhaltig über 20 % Umsatzwachstum) laufen seit 2.7.0 über die Umsatzmethode, alle übrigen Typen mit Standardparametern | **Aufwand** und **WI-Vorgabe** (WI Kap. 4, 9.5); die Schwelle ist eine Entscheidung dieses Projekts |
 | Mitarbeiteroptionen | Wert der ausstehenden Optionen vom Eigenkapitalwert abziehen | verwässerte Aktienanzahl | **Daten:** keine Angaben zu Anzahl, Ausübungspreis und Laufzeit der Optionen |
@@ -766,10 +765,11 @@ Kapitalkosten und Marketing (seit 2.8.0) sind inzwischen umgesetzt.
 | 2.7.1 | Eigenkapitalpfad: Verlust im Basisjahr wird durch den Durchschnitt der letzten Jahre ersetzt, wenn dieser positiv ist (normalisierter Gewinn nach Damodaran); AIG, Invesco, Truist, Eversource, Ventas am 16.10.2024 bewertbar (470 von 500) |
 | 2.8.0 | vier Angleichungen an Damodaran, je mit Schalter: Dauerwachstum = risikoloser Zins; Kapitalkosten gleiten in Jahr 6 bis 10 auf die stabilen (kumulierte Abzinsfaktoren, Terminal Value mit dem Faktor von Jahr 10); Marketing wird wie Forschung kapitalisiert (3 Jahre); Beta der Vergleichsgruppe zusätzlich um die Kasse bereinigt |
 | 2.8.1, 2.8.2 | Marketing zählt nur, wenn FMP es über Nutzungsdauer + Normalisierungsjahre (8 Jahre) durchgehend positiv ausweist; negative Werte (General Electric) und Lücken (Sysco) sind Datenfehler, die den Wert verzerren; am 16.10.2024 472 von 500 bewertbar (Hasbro und CarMax neu) |
+| 2.8.3 | Eigenkapitalwert ≤ 0: fairer Wert 0 $ statt Abbruch (Damodaran: eine Aktie ist nie weniger als 0 wert); am 16.10.2024 490 von 500 bewertbar, die 18 Unternehmen mit „Schulden übersteigen den Unternehmenswert“ stehen mit −100 %, Median der Abweichung −39,9 % statt −36,8 %; alle übrigen Werte unverändert |
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`). Die
 Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht zum 16.10.2024 geprüft; der Rückblick
-ist mit 2.8.2 gerechnet (frühere Läufe: 2.3.0 bis 2.7.1); die Zahlen in Abschnitt 12 und in der README sind mit 2.8.2 gerechnet (12.1 und die älteren Zeilen in 12.2 mit 2.7.1).
+ist mit 2.8.3 gerechnet (frühere Läufe: 2.3.0 bis 2.8.2); die Gegenproben in Abschnitt 12 (12.1 mit 2.7.1, 12.2 mit 2.7.1 bzw. 2.8.2) wurden nicht neu gerechnet. Version 2.8.3 ändert nur Unternehmen mit Eigenkapitalwert ≤ 0 (18 am 16.10.2024); deren Werte ändern die Vergleichswerte der Gegenproben nicht.
 
 ---
 
@@ -782,7 +782,7 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 |---|---|---|
 | Stichtage | 15.11.2015 bis 15.11.2024, einer je Jahr | Berichte zum dritten Quartal sind eingereicht (SEC-Frist 40 Tage); Zeiträume überlappen sich nicht |
 | Unternehmen | alle Mitglieder des S&P 500 am Stichtag (`members_at`) | kein Survivorship-Bias bei der Auswahl |
-| Modell | Version 2.8.2 (frühere Läufe mit 2.3.0, 2.4.0, 2.5.4, 2.5.5, 2.6.0, 2.7.0 und 2.7.1), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
+| Modell | Version 2.8.3 (frühere Läufe mit 2.3.0, 2.4.0, 2.5.4, 2.5.5, 2.6.0, 2.7.0, 2.7.1 und 2.8.2), gespeichert mit `series = "rueckblick"` | dieselbe Bewertung wie im Dashboard |
 | Haltedauer | 365 Tage (`HOLDING_DAYS`); mit `--jahre 3` oder `--jahre 5` auch 3 und 5 Jahre (überlappende Zeiträume, nur Stichtage mit Kursdaten bis zum Ende) | WI Tab. 6.3 ist eine Indikation zum Stichtag |
 | Rendite | Schlusskurs am oder vor dem Ende ÷ am oder vor dem Stichtag − 1, Kurs höchstens 10 Tage alt | wie der Kurs in der Bewertung; ohne Dividenden, Aktie und Index gleich |
 | Mehrrendite | Rendite der Aktie − Rendite des S&P 500 (^GSPC) im selben Zeitraum | in guten Jahren steigt fast jede Aktie |
@@ -791,12 +791,14 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 | Nicht bewertbar | Abbruch nach Abschnitt 7: Unternehmen fehlt in diesem Jahr | WI Kap. 6.2.3 |
 | Kein Kurs ein Jahr später | Unternehmen fällt heraus, Anzahl je Jahr wird ausgegeben | Übernahme, Insolvenz, Wechsel des Tickers |
 
-Ergebnis in Kürze (Modell 2.8.2): 5.001 Bewertungsversuche, 4.533 bewertbar (468 Abbrüche, 9,4 %), 41 ohne
-Kurs ein Jahr später, 4.492 ausgewertet. Mittlere Rangkorrelation 0,00 (FCFF −0,03, FCFE inkl. REITs und Versorger
-+0,09), positiv in 5 von 10 Jahren; Q1 −3,2 %, Q5 −2,8 % Mehrrendite im Mittel. Über drei und fünf Jahre, auch mit
-Dividenden, liegt die Rangkorrelation zwischen 0,00 und +0,03.
+Ergebnis in Kürze (Modell 2.8.3): 5.001 Bewertungsversuche, 4.730 bewertbar (271 Abbrüche, 5,4 %), 44 ohne
+Kurs ein Jahr später, 4.686 ausgewertet. Mittlere Rangkorrelation +0,01 (FCFF −0,01, FCFE inkl. REITs und Versorger
++0,09), positiv in 6 von 10 Jahren; Q1 −3,5 %, Q5 −3,2 % Mehrrendite im Mittel. Über drei und fünf Jahre, auch mit
+Dividenden, liegt die Rangkorrelation aller Unternehmen zwischen +0,01 und +0,04. Seit 2.8.3 stehen Unternehmen mit
+Eigenkapitalwert ≤ 0 mit dem fairen Wert 0 $ im Rückblick; vorher fehlten sie als Abbruch (Abbrüche: 468 → 271).
 
-Frühere Läufe (Datenstand zum jeweiligen Lauf): Mit 2.7.1 waren es 4.535 bewertbar (466 Abbrüche), 4.494 ausgewertet, Rangkorrelation −0,01, Q1 −3,1 %, Q5 −2,7 %.
+Frühere Läufe (Datenstand zum jeweiligen Lauf): Mit 2.8.2 waren es 4.533 bewertbar (468 Abbrüche, 9,4 %), 4.492 ausgewertet, Rangkorrelation 0,00 (FCFF −0,03, FCFE +0,09), Q1 −3,2 %, Q5 −2,8 %.
+Mit 2.7.1 waren es 4.535 bewertbar (466 Abbrüche), 4.494 ausgewertet, Rangkorrelation −0,01, Q1 −3,1 %, Q5 −2,7 %.
 Mit 2.7.0 waren es 4.496 bewertbar (505 Abbrüche), 4.455 ausgewertet, Rangkorrelation −0,01, Q1 −3,1 %, Q5 −2,8 %. Mit 2.6.0 waren es 4.374 bewertbar (627 Abbrüche), 4.333 ausgewertet,
 Rangkorrelation −0,01, Q1 −3,3 %, Q5 −2,2 %. Mit 2.5.5 waren es 5.001 Bewertungsversuche, 4.346 bewertbar
 (655 Abbrüche, 13,1 %), 38 ohne Kurs ein Jahr später, 4.308 ausgewertet, mittlere Rangkorrelation −0,01 (FCFF −0,01,

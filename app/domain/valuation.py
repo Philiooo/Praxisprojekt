@@ -14,7 +14,7 @@ Weiterentwicklung gegenüber dem WI-Projekt (Modell 2.0, nach Damodaran):
 - Zyklische Unternehmen: Die Marge läuft in 3 Jahren auf den Median über 10 Jahre; Reinvestitionsquote und Rendite
   sind ebenfalls Mediane über 10 Jahre statt Summen über 5 (Modell 2.5, domain/cycle.py, cycle_base).
 - Die stabile Rendite ist mindestens so hoch wie die Kapitalkosten der stabilen Phase (Modell 2.5, Damodaran);
-  ein Eigenkapitalwert <= 0 bricht die Bewertung ab (NEGATIVE_EQUITY).
+  ein Eigenkapitalwert <= 0 ergibt den fairen Wert 0 $ (NEGATIVE_EQUITY, seit 2.8.3; vorher Abbruch).
 - Leasing (Modell 2.5.5): Die Schulden von FMP enthalten die Leasingschulden bereits. Wie bei Damodaran wird darum der
   Zinsanteil der Leasingraten zum EBIT addiert (lease_interest), sonst zählte das Leasing doppelt.
 - Minderheitsanteile und Vorzugsaktien gehören nicht den Stammaktionären und werden vom Eigenkapitalwert abgezogen
@@ -59,10 +59,11 @@ GROWTH_TRIGGER = 0.20            # nachhaltiges Umsatzwachstum p. a., ab dem die
 GROWTH_START_CAP = 0.30          # höchstes Startwachstum der Umsatzmethode
 GROWTH_HIGH_YEARS = 5            # Jahre mit dem vollen Startwachstum
 GROWTH_MARGIN_YEARS = 5          # Jahre bis zur Zielmarge
-MODEL_VERSION = "2.8.2"       # bei jeder Änderung an Formeln oder Parametern erhöhen
-# Modell 2.5: Ist der Eigenkapitalwert <= 0, bricht die Bewertung ab. Aktionäre haften nur mit ihrer Einlage; Damodaran
-# bewertet solche Aktien als Option auf den Unternehmenswert – das setzt dieses Modell nicht um.
-NEGATIVE_EQUITY = "Schulden übersteigen den Unternehmenswert: fairer Wert <= 0"
+MODEL_VERSION = "2.8.3"       # bei jeder Änderung an Formeln oder Parametern erhöhen
+# Modell 2.8.3: Ist der Eigenkapitalwert <= 0, ist die Aktie 0 $ wert (Abweichung −100 %). Aktionäre haften nur mit ihrer
+# Einlage; Damodaran setzt den Wert dann auf null. Seine Erweiterung (Eigenkapital als Option auf den Unternehmenswert)
+# setzt dieses Modell nicht um. Der rechnerische Eigenkapitalwert bleibt in der Überleitung (bridge) sichtbar.
+NEGATIVE_EQUITY = "Schulden übersteigen den Unternehmenswert: fairer Wert auf 0 $ gesetzt (Aktie nie unter 0)"
 
 
 class ValuationError(ValueError):
@@ -646,9 +647,9 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     non_operating_assets = x.cash + x.short_term_investments + x.long_term_investments
     claims = x.minority_interest + x.preferred_stock   # Modell 2.5.5: gehört nicht den Stammaktionären (Damodaran)
     equity_value = enterprise_value + non_operating_assets - x.debt - claims        # (3.26)
-    if equity_value <= 0:                             # Modell 2.5: eine Aktie ist nie weniger als 0 wert
-        raise ValuationError(NEGATIVE_EQUITY)
-    value_per_share = equity_value / x.diluted_shares                               # (3.27)
+    if equity_value <= 0:                             # Modell 2.8.3: eine Aktie ist nie weniger als 0 wert (Damodaran)
+        notes.append(NEGATIVE_EQUITY)
+    value_per_share = max(equity_value, 0.0) / x.diluted_shares                     # (3.27)
 
     computed = {
         "tax_rate": tax_rate, "invested_capital": invested_capital, "after_tax_ebit": after_tax_ebit,
@@ -673,7 +674,7 @@ def value_fcff(x: FcffInputs, rating_table: list[RatingClass], wacc_shift: float
     }
     terminal = {"cash_flow_next": fcff_11, "discount_rate": wacc_stable, "growth": g_stable,
                 "terminal_value": terminal_value, "present_value": pv_terminal,
-                "share_of_value": pv_terminal / enterprise_value}
+                "share_of_value": pv_terminal / enterprise_value if enterprise_value > 0 else None}
     bridge = {"pv_cash_flows": pv_cash_flows, "pv_terminal": pv_terminal, "enterprise_value": enterprise_value,
               "non_operating_assets": non_operating_assets, "debt": x.debt,
               "minority_interest": x.minority_interest, "preferred_stock": x.preferred_stock, "equity_value": equity_value,
@@ -794,9 +795,9 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
     pv_terminal = terminal_value / factors[-1]
     pv_cash_flows = sum(p.present_value for p in projection)
     equity_value = pv_cash_flows + pv_terminal          # FCFE führt direkt zum Eigenkapitalwert
-    if equity_value <= 0:                             # Modell 2.5: eine Aktie ist nie weniger als 0 wert
-        raise ValuationError(NEGATIVE_EQUITY)
-    value_per_share = equity_value / x.diluted_shares
+    if equity_value <= 0:                             # Modell 2.8.3: eine Aktie ist nie weniger als 0 wert (Damodaran)
+        notes.append(NEGATIVE_EQUITY)
+    value_per_share = max(equity_value, 0.0) / x.diluted_shares
 
     computed = {
         "roe": roe, "shareholder_payout": payout, "equity_reinvestment": equity_reinvestment,
@@ -810,7 +811,7 @@ def value_fcfe(x: FcfeInputs, wacc_shift: float = 0.0, g_stable_override: float 
     }
     terminal = {"cash_flow_next": fcfe_11, "discount_rate": cost_of_equity_stable, "growth": g_stable,
                 "terminal_value": terminal_value, "present_value": pv_terminal,
-                "share_of_value": pv_terminal / equity_value}
+                "share_of_value": pv_terminal / equity_value if equity_value > 0 else None}
     bridge = {"pv_cash_flows": pv_cash_flows, "pv_terminal": pv_terminal, "equity_value": equity_value,
               "diluted_shares": x.diluted_shares, "value_per_share": value_per_share}
     return Valuation(x.ticker, "FCFE", x.company_type, computed, projection, terminal, bridge,

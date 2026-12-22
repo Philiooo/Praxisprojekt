@@ -486,8 +486,11 @@ with st.container(border=True):
          f"{mrd(t['present_value'])} − {mrd(no_growth)}", mrd(t["present_value"] - no_growth)],
     ]
     table(rows)
-    remember(f"{pct(t['share_of_value'], 0)} des Unternehmenswerts kommen aus dem Terminal Value – deshalb sind "
-             "Dauerwachstum und Kapitalkosten der stabilen Phase so wichtig. „Ohne Wachstum“ braucht keine "
+    share = t["share_of_value"]
+    remember((f"{pct(share, 0)} des Unternehmenswerts kommen aus dem Terminal Value – deshalb sind "
+              "Dauerwachstum und Kapitalkosten der stabilen Phase so wichtig. " if share is not None else
+              "Der Unternehmenswert ist nicht positiv, einen Anteil des Terminal Values gibt es nicht. ") +
+             "„Ohne Wachstum“ braucht keine "
              "Reinvestition; ist die Kapitalrendite stabil kleiner als die Kapitalkosten, wird der Wachstumsanteil "
              "negativ – Wachstum vernichtet dann Wert.")
 

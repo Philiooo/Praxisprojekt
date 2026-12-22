@@ -306,10 +306,13 @@ def test_stable_return_is_at_least_the_cost_of_capital():
         value_fcff(APPLE, ICR_2024).intrinsic_value)                     # hohe Rendite: unverändert
 
 
-def test_negative_equity_value_is_not_valued():
-    """Modell 2.5: Schulden größer als Unternehmenswert + Kasse -> kein negativer Kurs, sondern Abbruch."""
-    with pytest.raises(ValuationError, match="Schulden übersteigen"):
-        value_fcff(replace(APPLE, debt=APPLE.debt * 1000), ICR_2024)
+def test_negative_equity_value_is_set_to_zero():
+    """Modell 2.8.3 (Damodaran): Schulden größer als Unternehmenswert + Kasse -> fairer Wert 0 $, Abweichung −100 %."""
+    v = value_fcff(replace(APPLE, debt=APPLE.debt * 1000), ICR_2024)
+    assert v.bridge["equity_value"] < 0                                  # rechnerischer Wert bleibt sichtbar
+    assert v.intrinsic_value == 0
+    assert v.difference_percent == pytest.approx(-1.0)
+    assert any("Schulden übersteigen" in n for n in v.notes)
 
 
 def test_temporary_loss_is_normalized_even_without_a_cycle():

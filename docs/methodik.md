@@ -487,7 +487,7 @@ die stabile Phase. Wirkung am 16.10.2024: 14 Werte ändern sich um mehr als 1 % 
 −62 % → −2 %, ServiceNow −80 % → −39 %, Tesla −68 % → +22 %). Netflix und Palantir werden nicht erfasst.
 Stabilität: Bei Grenzfällen wechselt die Methode; von 92 Sprüngen über 25 % in zwölf Wachstumsunternehmen
 (2017–2024) liegen 23 an einem Wechsel, und für einzelne Unternehmen nimmt die Zahl der Sprünge zu (Epam 2 → 7).
-Eine Schwelle von 15 % statt 20 % erzeugte mehr Wechsel. Sensitivität (README 5.5): Schwelle 15/20/25 %, Obergrenze 20/30/40 % und 3/5/7 Jahre volles Wachstum ändern die
+Eine Schwelle von 15 % statt 20 % erzeugte mehr Wechsel. Sensitivität (Abschnitt 12.1): Schwelle 15/20/25 %, Obergrenze 20/30/40 % und 3/5/7 Jahre volles Wachstum ändern die
 Rangkorrelation des Rückblicks nicht (−0,004 bis −0,005); die Parameter bestimmen nur, welche und wie viele Unternehmen
 die Umsatzmethode bekommen. Es gibt keine Hysterese und keine Mischung; beides wäre
 ein möglicher nächster Schritt. Die Zahlen der Regeln (Schwellen, Obergrenzen, Zeiträume) sind Entscheidungen dieses Projekts für den automatischen
@@ -769,14 +769,14 @@ Kapitalkosten und Marketing (seit 2.8.0) sind inzwischen umgesetzt.
 
 Jede gespeicherte Bewertung enthält die Modellversion, mit der sie gerechnet wurde (`model_version`). Die
 Zwischenstände 2.5.0 bis 2.5.3 wurden nur in der Bewertungsübersicht zum 16.10.2024 geprüft; der Rückblick
-ist mit 2.8.2 gerechnet (frühere Läufe: 2.3.0 bis 2.7.1); die Zahlen in Abschnitt 12 und in der README (5.5) sind mit 2.8.2 gerechnet (12.1 und die älteren Zeilen in 12.2 mit 2.7.1).
+ist mit 2.8.2 gerechnet (frühere Läufe: 2.3.0 bis 2.7.1); die Zahlen in Abschnitt 12 und in der README sind mit 2.8.2 gerechnet (12.1 und die älteren Zeilen in 12.2 mit 2.7.1).
 
 ---
 
 ## 12 Systematischer Rückblick
 
 Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Bewertung, Renditen),
-`app/domain/evaluation.py` (Statistik). Ergebnisse: README 5.5.
+`app/domain/evaluation.py` (Statistik). Die Ergebnisse stehen in diesem Abschnitt, nicht in der README.
 
 | Festlegung | Wert | Begründung |
 |---|---|---|
@@ -794,7 +794,7 @@ Auswertung, keine Änderung am Modell. Umsetzung: `app/pipeline/backtest.py` (Be
 Ergebnis in Kürze (Modell 2.8.2): 5.001 Bewertungsversuche, 4.533 bewertbar (468 Abbrüche, 9,4 %), 41 ohne
 Kurs ein Jahr später, 4.492 ausgewertet. Mittlere Rangkorrelation 0,00 (FCFF −0,03, FCFE inkl. REITs und Versorger
 +0,09), positiv in 5 von 10 Jahren; Q1 −3,2 %, Q5 −2,8 % Mehrrendite im Mittel. Über drei und fünf Jahre, auch mit
-Dividenden, liegt die Rangkorrelation zwischen 0,00 und +0,03 (README 5.5).
+Dividenden, liegt die Rangkorrelation zwischen 0,00 und +0,03.
 
 Frühere Läufe (Datenstand zum jeweiligen Lauf): Mit 2.7.1 waren es 4.535 bewertbar (466 Abbrüche), 4.494 ausgewertet, Rangkorrelation −0,01, Q1 −3,1 %, Q5 −2,7 %.
 Mit 2.7.0 waren es 4.496 bewertbar (505 Abbrüche), 4.455 ausgewertet, Rangkorrelation −0,01, Q1 −3,1 %, Q5 −2,8 %. Mit 2.6.0 waren es 4.374 bewertbar (627 Abbrüche), 4.333 ausgewertet,

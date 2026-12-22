@@ -5,7 +5,7 @@ Abweichung zwischen fairem Wert und Kurs einteilen.
 - Gespeichert wie jede Bewertung, gekennzeichnet mit series = "uebersicht". Wird derselbe Stichtag noch einmal
   gewählt, werden nur fehlende Unternehmen gerechnet; nach einer neuen Modellversion alle neu.
 - Einteilung mit denselben Grenzen wie die Indikation des Modells (±20 %, WI Tab. 6.3). Die Übersicht sagt nur,
-  wie das Modell den Kurs am Stichtag einordnet, nicht ob sich die Aktie danach besser entwickelt (README 5.5).
+  wie das Modell den Kurs am Stichtag einordnet, nicht ob sich die Aktie danach besser entwickelt.
 """
 
 from collections.abc import Callable

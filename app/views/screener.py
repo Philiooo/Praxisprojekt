@@ -124,6 +124,5 @@ with t_none:
         st.dataframe(pd.DataFrame(sorted(errors.items()), columns=["Ticker", "Grund"]), hide_index=True,
                      width="stretch")
 
-st.info("Die Einteilung zeigt nur, wie das Modell den Kurs am Stichtag einordnet. Ob sich das danach im Kurs zeigt, "
-        "untersucht der systematische Rückblick (README 5.5): Über ein Jahr hatte die Abweichung keine "
-        "Vorhersagekraft.")
+st.info("Die Einteilung zeigt nur, wie das Modell den Kurs am Stichtag einordnet. Sie sagt nicht voraus, wann sich "
+        "der Kurs dem fairen Wert annähert.")

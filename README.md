@@ -25,11 +25,8 @@ Kapitalkosten in Jahr 6 bis 10 und Marketing als Investition ([3.8](#38-verfeine
 versioniert (aktuell 2.8.2), begründet und mit Vorher-nachher-Zahlen belegt; 111 automatische Tests.
 
 **Ergebnis.** Am 16.10.2024 sind 472 von 500 Unternehmen bewertbar; für die 28 übrigen nennt die README jeweils den Grund
-([3.9](#39-nicht-bewertbare-unternehmen)). Ein systematischer Rückblick über 4.492
-Bewertungen (2015 bis 2024) zeigt **keine Vorhersagekraft**: Die laut Modell günstigsten 20 % liefen im Mittel nicht
-besser als die teuersten (−3,2 % gegenüber −2,8 % Mehrrendite), die Rangkorrelation liegt bei 0,00, auch über drei
-und fünf Jahre und mit Dividenden. Das ist kein Rechenfehler, sondern entspricht dem Wesen der Methode: Ein DCF-Modell
-schätzt, was ein Unternehmen wert ist, nicht wann der Kurs diesen Wert erreicht ([5.5](#55-systematischer-rückblick)).
+([3.9](#39-nicht-bewertbare-unternehmen)). Ein DCF-Modell schätzt, was ein Unternehmen wert ist, nicht wann der Kurs
+diesen Wert erreicht; der faire Wert ist eine begründete Orientierung, kein Kurssignal.
 
 **Grenzen.** REITs liegen weit unter dem Kurs (der Jahresüberschuss ist durch Abschreibungen gedrückt; FFO wird nicht
 verwendet, weil sich dessen Einsatz durch Damodaran nicht belegen ließ). Netflix und Palantir erreichen die Schwelle der
@@ -102,8 +99,7 @@ Ziel ist eine Anwendung, die
    (Investment-Check, [3.7](#37-investment-check)).
 
 **Nicht Teil der Arbeit** sind Echtzeitdaten, eine Kursprognose, eine Anlageempfehlung und qualitative
-Informationen wie Nachrichten. Die Prognosegüte wird nur in einem Rückblick über alle
-S&P-500-Unternehmen geprüft (1, 3 und 5 Jahre, [5.5](#55-systematischer-rückblick)). Die angezeigte
+Informationen wie Nachrichten. Die angezeigte
 Einstufung („Kaufen“ … „Nicht kaufen“) und das Gesamturteil des Investment-Checks sind Modellindikationen auf
 Basis von Finanzzahlen, keine Empfehlung. Die Anwendung ist ein Prototyp für den
 lokalen Betrieb.
@@ -494,8 +490,7 @@ Quartale, die am Stichtag veröffentlicht waren.
 Stichtag mit demselben Modell und teilt sie nach der Abweichung zwischen fairem Wert und Kurs ein, mit
 denselben Grenzen wie die Indikation (±20 %, Tab. 6.3): unterbewertet, fair bewertet (leicht unter- bzw.
 überbewertet), überbewertet und nicht bewertbar (mit Grund). Sie zeigt bewusst keine Kaufliste, sondern nur
-die Einordnung durch das Modell; wie wenig diese über das Folgejahr aussagt, zeigt
-[5.5](#55-systematischer-rückblick).
+die Einordnung durch das Modell.
 
 ### 3.8 Verfeinerungen des Modells
 
@@ -539,7 +534,6 @@ Begründungen und Messwerte: [docs/methodik.md](docs/methodik.md), Abschnitte 8.
 | Marketing | wie die Forschung als Investition kapitalisiert, Nutzungsdauer 3 Jahre; seit 2.8.1 nur bei lückenlos positiver Reihe (2.8.0 bis 2.8.2) | Damodaran nennt Marketing als Kapitalisierungsfall; die 3 Jahre sind eine eigene Annahme, FMP weist es bei rund einem Drittel der Unternehmen getrennt aus und rechnet Vertriebskosten ein |
 | Beta der Vergleichsgruppe | zusätzlich um die Kasse bereinigt (2.8.0) | Damodaran; Kasse trägt kein Risiko und verdünnt das Beta der Aktie |
 | Stichtagsregel | Einreichungsdatum des Berichts statt 45 Tage ([3.2](#32-stichtagsprinzip)) | exakt statt pauschal |
-| Rückblick | Kursänderung abzüglich S&P 500 | in guten Börsenjahren steigt fast jede Aktie; aussagekräftig ist nur der Vergleich mit dem Markt |
 
 **Zyklische Unternehmen (2.5) im Einzelnen.** Ob ein Unternehmen zyklisch ist, wird berechnet, nicht aus einer
 Liste gelesen: Für jedes der letzten zehn Jahre ist die Konjunktur das mittlere Umsatzwachstum (Median) aller
@@ -585,7 +579,7 @@ Kapital zugleich und verändert so Rendite und Wachstum (Microsoft 232,87 <span>
 Es zählt nur, wenn FMP es über die Nutzungsdauer plus die fünf Normalisierungsjahre (acht Jahre) durchgehend positiv ausweist;
 negative Werte (General Electric) und Lücken (Sysco: 65 <span>$</span> → 229 <span>$</span> ohne diese Regel) sind Datenfehler, die sonst den Wert verzerren
 (2.8.1 und 2.8.2). Wo FMP das Marketing nicht getrennt ausweist, gilt kein Marketing (Apple, [5.2](#52-fallbeispiel-apple-zum-16102024)).
-Alle vier zusammen heben den Median von 0,57 auf 0,63, die Rangkorrelation bleibt bei null ([5.5](#55-systematischer-rückblick), [5.6](#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen)).
+Alle vier zusammen heben den Median von 0,57 auf 0,63, ([5.5](#55-vergleich-mit-externen-bewertungen-und-getestete-alternativen)).
 
 **Getestet, nicht übernommen.** Zwei Änderungen, die Damodaran beschreibt, sind gerechnet und wieder verworfen worden
 (Zahlen und weitere Tests: [docs/methodik.md](docs/methodik.md), Abschnitt 10):
@@ -593,7 +587,7 @@ Alle vier zusammen heben den Median von 0,57 auf 0,63, die Rangkorrelation bleib
 - **Wertpapiere aus dem investierten Kapital nehmen** (Little Book S. 34: Kapital = Schulden + Eigenkapital − Kasse *und*
   marktgängige Wertpapiere). Das Modell zieht, wie das WI-Projekt, nur die Kasse ab; die Wertpapiere stehen zusätzlich in der
   Brücke zum Eigenkapitalwert. Die Umstellung hob etwa den Wert von Apple von 120 <span>$</span> auf 180 <span>$</span>, weil die Rendite bei Firmen mit
-  sehr viel Kasse rechnerisch explodiert (Apple 2017: 15.218 %), und der Rückblick zeigte keine bessere Vorhersage. Sie wurde am
+  sehr viel Kasse rechnerisch explodiert (Apple 2017: 15.218 %). Sie wurde am
   15.12.2026 zurückgenommen. Zudem sind marktgängige Wertpapiere und Beteiligungen in `longTermInvestments` nicht trennbar.
 - **Übernahmen als Reinvestition** (Damodaran mittelt sie über viele Jahre). Mit dem Mittel der Übernahmeausgaben über zehn
   Jahre ändern sich am 16.10.2024 310 von 500 Werten um mehr als 1 %, 127 um mehr als 25 %, weil die höhere Reinvestitionsquote
@@ -604,8 +598,7 @@ Alle vier zusammen heben den Median von 0,57 auf 0,63, die Rangkorrelation bleib
 Das Modell bricht bewusst ab, wenn die Rechnung keinen sinnvollen Wert liefern würde; eine Zahl, die sich nicht
 begründen lässt, wäre schlechter als keine (WI Kap. 6.2.3). Den Grund zeigt die Bewertungsübersicht je
 Unternehmen im Reiter „Nicht bewertbar“, der Investment-Check als Meldung. Am 16.10.2024 betraf das 28 von 500
-Mitgliedern (5,6 %), im systematischen Rückblick 468 von 5.001 Bewertungsversuchen (9,4 %,
-[5.5](#55-systematischer-rückblick)). Die Tabelle nennt alle 28 Unternehmen vom 16.10.2024 mit dem Grund; für andere Stichtage
+Mitgliedern (5,6 %). Die Tabelle nennt alle 28 Unternehmen vom 16.10.2024 mit dem Grund; für andere Stichtage
 zeigt der Reiter „Nicht bewertbar“ der Bewertungsübersicht die Liste samt Meldung.
 
 | Grund (Meldung) | Was dahintersteckt | 16.10.2024 | Unternehmen (vollständig) |
@@ -808,7 +801,7 @@ Stichtagsregeln aus [3.2](#32-stichtagsprinzip). Zu jeder Eingabe wird ihre Herk
 | `computed_inputs` | Phase 2: Zwischenergebnisse und Unternehmenstyp | `run_id` | nur anfügen |
 | `dcf_results` | Phase 3: Projektion, Terminal Value, fairer Wert, Indikation | `run_id` | nur anfügen |
 
-**Nur anfügen.** Bewertungen werden wie im WI-Projekt (Kap. 6.2.3) nie überschrieben; jede trägt Zeitstempel und Modellversion (`MODEL_VERSION`). Bewertungen des Verlaufs und des Rückblicks tragen zusätzlich `series` (`verlauf`, `rueckblick`), damit sie sich von Einzelbewertungen unterscheiden lassen.
+**Nur anfügen.** Bewertungen werden wie im WI-Projekt (Kap. 6.2.3) nie überschrieben; jede trägt Zeitstempel und Modellversion (`MODEL_VERSION`). Bewertungen des Verlaufs tragen zusätzlich `series` (`verlauf`), damit sie sich von Einzelbewertungen unterscheiden lassen.
 
 ### 4.5 Module im Einzelnen
 
@@ -828,7 +821,7 @@ Geschäftsjahren zusammen bzw. rekonstruieren die S&P-500-Mitglieder eines Tages
 **`pipeline/inputs.py`** ist die einzige Stelle mit Stichtagslogik (`known_at`: Einreichungsdatum bzw. Ersatzregel); hier
 werden auch die FMP-Vorzeichen umgedreht und die Branchenmediane je Gruppe und Stichtag nur einmal berechnet.
 **`pipeline/history.py`**, **`check.py`**, **`backtest.py`** und **`screener.py`** bewerten Verlauf, Kennzahlen je
-Geschäftsjahr, Rückblick ([5.5](#55-systematischer-rückblick)) und Bewertungsübersicht mit denselben Formeln. **`views/`**
+Geschäftsjahr, Rückblick und Bewertungsübersicht mit denselben Formeln. **`views/`**
 enthält je Seite eine Datei, alle Diagramme liegen in `charts.py`; aufwendige Abfragen werden mit `st.cache_data`
 zwischengespeichert.
 
@@ -1044,7 +1037,6 @@ Datenbestand nach dem Import: 1.097 Unternehmensprofile, 552.320 Quartalsbericht
 | Einzelbewertung, Branche bereits berechnet (Nvidia, gleicher Sektor und Stichtag) | 0,5 s |
 | Verlauf: alle Quartale eines Unternehmens (40 Stichtage, beim ersten Bewerten automatisch; Walmart, Procter & Gamble) | ca. 28 s |
 | Seite Branche (erster Aufruf, Sektor Healthcare) | 0,5 s |
-| Systematischer Rückblick: 5.001 Bewertungsversuche an 10 Stichtagen ([5.5](#55-systematischer-rückblick)) | ca. 3,6 min |
 | Bewertungsübersicht: alle Mitglieder an einem Stichtag (erster Aufruf) | ca. 31 s |
 
 Maßnahmen für kurze Antwortzeiten:
@@ -1061,97 +1053,7 @@ Maßnahmen für kurze Antwortzeiten:
 - Zusammengesetzte Indizes auf `statements (ticker, period_end)` und `prices (ticker, date)` sorgen dafür,
   dass die Stichtagsabfragen ohne vollständigen Durchlauf der Collection auskommen.
 
-### 5.5 Systematischer Rückblick
-
-Ein Rückblick über ein einzelnes Unternehmen mit überlappenden Jahresfenstern kann nichts belegen
-([6](#6-grenzen-des-modells)). Um die Frage zu beantworten, ob die Abweichung zwischen fairem Wert und Kurs als
-Kaufsignal taugt, wurde das Modell (Version 2.8.2) auf alle Unternehmen angewendet
-(`python -m app.pipeline.backtest`):
-
-- **Stichtage:** jeweils der 15.11. der Jahre 2015 bis 2024. Mitte November sind die Berichte zum dritten
-  Quartal eingereicht. Die zehn Jahreszeiträume überlappen sich nicht.
-- **Unternehmen:** alle Mitglieder des S&P 500 am jeweiligen Stichtag (kein Survivorship-Bias bei der
-  Auswahl), zusammen 5.001 Bewertungsversuche.
-- **Ergebnis:** Mehrrendite = Kursrendite der Aktie in den 365 Tagen nach dem Stichtag minus die des S&P 500.
-- **Auswertung** (`domain/evaluation.py`): Je Jahr werden die Unternehmen nach der Abweichung sortiert und in
-  fünf gleich große Gruppen geteilt (Quintile, Q1 = laut Modell am günstigsten). Dazu die Mehrrendite je
-  Indikation und die Rangkorrelation nach Spearman zwischen Abweichung und Mehrrendite je Jahr (+1: je
-  günstiger laut Modell, desto besser lief die Aktie; 0: kein Zusammenhang).
-
-4.533 Bewertungen waren möglich; 468 (9,4 %) brachen ab ([3.9](#39-nicht-bewertbare-unternehmen)), vor allem
-weil die Schulden den Unternehmenswert übersteigen oder ein Verlust vor Steuern vorliegt. 41 Unternehmen hatten
-ein Jahr später keinen Kurs mehr (Übernahme, Insolvenz) und fallen heraus. Es bleiben 4.492 Fälle:
-
-| Quintil | n | Mehrrendite Mittel | Median | Anteil besser als Markt |
-|---|---:|---:|---:|---:|
-| Q1 (am günstigsten) | 901 | −3,2 % | −4,6 % | 44 % |
-| Q2 | 900 | −4,7 % | −5,5 % | 40 % |
-| Q3 | 897 | −4,6 % | −5,1 % | 41 % |
-| Q4 | 900 | −3,5 % | −4,4 % | 42 % |
-| Q5 (am teuersten) | 894 | −2,8 % | −3,9 % | 44 % |
-
-| Indikation | n | Mehrrendite Mittel | Median | Anteil besser als Markt |
-|---|---:|---:|---:|---:|
-| Kaufen | 965 | −3,3 % | −5,1 % | 44 % |
-| Halten (unterbewertet) | 419 | −3,6 % | −3,9 % | 42 % |
-| Halten (überbewertet) | 635 | −3,9 % | −4,3 % | 42 % |
-| Nicht kaufen | 2.473 | −4,0 % | −4,8 % | 41 % |
-
-| Rangkorrelation | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | Mittel |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| alle | +0,13 | 0,00 | +0,04 | −0,18 | −0,17 | 0,00 | +0,10 | −0,05 | +0,03 | +0,06 | **0,00** |
-| FCFF-Pfad (3.440) | +0,10 | +0,01 | +0,05 | −0,18 | −0,14 | −0,07 | +0,04 | 0,00 | −0,09 | −0,02 | **−0,03** |
-| FCFE-Pfad inkl. REITs und Versorger (1.052) | +0,20 | −0,04 | −0,03 | −0,15 | −0,15 | +0,16 | +0,28 | −0,19 | +0,39 | +0,39 | **+0,09** |
-
-**Befund: Über ein Jahr hat die Abweichung keine Vorhersagekraft.** Die laut Modell günstigsten 20 % liefen
-nicht besser als die teuersten (−3,2 % gegenüber −2,8 %, ohne erkennbare Reihenfolge über die Quintile), „Kaufen“
-nur geringfügig besser als „Nicht kaufen“ (−3,3 % gegenüber −4,0 %). Die Rangkorrelation liegt im Mittel bei
-null und wechselt von Jahr zu Jahr das Vorzeichen (positiv in 5 von 10 Jahren, im FCFF-Pfad in 4); das gilt für
-beide Pfade.
-
-**Stabilität über die Modellstufen.** Ältere Modellstufen (2.4 bis 2.7.1) ergaben dasselbe Bild: keine Reihenfolge über die
-Quintile, Rangkorrelation um null; auch die vier Änderungen in 2.8 verschieben die Quintile nur um ein Zehntel Prozentpunkt
-(Q1 −3,1 % → −3,2 %, Q5 −2,7 % → −2,8 %). Der Befund hängt nicht an einzelnen Ausreißern oder Verfeinerungen.
-
-Drei Beobachtungen: (1) **Alle Gruppen liegen hinter dem S&P 500.** Der Index ist nach Börsenwert gewichtet, die Auswertung
-zählt jedes Unternehmen gleich; aussagekräftig ist der Vergleich der Gruppen untereinander. (2) **Das Modell hält die meisten
-Aktien für zu teuer:** 55 % der Fälle fallen in „Nicht kaufen“, 21 % in „Kaufen“ (Apple ist kein Einzelfall,
-[5.2](#52-fallbeispiel-apple-zum-16102024)). (3) **Auswahl:** Es fehlen die 9,4 % nicht bewertbaren Unternehmen
-([3.9](#39-nicht-bewertbare-unternehmen)).
-
-Der Befund passt zur Unterscheidung zwischen Wert und Preis: Eine Bewertung sagt, was ein Unternehmen wert ist, nicht, wann
-sich der Kurs diesem Wert annähert. Ob sich das über längere Haltedauern anders darstellt, zeigt der folgende Abschnitt.
-
-**Längere Haltedauer und Dividenden** (`--jahre 3`, `--jahre 5`, `--mit-dividenden`; dieselben gespeicherten
-Bewertungen, keine neue Rechnung). Mit Dividenden wird die Aktie mit dem bereinigten Schlusskurs (`adjClose`)
-gerechnet; der Vergleichsindex S&P 500 enthält keine Dividenden, die Mehrrendite ist deshalb um dessen
-Dividendenrendite zu hoch, in jedem Jahr für alle Aktien gleich. Aussagekräftig bleibt der Vergleich der Gruppen
-untereinander. Es zählen nur Stichtage, deren Zeitraum in den Kursdaten (bis 06/2026) endet: bei drei Jahren die
-Stichtage 2015 bis 2022, bei fünf Jahren 2015 bis 2020. Die Zeiträume überlappen sich, die Jahre sind also nicht
-unabhängig.
-
-| Haltedauer | Rendite | n | Q1 (am günstigsten) | Q5 (am teuersten) | Kaufen | Nicht kaufen | Rangkorrelation (Mittel) | Jahre mit positiver Korrelation |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| 1 Jahr | Kurs | 4.492 | −3,2 % | −2,8 % | −3,3 % | −4,0 % | 0,00 | 5 von 10 |
-| 1 Jahr | mit Dividenden | 4.492 | −0,9 % | −1,0 % | −0,9 % | −2,0 % | 0,00 | 6 von 10 |
-| 3 Jahre | Kurs | 3.486 | −11,0 % | −12,8 % | −12,3 % | −11,3 % | +0,01 | 6 von 8 |
-| 3 Jahre | mit Dividenden | 3.486 | −2,7 % | −6,2 % | −3,8 % | −4,3 % | +0,03 | 6 von 8 |
-| 5 Jahre | Kurs | 2.513 | −18,1 % | −20,1 % | −20,0 % | −14,6 % | 0,00 | 2 von 6 |
-| 5 Jahre | mit Dividenden | 2.513 | −0,9 % | −6,6 % | −2,7 % | +0,1 % | +0,01 | 2 von 6 |
-
-(Mittlere Mehrrendite je Gruppe. Die Mediane liegen bei drei und fünf Jahren weit darunter, bei fünf Jahren mit
-Dividenden bei −19 % (Q1) und −27 % (Q5): Wenige Aktien mit sehr hohen Renditen heben den Mittelwert; die meisten
-Aktien liegen deutlich hinter dem kapitalgewichteten Index.)
-
-**Befund: Auch über drei und fünf Jahre und mit Dividenden zeigt sich keine verlässliche Vorhersagekraft.** Mit Dividenden
-liegt die günstigste Gruppe im Mittel vor der teuersten (drei Jahre −2,7 % gegenüber −6,2 %, fünf Jahre −0,9 % gegenüber
-−6,6 %), doch „Kaufen“ liegt bei fünf Jahren hinter „Nicht kaufen“ (−2,7 % gegenüber +0,1 %), und ohne Dividenden zeigt sich
-kein klares Bild. Die Rangkorrelation bleibt in allen sechs Auswertungen zwischen 0,00 und +0,03. Eine stabile Aussage für
-längere Haltedauern lässt sich damit nicht ableiten ([7](#7-fazit-und-ausblick)).
-
-**Sensitivität der Parameter der Umsatzmethode (2.7.0).** Schwelle (20 %), Obergrenze des Startwachstums (30 %) und Dauer des vollen Wachstums (5 Jahre) sind Entscheidungen dieses Projekts. Der Rückblick wurde mit je einem geänderten Wert neu gerechnet (Modell 2.7.1, sieben Varianten, Tabelle in [methodik.md, 12.1](docs/methodik.md#121-sensitivität-der-umsatzmethode)). **Befund:** Die Rangkorrelation liegt in allen Varianten bei −0,004 bis −0,005, der Abstand zwischen günstigster und teuerster Gruppe bleibt innerhalb von etwa 0,5 Prozentpunkten. Das Ergebnis, dass die Abweichung nichts vorhersagt, hängt also nicht an diesen Parametern; die Schwelle bestimmt nur, wie viele Unternehmen die Umsatzmethode bekommen (105 bei 25 %, 178 bei 20 %, 312 bei 15 % von rund 4.500). Die Wahl der Parameter ist eine Frage der Plausibilität (Corona-Erholer und Energiewerte bei 15 % bis 20 %, siehe [3.8](#38-verfeinerungen-des-modells)), nicht der Vorhersagegüte.
-
-### 5.6 Vergleich mit externen Bewertungen und getestete Alternativen
+### 5.5 Vergleich mit externen Bewertungen und getestete Alternativen
 
 Die Validierung gegen das WI-Projekt (5.1) prüft die Rechnung, nicht die Höhe der Werte. Dafür wurden die Werte mit zwei
 externen Quellen verglichen. Beide sind Einzelfälle und kein Test; es gibt keinen „wahren“ Wert, mit dem sich die Modelle
@@ -1192,15 +1094,15 @@ Erwartungen zu Wachstum, Marge und Geschäftsbereichen. Wo Damodaran sie als Ann
 Vergangenheit ab. Bei 149 von 472 Unternehmen ist das so abgeleitete Startwachstum null oder negativ (Aktienrückkäufe, geringe
 Nettoinvestitionen); bis 2.7.1 galt dann auch ein Dauerwachstum von 0 %, seit 2.8.0 gilt der risikolose Zins.
 
-**Getestete Alternativen.** Zehn Gegenproben am 16.10.2024 (500 Mitglieder, Modell 2.7.1) bringen das Modell näher an Damodarans Excel-Dateien oder an die Umsatzmethode: Dauerwachstum gleich dem risikolosen Zins, gleitende Kapitalkosten in Jahr 6 bis 10, stabile Kapitalrendite gleich den Kapitalkosten bzw. plus 7 Punkte, Umsatzmethode für alle, Normalisierung über 3 statt 5 Jahre, Umsatzwachstum bei Fundamentalwachstum ≤ 0 und gesetzlicher Steuersatz bei Verlust vor Steuern. Sie heben den Median von Wert ÷ Kurs von 0,57 auf höchstens 0,70 (nur die Umsatzmethode für alle erreicht ihn; eine Variante senkt ihn auf 0,49) und ändern die Rangkorrelation nicht (soweit gerechnet −0,002 bis −0,006). Die Tabelle mit allen Varianten steht in [methodik.md, 12.2](docs/methodik.md#122-gegenproben-zum-niveau-der-werte).
+**Getestete Alternativen.** Zehn Gegenproben am 16.10.2024 (500 Mitglieder, Modell 2.7.1) bringen das Modell näher an Damodarans Excel-Dateien oder an die Umsatzmethode: Dauerwachstum gleich dem risikolosen Zins, gleitende Kapitalkosten in Jahr 6 bis 10, stabile Kapitalrendite gleich den Kapitalkosten bzw. plus 7 Punkte, Umsatzmethode für alle, Normalisierung über 3 statt 5 Jahre, Umsatzwachstum bei Fundamentalwachstum ≤ 0 und gesetzlicher Steuersatz bei Verlust vor Steuern. Sie heben den Median von Wert ÷ Kurs von 0,57 auf höchstens 0,70 (nur die Umsatzmethode für alle erreicht ihn; eine Variante senkt ihn auf 0,49). Die Tabelle mit allen Varianten steht in [methodik.md, 12.2](docs/methodik.md#122-gegenproben-zum-niveau-der-werte).
 
 **Entscheidung.** Die zwei Gegenproben, die Damodarans Excel-Dateien belegen („Dauerwachstum = Zins“ und gleitende Kapitalkosten), sind
 zusammen mit Marketing als Investition und einem um die Kasse bereinigten Beta seit Version 2.8.0 im Modell, jeweils mit eigenem Schalter
 ([3.8](#38-verfeinerungen-des-modells)); die WI-Werte bleiben ohne Schalter erhalten. Alle vier zusammen heben den Median von 0,57 auf
 0,63 (472 bewertbar, Apple 120,94 <span>$</span> → 121,06 <span>$</span>, Coca-Cola 28,92 <span>$</span> → 42,29 <span>$</span>), schließen den Abstand zu den externen
 Bewertungen (etwa 0,9 bis 1,0) nicht, weil dafür Erwartungen zu Wachstum und Marge fehlen, und verändern die fehlende Vorhersagekraft
-nicht (Rangkorrelation 0,00, [5.5](#55-systematischer-rückblick)). Übernommen wurden sie, weil sie Damodarans Vorgehen folgen, nicht weil
-sie besser vorhersagen. Der Rückblick und die Zahlen dieser Dokumentation sind mit 2.8.2 neu gerechnet. Die offenen Fragen
+nicht. Übernommen wurden sie, weil sie Damodarans Vorgehen folgen, nicht weil
+sie besser vorhersagen. Die Zahlen dieser Dokumentation sind mit 2.8.2 neu gerechnet. Die offenen Fragen
 sind Gegenstand der Weiterführung in der Bachelorarbeit ([7](#7-fazit-und-ausblick)).
 
 ---
@@ -1216,7 +1118,7 @@ sind Gegenstand der Weiterführung in der Bachelorarbeit ([7](#7-fazit-und-ausbl
 - **Sektor und Branche aus dem heutigen Profil.** Änderungen der Zuordnung (z. B. die GICS-Neuordnung 2018) werden nicht
   berücksichtigt; das betrifft Branchenvergleich, Bottom-up-Beta und Nutzungsdauer der Forschung.
 - **Falsche Fremddaten.** Einige Ticker tragen die Daten anderer Unternehmen (z. B. MON, STI, XL); sie sind nicht bewertbar
-  und fehlen im Rückblick (kleine Verzerrung zugunsten der Überlebenden).
+  und fehlen in allen Auswertungen (kleine Verzerrung zugunsten der Überlebenden).
 
 **Vereinfachungen gegenüber Damodaran** (Gründe: [methodik.md](docs/methodik.md), Abschnitt 10)
 
@@ -1230,7 +1132,7 @@ sind Gegenstand der Weiterführung in der Bachelorarbeit ([7](#7-fazit-und-ausbl
   jetzt der risikolose Zins; vorher war es höchstens der Zins *und* höchstens das Startwachstum, bei 152 von 470 Unternehmen
   also 0 %. Die Kapitalkosten gleiten jetzt in Jahr 6 bis 10 auf die der stabilen Phase. Offen bleibt, dass von den Wertpapieren
   das Kapital nicht bereinigt wird ([3.8](#38-verfeinerungen-des-modells)). Gegenproben und Wirkung in
-  [5.6](#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen); alle vier Angleichungen heben den Median von
+  [5.5](#55-vergleich-mit-externen-bewertungen-und-getestete-alternativen); alle vier Angleichungen heben den Median von
   Wert ÷ Kurs von 0,57 auf 0,63.
 - **Median statt Durchschnitt, kein Verlustvortrag.** Damodaran bereinigt die Margen um einmalige Posten; die EBIT-Daten von FMP
   enthalten Sonderabschreibungen, die sich nicht herausrechnen lassen. Ein Durchschnitt würde von einzelnen Abschreibungsjahren
@@ -1265,8 +1167,7 @@ sind Gegenstand der Weiterführung in der Bachelorarbeit ([7](#7-fazit-und-ausbl
   Schwelle nicht (Netflix wächst zu langsam, Palantir hat weniger als sechs Jahre Daten) und bleiben um −85 % bzw. −93 % unterbewertet.
   **Grenze:** Beim Über- oder Unterschreiten der Schwelle wechselt die Methode. Im Verlauf von zwölf Wachstumsunternehmen
   (2017–2024) liegen 23 von 92 Sprüngen über 25 % an einem solchen Wechsel, und die Zahl der Sprünge nimmt gegenüber dem alten
-  Verfahren zu (Epam 2 → 7, Fortinet 3 → 6). Schwelle, Obergrenze und Dauer sind Projektentscheidungen; ihre Sensitivität zeigt
-  [5.5](#55-systematischer-rückblick).
+  Verfahren zu (Epam 2 → 7, Fortinet 3 → 6). Schwelle, Obergrenze und Dauer sind Projektentscheidungen.
 
 **Versorger, REITs und Finanzwerte**
 
@@ -1290,9 +1191,7 @@ sind Gegenstand der Weiterführung in der Bachelorarbeit ([7](#7-fazit-und-ausbl
   Unternehmens mit überlappenden Zeiträumen und ohne Risikobereinigung. Bei Apple lag die Richtung des Modells an 15 von 36
   Stichtagen richtig (die Aktie schlug den Markt an 30 von 36), bei JPMorgan an 24 von 36 (Modell 2.6.0); bei überlappenden
   Fenstern kann beides Zufall sein. Ob Modell 2.x treffsicherer ist als der WI-Rechenweg, ist **nicht belegt**; belegt ist nur,
-  dass es stabiler ist. Die Auswertung über alle Unternehmen steht in [5.5](#55-systematischer-rückblick).
-- **Systematischer Rückblick.** Gerechnet über 1, 3 und 5 Jahre, mit und ohne Dividenden, aber ohne Risikobereinigung und gegen
-  einen nach Börsenwert gewichteten Index; die nicht bewertbaren Unternehmen (9,4 % der Fälle) fehlen.
+  dass es stabiler ist.
 - **Ampelgrenzen des Investment-Checks sind Annahmen.** Die Grenzen (z. B. 2 %-Punkte Abstand zu den Kapitalkosten, 125 %
   Ausschüttung) sind begründet, aber nicht empirisch kalibriert; das Gesamturteil ersetzt keine eigene Prüfung.
 - **Das Warum nur bis zu den Zahlen.** Die Tooltips zeigen, welcher Baustein einen Wert bewegt hat; die Ursachen dahinter stehen
@@ -1319,15 +1218,12 @@ kapitalisierter Forschung ändert sich der faire Wert von Apple von einem Quarta
 Jahren nur einmal um mehr als 25 %, durch geänderte Eingaben. Die Bausteine gehören zusammen: Normalisierung
 ohne Kapitalisierung der Forschung hätte Apple ein Wachstum von null unterstellt.
 
-Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Der systematische Rückblick über 4.492 Bewertungen zeigt, dass das
-Modell nicht anzeigt, welche Aktie im folgenden Jahr besser abschneidet als der Markt, auch nicht über drei oder fünf Jahre
-und mit Dividenden (Rangkorrelation 0,00; [5.5](#55-systematischer-rückblick)). Das ist kein Widerspruch zur Methode: Eine
-DCF-Bewertung schätzt den Wert eines Unternehmens, sie sagt nicht, wann sich der Kurs diesem Wert annähert. Bei Apple stieg
-der faire Wert von 2016 bis 2024 von 37,71 <span>$</span> auf 121,06 <span>$</span> (× 3,2), der Kurs von 29,41 <span>$</span> auf 231,78 <span>$</span> (× 7,9); das Modell
-stufte die Aktie 2016 als Kauf ein (+28 %), seit einigen Jahren als überbewertet (2024: −48 %), und der Einjahresrückblick zählt
-das als Fehler. Das Ergebnis ist deshalb als Befund zu lesen: Der faire Wert ist eine begründete Orientierung, kein Kurssignal.
+Ein drittes Ergebnis betrifft die Grenzen des Ansatzes. Eine DCF-Bewertung schätzt den Wert eines Unternehmens, sie sagt nicht, wann sich der
+Kurs diesem Wert annähert. Bei Apple stieg der faire Wert von 2016 bis 2024 von 37,71 <span>$</span> auf 121,06 <span>$</span> (× 3,2), der Kurs von 29,41 <span>$</span> auf
+231,78 <span>$</span> (× 7,9); das Modell stufte die Aktie 2016 als Kauf ein (+28 %), seit einigen Jahren als überbewertet (2024: −48 %). Der faire Wert ist
+deshalb eine begründete Orientierung, kein Kurssignal.
 Dass das Modell im Median bei nur 63 % des Kurses liegt, hat vor allem einen Grund: Erwartungen zu Wachstum und Marge fehlen in
-den Daten. Die Angleichungen an Damodaran in 2.8.0 haben den Median nur von 57 % auf 63 % gehoben ([5.6](#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen),
+den Daten. Die Angleichungen an Damodaran in 2.8.0 haben den Median nur von 57 % auf 63 % gehoben ([5.5](#55-vergleich-mit-externen-bewertungen-und-getestete-alternativen),
 [6](#6-grenzen-des-modells)).
 
 Mögliche Erweiterungen:
@@ -1339,14 +1235,11 @@ Mögliche Erweiterungen:
 - **Nicht umsetzbar mit den vorhandenen Daten:** Länderrisikoprämie (keine Umsätze je Region), Abzug von Pensionslücken und
   Klagerisiken (nicht einzeln ausgewiesen) und Bewertung der Mitarbeiteroptionen. Eine Ausfallwahrscheinlichkeit ist über das
   Rating möglich, braucht aber eine Annahme für den Notverkaufswert ([methodik.md](docs/methodik.md), Abschnitt 10).
-- **Rückblick gegen einen gleich gewichteten Index und gegen eine einfache Vergleichsregel.** Längere Haltedauern
-  und Dividenden sind umgesetzt ([5.5](#55-systematischer-rückblick)). Offen ist der Vergleich gegen SPXEW (liegt vor)
-  und gegen eine einfache Vergleichsregel mit Multiplikatoren (z. B. Kurs-Gewinn-Verhältnis).
 - **Typabhängige Parameter** für Declining-Unternehmen und eine Ausfallwahrscheinlichkeit, wie im WI-Projekt in Kap. 9.5
   skizziert. Growth und Young Growth sind seit 2.7.0 über die Umsatzmethode umgesetzt.
 - **Niveau der Werte und Annahmen nach Jahr 10** (Bachelorarbeit): Wie stark hängt der faire Wert von Dauerwachstum und stabiler
   Kapitalrendite ab, und welche Einstellung passt am besten zu externen Referenzbewertungen? Erste Gegenproben stehen in
-  [5.6](#56-vergleich-mit-externen-bewertungen-und-getestete-alternativen).
+  [5.5](#55-vergleich-mit-externen-bewertungen-und-getestete-alternativen).
 - **Evaluation der Zyklusbereinigung** (Bachelorarbeit): Verbessert die Normalisierung über den Zyklus die
   Bewertung zyklischer Unternehmen? Dazu Rohstoffpreise (WTI-Ölpreis bei FRED) und eine Zyklusbereinigung im
   FCFE-Pfad für Versicherer.
@@ -1436,14 +1329,6 @@ Bewertung über die Kommandozeile:
 
 ```powershell
 docker compose run --rm app python -m app.pipeline AAPL 2024-10-16
-```
-
-Systematischer Rückblick über alle S&P-500-Unternehmen (einmalig, bei uns rund vier Minuten; abbrechen und
-neu starten ist möglich):
-
-```powershell
-docker compose run --rm app python -m app.pipeline.backtest                  # bewerten und auswerten
-docker compose run --rm app python -m app.pipeline.backtest --nur-auswertung # nur auswerten
 ```
 
 ### 7. Tests ausführen
